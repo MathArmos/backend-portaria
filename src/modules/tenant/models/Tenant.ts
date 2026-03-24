@@ -1,0 +1,13 @@
+export interface Tenant {
+    id: string,
+    document: string,
+    name: string,
+    slug: string,
+    email: string
+    active: boolean,
+    createdAt: Date,
+    updatedAt: Date,
+}
+
+export type CreateTenantDTO = Omit<Tenant, 'id' | 'createdAt' | 'updatedAt'>
+export type UpdateTenantDTO = Partial<Pick<Tenant, 'name' | 'email' | 'slug' | 'active'>>
