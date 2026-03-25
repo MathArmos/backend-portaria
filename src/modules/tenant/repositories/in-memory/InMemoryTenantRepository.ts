@@ -20,6 +20,7 @@ export class InMemoryTenantRepository implements ITenantRepository {
     }
 
     async update(id: string, data: UpdateTenantDTO): Promise<Tenant> {
+
         const index = this.storage.findIndex((item) => item.id === id);
 
         this.storage[index] = { ...this.storage[index], ...data, updatedAt: new Date() };
@@ -28,26 +29,32 @@ export class InMemoryTenantRepository implements ITenantRepository {
     }
 
     async delete(id: string): Promise<void> {
+
         this.storage = this.storage.filter((item) => item.id !== id);
     }
 
     async findById(id: string): Promise<Tenant | null> {
+
         return this.storage.find((item) => item.id === id) ?? null;
     }
 
     async findByDocument(document: string): Promise<Tenant | null> {
+
         return this.storage.find((item) => item.document === document) ?? null;
     }
 
     async findByEmail(email: string): Promise<Tenant | null> {
+
         return this.storage.find((item) => item.email === email) ?? null;
     }
 
     async findBySlug(slug: string): Promise<Tenant | null> {
-        throw new Error('Method not implemented.');
+
+        return this.storage.find((item) => item.slug === slug) ?? null;
     }
 
     async findAll(): Promise<Tenant[]> {
-        throw new Error('Method not implemented.');
+
+        return this.storage;
     }
 }
