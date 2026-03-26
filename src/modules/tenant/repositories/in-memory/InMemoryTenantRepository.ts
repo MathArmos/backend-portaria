@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { Tenant, CreateTenantDTO, UpdateTenantDTO } from '../../models/Tenant';
 import { ITenantRepository } from '../ITenantRepository';
 
