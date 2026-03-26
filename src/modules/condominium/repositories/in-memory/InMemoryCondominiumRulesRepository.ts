@@ -1,0 +1,38 @@
+import { CondominiumRules, CreateCondominiumRulesDTO, UpdateCondominiumRulesDTO } from "../../models/CondominiumRules";
+import { ICondominiumRulesRepository } from "../ICondominiumRules";
+
+class InMemoryCondominiumRulesRepository implements ICondominiumRulesRepository {
+    public storage: CondominiumRules[] = [];
+
+    async create(data: CreateCondominiumRulesDTO): Promise<CondominiumRules> {
+
+        const condominiumRules: CondominiumRules = {
+            id: crypto.randomUUID(),
+            ...data,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
+
+        this.storage.push(condominiumRules);
+
+        return condominiumRules;
+    }
+
+    async update(id: string, data: UpdateCondominiumRulesDTO): Promise<CondominiumRules> {
+        const index = this.storage.findIndex((item) => item.id === id);
+
+        this.storage[index] = { ...this.storage[index], ...data, updatedAt: new Date() };
+
+        return this.storage[index];
+    }
+
+    async delete(id: string): Promise<void> {
+        this.storage = this.storage.filter((item) => item.id === id);
+    }
+
+    async findByCondominiumId(condominiumId: string): Promise<CondominiumRules | null> {
+        return this.storage.find((item) => item.condominiumId === condominiumId) || null;
+    }
+}
+
+export default InMemoryCondominiumRulesRepository;
