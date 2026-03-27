@@ -39,6 +39,10 @@ class InMemoryCondominiumRepository implements ICondominiumRepository {
         return this.storage.find((item) => item.tenantId === tenantId) || null;
     }
 
+    async findByName(name: string): Promise<Condominium | null> {
+        return this.storage.find((item) => item.name === name) || null;
+    }
+
     async findAll(): Promise<Condominium[]> {
         return this.storage;
     }

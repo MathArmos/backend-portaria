@@ -27,7 +27,7 @@ class InMemoryCondominiumRulesRepository implements ICondominiumRulesRepository 
     }
 
     async delete(id: string): Promise<void> {
-        this.storage = this.storage.filter((item) => item.id === id);
+        this.storage = this.storage.filter((item) => item.id !== id);
     }
 
     async findByCondominiumId(condominiumId: string): Promise<CondominiumRules | null> {

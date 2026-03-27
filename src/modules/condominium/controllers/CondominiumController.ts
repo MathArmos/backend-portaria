@@ -1,0 +1,86 @@
+import { Request, Response } from "express";
+import { createCondominiumSchema, updateCondominiumSchema } from "./schemas/CondominiumSchema";
+import CondominiumService from "../services/CondomiumService";
+
+class CondominiumController {
+
+    constructor(private service: CondominiumService) { }
+
+    async create(req: Request, res: Response): Promise<Response> {
+
+        try {
+
+            const data = await createCondominiumSchema.validate(req.body, { abortEarly: false });
+            const condominium = await this.service.create(data);
+
+            return res.status(201).json(condominium);
+
+        } catch (err: any) {
+
+            return res.status(400).json({ message: err.message });
+        }
+    }
+
+    async findById(req: Request, res: Response): Promise<Response> {
+        try {
+
+            const { id } = req.params;
+            const condominium = await this.service.findById(id);
+
+            return res.status(200).json(condominium);
+
+        } catch (err: any) {
+
+            if (err.message === 'Condominium not found') {
+                return res.status(404).json({ message: err.message });
+            }
+
+            return res.status(500).json({ message: err.message });
+        }
+    }
+
+    async update(req: Request, res: Response): Promise<Response> {
+        try {
+
+            const { id } = req.params;
+            const data = await updateCondominiumSchema.validate(req.body, { abortEarly: false });
+            const condominium = await this.service.update(id, data);
+
+            return res.status(200).json(condominium);
+
+        } catch (err: any) {
+
+            if (err.name === 'ValidationError') {
+                return res.status(400).json({ message: err.message });
+            }
+
+            if (err.message === 'Condominium not found') {
+                return res.status(404).json({ message: err.message });
+            }
+
+            return res.status(500).json({ message: err.message });
+        }
+    }
+
+    async delete(req: Request, res: Response): Promise<Response> {
+        try {
+
+            const { id } = req.params;
+
+            await this.service.delete(id);
+
+            return res.status(204).send();
+
+        } catch (err: any) {
+
+            if (err.message === 'Condominium not found') {
+                return res.status(404).json({ message: err.message });
+            }
+
+            return res.status(500).json({ message: err.message });
+        }
+    }
+
+}
+
+export default CondominiumController;

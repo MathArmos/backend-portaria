@@ -6,5 +6,6 @@ export interface ICondominiumRepository {
     delete(id: string): Promise<void>;
     findById(id: string): Promise<Condominium | null>;
     findByTenantId(tenantId: string): Promise<Condominium | null>;
+    findByName(name: string): Promise<Condominium | null>;
     findAll(): Promise<Condominium[]>;
 }
