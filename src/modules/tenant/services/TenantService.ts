@@ -24,7 +24,7 @@ class TenantService {
         return this.repository.create({ ...data });
     }
 
-    async getById(id: string): Promise<Tenant> {
+    async findById(id: string): Promise<Tenant> {
 
         const tenant = await this.repository.findById(id);
 

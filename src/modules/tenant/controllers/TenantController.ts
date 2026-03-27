@@ -13,6 +13,7 @@ class TenantController {
             const tenant = await this.service.create(data);
 
             return res.status(201).json(tenant);
+
         } catch (err: any) {
 
             if (err.name === 'ValidationError') {
@@ -23,13 +24,14 @@ class TenantController {
         }
     }
 
-    async getById(req: Request, res: Response): Promise<Response> {
+    async findById(req: Request, res: Response): Promise<Response> {
         try {
 
             const { id } = req.params;
-            const tenant = await this.service.getById(id);
+            const tenant = await this.service.findById(id);
 
             return res.status(200).json(tenant);
+
         } catch (err: any) {
 
             if (err.message === 'Tenant not found') {
@@ -48,6 +50,7 @@ class TenantController {
             const tenant = await this.service.update(id, data);
 
             return res.status(200).json(tenant);
+
         } catch (err: any) {
 
             if (err.name === 'ValidationError') {
@@ -70,6 +73,7 @@ class TenantController {
             await this.service.delete(id);
 
             return res.status(204).send();
+
         } catch (err: any) {
 
             if (err.message === 'Tenant not found') {
