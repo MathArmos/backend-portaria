@@ -25,5 +25,3 @@ prisma/migrations/
 .DS_Store
 Thumbs.db
 
-# Claude Code
-.claude/
