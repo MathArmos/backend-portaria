@@ -1,0 +1,36 @@
+{
+  "name": "backend-portaria",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MathArmos/backend-portaria.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/MathArmos/backend-portaria/issues"
+  },
+  "homepage": "https://github.com/MathArmos/backend-portaria#readme",
+  "dependencies": {
+    "@prisma/client": "^7.6.0",
+    "@types/express": "^5.0.6",
+    "cors": "^2.8.6",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.2"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/dotenv": "^6.1.1",
+    "@types/typescript": "^0.4.29",
+    "prisma": "^7.6.0"
+  }
+}
