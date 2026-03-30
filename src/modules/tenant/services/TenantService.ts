@@ -8,20 +8,18 @@ class TenantService {
     }
 
     async create(data: CreateTenantDTO): Promise<Tenant> {
-
-        const existingDocument = await this.repository.findByDocument(data.document);
-
-        if (existingDocument) {
-            throw new Error('Document already exists.');
-        }
-
-        const existingEmail = await this.repository.findByEmail(data.email);
-
-        if (existingEmail) {
-            throw new Error('Email already exists.');
-        }
-
+        await this.validateCreate(data);
         return this.repository.create({ ...data });
+    }
+
+    private async validateCreate(data: CreateTenantDTO) {
+        const [existingDocument, existingEmail] = await Promise.all([
+            this.repository.findByDocument(data.document),
+            this.repository.findByEmail(data.email),
+        ]);
+
+        if (existingDocument) throw new Error('Document already exists.');
+        if (existingEmail) throw new Error('Email already exists.');
     }
 
     async findById(id: string): Promise<Tenant> {
