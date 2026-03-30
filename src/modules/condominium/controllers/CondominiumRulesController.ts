@@ -6,7 +6,7 @@ class CondominiumRulesController {
 
     constructor(private service: CondominiumRulesService) { }
 
-    async create(req: Request, res: Response): Promise<Response> {
+    create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
             const data = await createCondominiumRulesSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
@@ -23,7 +23,7 @@ class CondominiumRulesController {
         }
     }
 
-    async findByCondominiumId(req: Request, res: Response): Promise<Response> {
+    findByCondominiumId = async (req: Request, res: Response): Promise<Response> => {
         try {
 
             const { condominiumId } = req.params;
@@ -40,7 +40,7 @@ class CondominiumRulesController {
         }
     }
 
-    async update(req: Request, res: Response): Promise<Response> {
+    update = async (req: Request, res: Response): Promise<Response> => {
         try {
 
             const { condominiumId } = req.params;
@@ -62,7 +62,7 @@ class CondominiumRulesController {
         }
     }
 
-    async delete(req: Request, res: Response): Promise<Response> {
+    delete = async (req: Request, res: Response): Promise<Response> => {
         try {
 
             const { condominiumId } = req.params;

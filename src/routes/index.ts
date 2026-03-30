@@ -1,22 +1,30 @@
 import { Router } from "express";
 import { tenantController } from "../modules/tenant/factories/TenantFactory";
 import { condominiumController, condominiumRulesController } from "../modules/condominium/factories/CondominiumFactories";
+import { residentController } from "../modules/resident/ResidentFactory";
 
 const router = Router();
 
-router.post('/tenants', (req, res) => tenantController.create(req, res));
-router.get('/tenants/:id', (req, res) => tenantController.findById(req, res));
-router.put('/tenants/:id', (req, res) => tenantController.update(req, res));
-router.delete('/tenants/:id', (req, res) => tenantController.delete(req, res));
+router.post('/tenants', tenantController.create);
+router.get('/tenants/:id', tenantController.findById);
+router.put('/tenants/:id', tenantController.update);
+router.delete('/tenants/:id', tenantController.delete);
 
-router.post('/condominiums', (req, res) => condominiumController.create(req, res));
-router.get('/condominiums/:id', (req, res) => condominiumController.findById(req, res));
-router.put('/condominiums/:id', (req, res) => condominiumController.update(req, res));
-router.delete('/condominiums/:id', (req, res) => condominiumController.delete(req, res));
+router.post('/condominiums', condominiumController.create);
+router.get('/condominiums/:id', condominiumController.findById);
+router.put('/condominiums/:id', condominiumController.update);
+router.delete('/condominiums/:id', condominiumController.delete);
 
-router.post('/condominium-rules', (req, res) => condominiumRulesController.create(req, res));
-router.get('/condominium-rules/:condominiumId', (req, res) => condominiumRulesController.findByCondominiumId(req, res));
-router.put('/condominium-rules/:condominiumId', (req, res) => condominiumRulesController.update(req, res));
-router.delete('/condominium-rules/:condominiumId', (req, res) => condominiumRulesController.delete(req, res));
+router.post('/condominium-rules', condominiumRulesController.create);
+router.get('/condominium-rules/:condominiumId', condominiumRulesController.findByCondominiumId);
+router.put('/condominium-rules/:condominiumId', condominiumRulesController.update);
+router.delete('/condominium-rules/:condominiumId', condominiumRulesController.delete);
+
+router.post('/residents', residentController.create);
+router.get('/residents/condominium/:condominiumId', residentController.findByCondominiumId);
+router.get('/residents/phone/:tenantId/:phone', residentController.findByPhone);
+router.get('/residents/:id', residentController.findById);
+router.put('/residents/:id', residentController.update);
+router.delete('/residents/:id', residentController.delete);
 
 export default router;

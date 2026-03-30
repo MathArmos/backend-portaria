@@ -6,7 +6,7 @@ class TenantController {
 
     constructor(private service: TenantService) { }
 
-    async create(req: Request, res: Response): Promise<Response> {
+    create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
             const data = await createTenantSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
@@ -24,7 +24,7 @@ class TenantController {
         }
     }
 
-    async findById(req: Request, res: Response): Promise<Response> {
+    findById = async (req: Request, res: Response): Promise<Response> => {
         try {
 
             const { id } = req.params;
@@ -42,7 +42,7 @@ class TenantController {
         }
     }
 
-    async update(req: Request, res: Response): Promise<Response> {
+    update = async (req: Request, res: Response): Promise<Response> => {
         try {
 
             const { id } = req.params;
@@ -65,7 +65,7 @@ class TenantController {
         }
     }
 
-    async delete(req: Request, res: Response): Promise<Response> {
+    delete = async (req: Request, res: Response): Promise<Response> => {
         try {
 
             const { id } = req.params;

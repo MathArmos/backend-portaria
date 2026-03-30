@@ -6,7 +6,7 @@ class CondominiumController {
 
     constructor(private service: CondominiumService) { }
 
-    async create(req: Request, res: Response): Promise<Response> {
+    create = async (req: Request, res: Response): Promise<Response> => {
 
         try {
 
@@ -21,7 +21,7 @@ class CondominiumController {
         }
     }
 
-    async findById(req: Request, res: Response): Promise<Response> {
+    findById = async (req: Request, res: Response): Promise<Response> => {
         try {
 
             const { id } = req.params;
@@ -39,7 +39,7 @@ class CondominiumController {
         }
     }
 
-    async update(req: Request, res: Response): Promise<Response> {
+    update = async (req: Request, res: Response): Promise<Response> => {
         try {
 
             const { id } = req.params;
@@ -62,7 +62,7 @@ class CondominiumController {
         }
     }
 
-    async delete(req: Request, res: Response): Promise<Response> {
+    delete = async (req: Request, res: Response): Promise<Response> => {
         try {
 
             const { id } = req.params;
