@@ -20,6 +20,7 @@ prisma/migrations/
 # Editor
 .vscode/
 .idea/
+.claude/settings.local.json
 
 # SO
 .DS_Store
