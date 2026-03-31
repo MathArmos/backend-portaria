@@ -19,6 +19,16 @@
             "key": "condominiumId",
             "value": "",
             "type": "string"
+        },
+        {
+            "key": "residentId",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "accessRequestId",
+            "value": "",
+            "type": "string"
         }
     ],
     "item": [
@@ -159,6 +169,253 @@
                             "raw": "{{baseUrl}}/condominiums/{{condominiumId}}",
                             "host": ["{{baseUrl}}"],
                             "path": ["condominiums", "{{condominiumId}}"]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Access Request",
+            "item": [
+                {
+                    "name": "[201] Create — VISITOR (1 guest)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "if (pm.response.code === 201) {",
+                                    "    pm.collectionVariables.set('accessRequestId', pm.response.json().id);",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [{ "key": "Content-Type", "value": "application/json" }],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests"]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"VISITOR\",\n    \"scheduledAt\": \"2026-04-10T14:00:00Z\",\n    \"guests\": [\n        { \"name\": \"João Silva\", \"document\": \"123.456.789-00\" }\n    ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "[201] Create — SERVICE_PROVIDER (com scheduledEndAt)",
+                    "request": {
+                        "method": "POST",
+                        "header": [{ "key": "Content-Type", "value": "application/json" }],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests"]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"SERVICE_PROVIDER\",\n    \"scheduledAt\": \"2026-04-10T09:00:00Z\",\n    \"scheduledEndAt\": \"2026-04-10T12:00:00Z\",\n    \"allowReentry\": true,\n    \"guests\": [\n        { \"name\": \"Carlos Eletricista\", \"document\": \"987.654.321-00\" }\n    ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "[201] Create — GUEST_LIST (múltiplos convidados)",
+                    "request": {
+                        "method": "POST",
+                        "header": [{ "key": "Content-Type", "value": "application/json" }],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests"]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"GUEST_LIST\",\n    \"scheduledAt\": \"2026-04-15T18:00:00Z\",\n    \"guests\": [\n        { \"name\": \"Ana Costa\" },\n        { \"name\": \"Pedro Lima\" },\n        { \"name\": \"Maria Souza\", \"document\": \"111.222.333-44\" }\n    ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "[201] Create — REAL_ESTATE_AGENT",
+                    "request": {
+                        "method": "POST",
+                        "header": [{ "key": "Content-Type", "value": "application/json" }],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests"]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"REAL_ESTATE_AGENT\",\n    \"scheduledAt\": \"2026-04-12T10:00:00Z\",\n    \"guests\": [\n        { \"name\": \"Luiza Corretor\", \"document\": \"555.666.777-88\" },\n        { \"name\": \"Comprador Interessado\" }\n    ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "[400] Create — SERVICE_PROVIDER sem scheduledEndAt",
+                    "request": {
+                        "method": "POST",
+                        "header": [{ "key": "Content-Type", "value": "application/json" }],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests"]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"SERVICE_PROVIDER\",\n    \"scheduledAt\": \"2026-04-10T09:00:00Z\",\n    \"guests\": [\n        { \"name\": \"Carlos Eletricista\" }\n    ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "[400] Create — guests vazio",
+                    "request": {
+                        "method": "POST",
+                        "header": [{ "key": "Content-Type", "value": "application/json" }],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests"]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"VISITOR\",\n    \"scheduledAt\": \"2026-04-10T14:00:00Z\",\n    \"guests\": []\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "[400] Create — campo obrigatório faltando (sem tenantId)",
+                    "request": {
+                        "method": "POST",
+                        "header": [{ "key": "Content-Type", "value": "application/json" }],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests"]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"VISITOR\",\n    \"scheduledAt\": \"2026-04-10T14:00:00Z\",\n    \"guests\": [\n        { \"name\": \"João Silva\" }\n    ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "[200] Get by ID",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests", "{{accessRequestId}}"]
+                        }
+                    }
+                },
+                {
+                    "name": "[404] Get by ID — não encontrado",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests/00000000-0000-0000-0000-000000000000",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests", "00000000-0000-0000-0000-000000000000"]
+                        }
+                    }
+                },
+                {
+                    "name": "[200] List by residentId",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests/resident/{{residentId}}",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests", "resident", "{{residentId}}"]
+                        }
+                    }
+                },
+                {
+                    "name": "[200] List all by tenantId",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests?tenantId={{tenantId}}",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests"],
+                            "query": [{ "key": "tenantId", "value": "{{tenantId}}" }]
+                        }
+                    }
+                },
+                {
+                    "name": "[200] List by tenantId + status=PENDING",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests?tenantId={{tenantId}}&status=PENDING",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests"],
+                            "query": [
+                                { "key": "tenantId", "value": "{{tenantId}}" },
+                                { "key": "status", "value": "PENDING" }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "[200] Update — atualizar scheduledAt",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [{ "key": "Content-Type", "value": "application/json" }],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests", "{{accessRequestId}}"]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"scheduledAt\": \"2026-04-11T16:00:00Z\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "[200] Cancel — status PENDING → CANCELLED",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}/cancel",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests", "{{accessRequestId}}", "cancel"]
+                        }
+                    }
+                },
+                {
+                    "name": "[409] Cancel — status não PENDING (já CANCELLED)",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}/cancel",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests", "{{accessRequestId}}", "cancel"]
+                        }
+                    }
+                },
+                {
+                    "name": "[404] Cancel — não encontrado",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/access-requests/00000000-0000-0000-0000-000000000000/cancel",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["access-requests", "00000000-0000-0000-0000-000000000000", "cancel"]
                         }
                     }
                 }
