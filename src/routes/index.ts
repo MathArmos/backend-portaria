@@ -2,6 +2,7 @@ import { Router } from "express";
 import { tenantController } from "../modules/tenant/factories/TenantFactory";
 import { condominiumController, condominiumRulesController } from "../modules/condominium/factories/CondominiumFactories";
 import { residentController } from "../modules/resident/ResidentFactory";
+import { acessRequestController } from "../modules/accessRequest/factories/AcessRequestFactory";
 
 const router = Router();
 
@@ -26,5 +27,12 @@ router.get('/residents/phone/:tenantId/:phone', residentController.findByPhone);
 router.get('/residents/:id', residentController.findById);
 router.put('/residents/:id', residentController.update);
 router.delete('/residents/:id', residentController.delete);
+
+router.post('/access-requests', acessRequestController.create);
+router.get('/access-requests/resident/:residentId', acessRequestController.findByResidentId);
+router.get('/access-requests/:id', acessRequestController.findById);
+router.get('/access-requests', acessRequestController.findAll);
+router.patch('/access-requests/:id/cancel', acessRequestController.cancel);
+router.patch('/access-requests/:id', acessRequestController.update);
 
 export default router;
