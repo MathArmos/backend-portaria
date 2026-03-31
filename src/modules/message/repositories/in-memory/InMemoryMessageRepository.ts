@@ -1,0 +1,56 @@
+import { Message, CreateMessageDTO } from '../../models/Message';
+import { IMessageRepository } from '../IMessageRepository';
+
+export class InMemoryMessageRepository implements IMessageRepository {
+    public storage: Message[] = [];
+
+    async create(data: CreateMessageDTO): Promise<Message> {
+
+        const message: Message = {
+            id: crypto.randomUUID(),
+            tenantId: data.tenantId,
+            sessionId: data.sessionId,
+            wamid: data.wamid,
+            role: data.role,
+            content: data.content,
+            timestamp: data.timestamp,
+            processed: false,
+            createdAt: new Date(),
+        };
+
+        this.storage.push(message);
+
+        return message;
+    }
+
+    async findById(id: string): Promise<Message | null> {
+
+        return this.storage.find((item) => item.id === id) ?? null;
+    }
+
+    async findByWamid(wamid: string): Promise<Message | null> {
+
+        return this.storage.find((item) => item.wamid === wamid) ?? null;
+    }
+
+    async findBySessionId(sessionId: string): Promise<Message[]> {
+
+        return this.storage
+            .filter((item) => item.sessionId === sessionId)
+            .sort((a, b) => (a.timestamp < b.timestamp ? -1 : a.timestamp > b.timestamp ? 1 : 0));
+    }
+
+    async markAsProcessed(id: string): Promise<Message> {
+
+        const index = this.storage.findIndex((item) => item.id === id);
+
+        this.storage[index] = { ...this.storage[index], processed: true };
+
+        return this.storage[index];
+    }
+
+    async findAll(tenantId: string): Promise<Message[]> {
+
+        return this.storage.filter((item) => item.tenantId === tenantId);
+    }
+}
