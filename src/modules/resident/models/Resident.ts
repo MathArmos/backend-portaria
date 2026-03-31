@@ -1,14 +1,14 @@
 export interface Resident {
     id: string;
     tenantId: string;
-    condinimiumId: string;
+    condominiumId: string;
     name: string;
     unit: string;
     phone: string;
-    active: string;
+    active: boolean;
     createdAt: Date;
-    updateAt: Date;
+    updatedAt: Date;
 }
 
-export type CreateResidentDTO = Omit<Resident, 'id' | 'active' | 'createdAt' | 'updateAt'>;
+export type CreateResidentDTO = Omit<Resident, 'id' | 'active' | 'createdAt' | 'updatedAt'>;
 export type UpdateResidentDTO = Partial<Pick<Resident, 'name' | 'unit' | 'phone' | 'active'>>;

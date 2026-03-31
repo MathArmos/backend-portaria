@@ -64,7 +64,7 @@ class ResidentService {
     private async validateCreate(data: CreateResidentDTO) {
         const [existingTenant, existingCondominium, existingPhone] = await Promise.all([
             this.repository.findById(data.tenantId),
-            this.repository.findByCondominiumId(data.condinimiumId),
+            this.repository.findByCondominiumId(data.condominiumId),
             this.repository.findByPhone(data.tenantId, data.phone),
         ]);
 

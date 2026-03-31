@@ -8,9 +8,9 @@ class InMemoryResidentRepository implements IResidentRepository {
         const resident: Resident = {
             id: crypto.randomUUID(),
             ...data,
-            active: "true",
+            active: true,
             createdAt: new Date(),
-            updateAt: new Date(),
+            updatedAt: new Date(),
         };
 
         this.storage.push(resident);
@@ -21,7 +21,7 @@ class InMemoryResidentRepository implements IResidentRepository {
     async update(id: string, data: UpdateResidentDTO): Promise<Resident> {
         const index = this.storage.findIndex((item) => item.id === id);
 
-        this.storage[index] = { ...this.storage[index], ...data, updateAt: new Date() };
+        this.storage[index] = { ...this.storage[index], ...data, updatedAt: new Date() };
 
         return this.storage[index];
     }
@@ -39,7 +39,7 @@ class InMemoryResidentRepository implements IResidentRepository {
     }
 
     async findByCondominiumId(condominiumId: string): Promise<Resident[]> {
-        return this.storage.filter((item) => item.condinimiumId === condominiumId);
+        return this.storage.filter((item) => item.condominiumId === condominiumId);
     }
 
     async findAll(tenantId: string): Promise<Resident[]> {
