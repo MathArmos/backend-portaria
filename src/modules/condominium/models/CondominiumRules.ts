@@ -3,13 +3,7 @@ export interface CondominiumRules {
     tenantId: string;
     condominiumId: string;
     requiresVisitorDocument: boolean;
-    allowsVisitorOnWeekend: boolean;
-    visitorCheckInTime: string;
-    visitorCheckOutTime: string;
     requiresProviderDocument: boolean;
-    allowsProviderOnWeekend: boolean;
-    providerCheckInTime: string;
-    providerCheckOutTime: string;
     allowsRemoteAuthorization: boolean;
     maxSimultaneousVisitors: number | null;
     customProcedures: string | null;
@@ -18,4 +12,4 @@ export interface CondominiumRules {
 }
 
 export type CreateCondominiumRulesDTO = Omit<CondominiumRules, 'id' | 'createdAt' | 'updatedAt'>;
-export type UpdateCondominiumRulesDTO = Partial<Pick<CondominiumRules, 'requiresVisitorDocument' | 'allowsVisitorOnWeekend' | 'visitorCheckInTime' | 'visitorCheckOutTime' | 'requiresProviderDocument' | 'allowsProviderOnWeekend' | 'providerCheckInTime' | 'providerCheckOutTime' | 'allowsRemoteAuthorization' | 'maxSimultaneousVisitors' | 'customProcedures'>>;
+export type UpdateCondominiumRulesDTO = Partial<Pick<CondominiumRules, 'requiresVisitorDocument' | 'requiresProviderDocument' | 'allowsRemoteAuthorization' | 'maxSimultaneousVisitors' | 'customProcedures'>>;
