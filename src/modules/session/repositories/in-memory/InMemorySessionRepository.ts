@@ -1,0 +1,76 @@
+import { Session, CreateSessionDTO, SessionStatus } from '../../models/Session';
+import { ISessionRepository } from '../ISessionRepository';
+
+export class InMemorySessionRepository implements ISessionRepository {
+    public storage: Session[] = [];
+
+    async create(data: CreateSessionDTO): Promise<Session> {
+
+        const session: Session = {
+            id: crypto.randomUUID(),
+            tenantId: data.tenantId,
+            residentId: data.residentId,
+            phone: data.phone,
+            status: 'ACTIVE',
+            lastWamid: null,
+            startedAt: new Date(),
+            closedAt: null,
+            updatedAt: new Date(),
+        };
+
+        this.storage.push(session);
+
+        return session;
+    }
+
+    async findById(id: string): Promise<Session | null> {
+
+        return this.storage.find((item) => item.id === id) ?? null;
+    }
+
+    async findActiveByPhone(tenantId: string, phone: string): Promise<Session | null> {
+
+        return (
+            this.storage.find(
+                (item) => item.tenantId === tenantId && item.phone === phone && item.status === 'ACTIVE',
+            ) ?? null
+        );
+    }
+
+    async updateStatus(id: string, status: SessionStatus): Promise<Session> {
+
+        const index = this.storage.findIndex((item) => item.id === id);
+
+        this.storage[index] = { ...this.storage[index], status, updatedAt: new Date() };
+
+        return this.storage[index];
+    }
+
+    async updateLastWamid(id: string, wamid: string): Promise<Session> {
+
+        const index = this.storage.findIndex((item) => item.id === id);
+
+        this.storage[index] = { ...this.storage[index], lastWamid: wamid, updatedAt: new Date() };
+
+        return this.storage[index];
+    }
+
+    async close(id: string): Promise<Session> {
+
+        const index = this.storage.findIndex((item) => item.id === id);
+
+        this.storage[index] = {
+            ...this.storage[index],
+            status: 'CLOSED',
+            closedAt: new Date(),
+            updatedAt: new Date(),
+        };
+
+        return this.storage[index];
+    }
+
+    async findAll(tenantId: string): Promise<Session[]> {
+
+        return this.storage.filter((item) => item.tenantId === tenantId);
+    }
+}
