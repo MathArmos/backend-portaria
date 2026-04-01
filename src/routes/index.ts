@@ -3,6 +3,7 @@ import { tenantController } from "../modules/tenant/factories/TenantFactory";
 import { condominiumController, condominiumRulesController } from "../modules/condominium/factories/CondominiumFactories";
 import { residentController } from "../modules/resident/ResidentFactory";
 import { acessRequestController } from "../modules/accessRequest/factories/AcessRequestFactory";
+import { ticketController } from "../modules/ticket/factories/TicketFactory";
 
 const router = Router();
 
@@ -34,5 +35,13 @@ router.get('/access-requests/:id', acessRequestController.findById);
 router.get('/access-requests', acessRequestController.findAll);
 router.patch('/access-requests/:id/cancel', acessRequestController.cancel);
 router.patch('/access-requests/:id', acessRequestController.update);
+
+router.post('/tickets', ticketController.create);
+router.get('/tickets/resident/:residentId', ticketController.findByResidentId);
+router.get('/tickets/:id', ticketController.findById);
+router.get('/tickets', ticketController.findAll);
+router.patch('/tickets/:id/progress', ticketController.markInProgress);
+router.patch('/tickets/:id/resolve', ticketController.resolve);
+router.patch('/tickets/:id/cancel', ticketController.cancel);
 
 export default router;
