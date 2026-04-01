@@ -13,4 +13,5 @@ export interface Session {
 }
 
 export type CreateSessionDTO = Pick<Session, 'tenantId' | 'residentId' | 'phone'>;
+export type CreateSessionRepositoryDTO = CreateSessionDTO & { status: SessionStatus };
 export type UpdateSessionStatusDTO = Pick<Session, 'status'>;

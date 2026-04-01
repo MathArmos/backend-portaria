@@ -12,4 +12,4 @@ export interface Message {
     createdAt: Date;
 }
 
-export type CreateMessageDTO = Pick<Message, 'tenantId' | 'sessionId' | 'wamid' | 'role' | 'content' | 'timestamp'>;
+export type CreateMessageDTO = Pick<Message, 'tenantId' | 'sessionId' | 'wamid' | 'role' | 'content' | 'timestamp' | 'processed'>;

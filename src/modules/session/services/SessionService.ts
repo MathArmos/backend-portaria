@@ -1,4 +1,4 @@
-import { Session, CreateSessionDTO, SessionStatus } from '../models/Session';
+import { Session, CreateSessionDTO, CreateSessionRepositoryDTO, SessionStatus } from '../models/Session';
 import { ISessionRepository } from '../repositories/ISessionRepository';
 
 class SessionService {
@@ -13,7 +13,9 @@ class SessionService {
             throw new Error('Active session already exists for this phone.');
         }
 
-        return this.repository.create(data);
+        const repositoryDTO: CreateSessionRepositoryDTO = { ...data, status: 'ACTIVE' };
+
+        return this.repository.create(repositoryDTO);
     }
 
     async findById(id: string): Promise<Session> {
@@ -62,7 +64,7 @@ class SessionService {
             throw new Error('Session not found.');
         }
 
-        return this.repository.close(id);
+        return this.repository.close(id, new Date());
     }
 
     async findAll(tenantId: string): Promise<Session[]> {

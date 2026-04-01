@@ -14,7 +14,7 @@ export class InMemoryMessageRepository implements IMessageRepository {
             role: data.role,
             content: data.content,
             timestamp: data.timestamp,
-            processed: false,
+            processed: data.processed,
             createdAt: new Date(),
         };
 

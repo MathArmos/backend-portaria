@@ -1,11 +1,11 @@
-import { AcessRequest, AcessRequestStatus, CreateAcessRequestDTO, Guest, UpdateAcessRequestDTO } from "../../models/AccessRequest";
+import { AcessRequest, AcessRequestStatus, CreateAcessRequestRepositoryDTO, Guest, UpdateAcessRequestDTO } from "../../models/AccessRequest";
 import { IAccessRequestRepository } from "../IAccessRequestRepository";
 
 class InMemoryAccessRequestRepository implements IAccessRequestRepository {
 
     public storage: AcessRequest[] = [];
 
-    async create(data: CreateAcessRequestDTO): Promise<AcessRequest> {
+    async create(data: CreateAcessRequestRepositoryDTO): Promise<AcessRequest> {
 
         const now = new Date();
         const acessRequestId = crypto.randomUUID();
@@ -28,7 +28,7 @@ class InMemoryAccessRequestRepository implements IAccessRequestRepository {
             scheduledAt: data.scheduledAt,
             scheduledEndAt: data.scheduledEndAt,
             allowReentry: data.allowReentry,
-            status: 'PENDING',
+            status: data.status,
             guests,
             createdAt: now,
             updatedAt: now,

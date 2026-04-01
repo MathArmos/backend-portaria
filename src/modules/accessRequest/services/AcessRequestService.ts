@@ -15,7 +15,7 @@ class AcessRequestService {
             throw new Error("scheduledEndAt is required for SERVICE_PROVIDER");
         }
 
-        return this.repository.create(data);
+        return this.repository.create({ ...data, status: 'PENDING' });
     }
 
     async confirm(id: string, situatorRef: string): Promise<AcessRequest> {

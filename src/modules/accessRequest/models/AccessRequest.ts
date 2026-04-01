@@ -32,4 +32,8 @@ export type CreateAcessRequestDTO = Omit<AcessRequest, 'id' | 'status' | 'situat
     guests: CreateGuestDTO[];
 };
 
+export type CreateAcessRequestRepositoryDTO = CreateAcessRequestDTO & {
+    status: AcessRequestStatus;
+};
+
 export type UpdateAcessRequestDTO = Partial<Pick<AcessRequest, 'status' | 'situatorRef' | 'scheduledAt' | 'scheduledEndAt' | 'allowReentry'>>;

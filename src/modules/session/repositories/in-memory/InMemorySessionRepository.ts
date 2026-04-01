@@ -1,21 +1,23 @@
-import { Session, CreateSessionDTO, SessionStatus } from '../../models/Session';
+import { Session, CreateSessionRepositoryDTO, SessionStatus } from '../../models/Session';
 import { ISessionRepository } from '../ISessionRepository';
 
 export class InMemorySessionRepository implements ISessionRepository {
     public storage: Session[] = [];
 
-    async create(data: CreateSessionDTO): Promise<Session> {
+    async create(data: CreateSessionRepositoryDTO): Promise<Session> {
+
+        const now = new Date();
 
         const session: Session = {
             id: crypto.randomUUID(),
             tenantId: data.tenantId,
             residentId: data.residentId,
             phone: data.phone,
-            status: 'ACTIVE',
+            status: data.status,
             lastWamid: null,
-            startedAt: new Date(),
+            startedAt: now,
             closedAt: null,
-            updatedAt: new Date(),
+            updatedAt: now,
         };
 
         this.storage.push(session);
@@ -55,14 +57,14 @@ export class InMemorySessionRepository implements ISessionRepository {
         return this.storage[index];
     }
 
-    async close(id: string): Promise<Session> {
+    async close(id: string, closedAt: Date): Promise<Session> {
 
         const index = this.storage.findIndex((item) => item.id === id);
 
         this.storage[index] = {
             ...this.storage[index],
             status: 'CLOSED',
-            closedAt: new Date(),
+            closedAt,
             updatedAt: new Date(),
         };
 
