@@ -4,6 +4,7 @@ import { condominiumController, condominiumRulesController } from "../modules/co
 import { residentController } from "../modules/resident/ResidentFactory";
 import { acessRequestController } from "../modules/accessRequest/factories/AcessRequestFactory";
 import { ticketController } from "../modules/ticket/factories/TicketFactory";
+import { escalationController } from "../modules/escalation/factories/EscalationFactory";
 
 const router = Router();
 
@@ -43,5 +44,15 @@ router.get('/tickets', ticketController.findAll);
 router.patch('/tickets/:id/progress', ticketController.markInProgress);
 router.patch('/tickets/:id/resolve', ticketController.resolve);
 router.patch('/tickets/:id/cancel', ticketController.cancel);
+
+router.post('/escalations', escalationController.create);
+router.get('/escalations/resident/:residentId', escalationController.findByResidentId);
+router.get('/escalations/:id', escalationController.findById);
+router.get('/escalations', escalationController.findAll);
+router.patch('/escalations/:id/activate', escalationController.activate);
+router.patch('/escalations/:id/resolve', escalationController.resolve);
+router.patch('/escalations/:id/expire', escalationController.expire);
+router.post('/escalations/:id/review', escalationController.addReview);
+router.get('/escalations/:id/review', escalationController.findReviewByEscalationId);
 
 export default router;
