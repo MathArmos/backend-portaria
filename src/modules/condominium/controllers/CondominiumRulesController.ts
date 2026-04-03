@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { createCondominiumRulesSchema, updateCondominiumRulesSchema } from "./schemas/CondominiumRulesSchema";
 import CondominiumRulesService from "../services/CondominiumRulesService";
+import { CreateCondominiumRulesDTO, UpdateCondominiumRulesDTO } from "../models/CondominiumRules";
 
 class CondominiumRulesController {
 
@@ -9,7 +10,7 @@ class CondominiumRulesController {
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await createCondominiumRulesSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const data = await createCondominiumRulesSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateCondominiumRulesDTO;
             const rules = await this.service.create(data);
 
             return res.status(201).json(rules);
@@ -26,7 +27,7 @@ class CondominiumRulesController {
     findByCondominiumId = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { condominiumId } = req.params;
+            const { condominiumId } = req.params as { condominiumId: string };
             const rules = await this.service.findByCondominiumId(condominiumId);
 
             return res.status(200).json(rules);
@@ -43,8 +44,8 @@ class CondominiumRulesController {
     update = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { condominiumId } = req.params;
-            const data = await updateCondominiumRulesSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const { condominiumId } = req.params as { condominiumId: string };
+            const data = await updateCondominiumRulesSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateCondominiumRulesDTO;
             const rules = await this.service.update(condominiumId, data);
 
             return res.status(200).json(rules);
@@ -65,7 +66,7 @@ class CondominiumRulesController {
     delete = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { condominiumId } = req.params;
+            const { condominiumId } = req.params as { condominiumId: string };
 
             await this.service.delete(condominiumId);
 

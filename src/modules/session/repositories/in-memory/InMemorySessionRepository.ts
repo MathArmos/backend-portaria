@@ -25,9 +25,14 @@ export class InMemorySessionRepository implements ISessionRepository {
         return session;
     }
 
-    async findById(id: string): Promise<Session | null> {
+    async findById(id: string, tenantId: string): Promise<Session | null> {
 
-        return this.storage.find((item) => item.id === id) ?? null;
+        return this.storage.find((item) => item.id === id && item.tenantId === tenantId) ?? null;
+    }
+
+    async findByStatus(tenantId: string, status: SessionStatus): Promise<Session[]> {
+
+        return this.storage.filter((item) => item.tenantId === tenantId && item.status === status);
     }
 
     async findActiveByPhone(tenantId: string, phone: string): Promise<Session | null> {

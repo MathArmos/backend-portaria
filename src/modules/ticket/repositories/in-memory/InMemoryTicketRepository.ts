@@ -60,9 +60,9 @@ class InMemoryTicketRepository implements ITicketRepository {
         return this.storage.filter((t) => t.tenantId === tenantId && t.status === status);
     }
 
-    async findByResidentId(residentId: string): Promise<Ticket[]> {
+    async findByResidentId(tenantId: string, residentId: string): Promise<Ticket[]> {
 
-        return this.storage.filter((t) => t.residentId === residentId);
+        return this.storage.filter((t) => t.tenantId === tenantId && t.residentId === residentId);
     }
 }
 

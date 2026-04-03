@@ -1,24 +1,24 @@
 import { Request, Response } from "express";
-import { createAcessRequestSchema, updateAcessRequestSchema } from "./schemas/AcessRequestSchema";
-import AcessRequestService from "../services/AcessRequestService";
-import { AcessRequestStatus } from "../models/AccessRequest";
+import { createAccessRequestSchema, updateAccessRequestSchema } from "./schemas/AcessRequestSchema";
+import AccessRequestService from "../services/AcessRequestService";
+import { AccessRequestStatus, CreateAccessRequestDTO, UpdateAccessRequestDTO } from "../models/AccessRequest";
 
-class AcessRequestController {
+class AccessRequestController {
 
-    constructor(private service: AcessRequestService) { }
+    constructor(private service: AccessRequestService) { }
 
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await createAcessRequestSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const data = await createAccessRequestSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
 
-            const acessRequest = await this.service.create({
+            const accessRequest = await this.service.create({
                 ...data,
-                scheduledAt: new Date(data.scheduledAt),
+                scheduledAt: new Date(data.scheduledAt as string),
                 scheduledEndAt: data.scheduledEndAt ? new Date(data.scheduledEndAt) : undefined,
-            });
+            } as CreateAccessRequestDTO);
 
-            return res.status(201).json(acessRequest);
+            return res.status(201).json(accessRequest);
         } catch (err: any) {
 
             if (err.name === 'ValidationError') {
@@ -36,10 +36,11 @@ class AcessRequestController {
     findById = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
-            const acessRequest = await this.service.findById(id);
+            const { id } = req.params as { id: string };
+            const { tenantId } = req.query as { tenantId: string };
+            const accessRequest = await this.service.findById(tenantId, id);
 
-            return res.status(200).json(acessRequest);
+            return res.status(200).json(accessRequest);
         } catch (err: any) {
 
             if (err.message === 'AccessRequest not found') {
@@ -53,10 +54,11 @@ class AcessRequestController {
     findByResidentId = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { residentId } = req.params;
-            const acessRequests = await this.service.findByResidentId(residentId);
+            const { residentId } = req.params as { residentId: string };
+            const { tenantId } = req.query as { tenantId: string };
+            const accessRequests = await this.service.findByResidentId(tenantId, residentId);
 
-            return res.status(200).json(acessRequests);
+            return res.status(200).json(accessRequests);
         } catch (err: any) {
 
             return res.status(500).json({ message: err.message });
@@ -66,10 +68,10 @@ class AcessRequestController {
     findAll = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { tenantId, status } = req.query as { tenantId: string; status?: AcessRequestStatus };
-            const acessRequests = await this.service.findAll(tenantId, status);
+            const { tenantId, status } = req.query as { tenantId: string; status?: AccessRequestStatus };
+            const accessRequests = await this.service.findAll(tenantId, status);
 
-            return res.status(200).json(acessRequests);
+            return res.status(200).json(accessRequests);
         } catch (err: any) {
 
             return res.status(500).json({ message: err.message });
@@ -79,16 +81,17 @@ class AcessRequestController {
     update = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
-            const data = await updateAcessRequestSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const { id } = req.params as { id: string };
+            const { tenantId } = req.query as { tenantId: string };
+            const data = await updateAccessRequestSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
 
-            const acessRequest = await this.service.update(id, {
+            const accessRequest = await this.service.update(tenantId, id, {
                 ...data,
                 scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : undefined,
                 scheduledEndAt: data.scheduledEndAt ? new Date(data.scheduledEndAt) : undefined,
-            });
+            } as UpdateAccessRequestDTO);
 
-            return res.status(200).json(acessRequest);
+            return res.status(200).json(accessRequest);
         } catch (err: any) {
 
             if (err.name === 'ValidationError') {
@@ -106,10 +109,11 @@ class AcessRequestController {
     cancel = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
-            const acessRequest = await this.service.cancel(id);
+            const { id } = req.params as { id: string };
+            const { tenantId } = req.query as { tenantId: string };
+            const accessRequest = await this.service.cancel(tenantId, id);
 
-            return res.status(200).json(acessRequest);
+            return res.status(200).json(accessRequest);
         } catch (err: any) {
 
             if (err.message === 'AccessRequest not found') {
@@ -125,4 +129,4 @@ class AcessRequestController {
     }
 }
 
-export default AcessRequestController;
+export default AccessRequestController;

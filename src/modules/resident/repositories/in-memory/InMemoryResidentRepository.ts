@@ -27,7 +27,8 @@ class InMemoryResidentRepository implements IResidentRepository {
     }
 
     async delete(id: string): Promise<void> {
-        this.storage = this.storage.filter((item) => item.id !== id);
+        const index = this.storage.findIndex((item) => item.id === id);
+        this.storage[index] = { ...this.storage[index], active: false, updatedAt: new Date() };
     }
 
     async findById(id: string): Promise<Resident | null> {
@@ -38,8 +39,8 @@ class InMemoryResidentRepository implements IResidentRepository {
         return this.storage.find((item) => item.tenantId === tenantId && item.phone === phone) || null;
     }
 
-    async findByCondominiumId(condominiumId: string): Promise<Resident[]> {
-        return this.storage.filter((item) => item.condominiumId === condominiumId);
+    async findByCondominiumId(tenantId: string, condominiumId: string): Promise<Resident[]> {
+        return this.storage.filter((item) => item.tenantId === tenantId && item.condominiumId === condominiumId);
     }
 
     async findAll(tenantId: string): Promise<Resident[]> {

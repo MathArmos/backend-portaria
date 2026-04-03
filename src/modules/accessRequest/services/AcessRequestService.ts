@@ -1,11 +1,11 @@
-import { AcessRequest, AcessRequestStatus, CreateAcessRequestDTO, UpdateAcessRequestDTO } from "../models/AccessRequest";
+import { AccessRequest, AccessRequestStatus, CreateAccessRequestDTO, UpdateAccessRequestDTO } from "../models/AccessRequest";
 import { IAccessRequestRepository } from "../repositories/IAccessRequestRepository";
 
-class AcessRequestService {
+class AccessRequestService {
 
     constructor(private repository: IAccessRequestRepository) { }
 
-    async create(data: CreateAcessRequestDTO): Promise<AcessRequest> {
+    async create(data: CreateAccessRequestDTO): Promise<AccessRequest> {
 
         if (!data.guests || data.guests.length === 0) {
             throw new Error("guests cannot be empty");
@@ -18,9 +18,9 @@ class AcessRequestService {
         return this.repository.create({ ...data, status: 'PENDING' });
     }
 
-    async confirm(id: string, situatorRef: string): Promise<AcessRequest> {
+    async confirm(tenantId: string, id: string, situatorRef: string): Promise<AccessRequest> {
 
-        const existing = await this.repository.findById(id);
+        const existing = await this.repository.findById(tenantId, id);
 
         if (!existing) {
             throw new Error("AccessRequest not found");
@@ -29,9 +29,9 @@ class AcessRequestService {
         return this.repository.update(id, { status: 'CONFIRMED', situatorRef });
     }
 
-    async cancel(id: string): Promise<AcessRequest> {
+    async cancel(tenantId: string, id: string): Promise<AccessRequest> {
 
-        const existing = await this.repository.findById(id);
+        const existing = await this.repository.findById(tenantId, id);
 
         if (!existing) {
             throw new Error("AccessRequest not found");
@@ -44,9 +44,9 @@ class AcessRequestService {
         return this.repository.update(id, { status: 'CANCELLED' });
     }
 
-    async update(id: string, data: UpdateAcessRequestDTO): Promise<AcessRequest> {
+    async update(tenantId: string, id: string, data: UpdateAccessRequestDTO): Promise<AccessRequest> {
 
-        const existing = await this.repository.findById(id);
+        const existing = await this.repository.findById(tenantId, id);
 
         if (!existing) {
             throw new Error("AccessRequest not found");
@@ -55,23 +55,23 @@ class AcessRequestService {
         return this.repository.update(id, data);
     }
 
-    async findById(id: string): Promise<AcessRequest> {
+    async findById(tenantId: string, id: string): Promise<AccessRequest> {
 
-        const acessRequest = await this.repository.findById(id);
+        const accessRequest = await this.repository.findById(tenantId, id);
 
-        if (!acessRequest) {
+        if (!accessRequest) {
             throw new Error("AccessRequest not found");
         }
 
-        return acessRequest;
+        return accessRequest;
     }
 
-    async findByResidentId(residentId: string): Promise<AcessRequest[]> {
+    async findByResidentId(tenantId: string, residentId: string): Promise<AccessRequest[]> {
 
-        return this.repository.findByResidentId(residentId);
+        return this.repository.findByResidentId(tenantId, residentId);
     }
 
-    async findAll(tenantId: string, status?: AcessRequestStatus): Promise<AcessRequest[]> {
+    async findAll(tenantId: string, status?: AccessRequestStatus): Promise<AccessRequest[]> {
 
         if (status) {
             return this.repository.findByStatus(tenantId, status);
@@ -81,4 +81,4 @@ class AcessRequestService {
     }
 }
 
-export default AcessRequestService;
+export default AccessRequestService;

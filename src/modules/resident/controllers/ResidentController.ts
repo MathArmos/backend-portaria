@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { createResidentSchema, updateResidentSchema } from "./schemas/residentSchemas";
 import ResidentService from "../services/ResidentService";
+import { CreateResidentDTO, UpdateResidentDTO } from "../models/Resident";
 
 class ResidentController {
 
@@ -8,7 +9,7 @@ class ResidentController {
 
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
-            const data = await createResidentSchema.validate(req.body, { abortEarly: false });
+            const data = await createResidentSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateResidentDTO;
             const resident = await this.service.create(data);
 
             return res.status(201).json(resident);
@@ -28,7 +29,7 @@ class ResidentController {
 
     findById = async (req: Request, res: Response): Promise<Response> => {
         try {
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const resident = await this.service.findById(id);
 
             return res.status(200).json(resident);
@@ -44,8 +45,8 @@ class ResidentController {
 
     findByCondominiumId = async (req: Request, res: Response): Promise<Response> => {
         try {
-            const { condominiumId } = req.params;
-            const residents = await this.service.findByCondominiumId(condominiumId);
+            const { tenantId, condominiumId } = req.params as { tenantId: string; condominiumId: string };
+            const residents = await this.service.findByCondominiumId(tenantId, condominiumId);
 
             return res.status(200).json(residents);
 
@@ -56,7 +57,7 @@ class ResidentController {
 
     findByPhone = async (req: Request, res: Response): Promise<Response> => {
         try {
-            const { tenantId, phone } = req.params;
+            const { tenantId, phone } = req.params as { tenantId: string; phone: string };
             const resident = await this.service.findByPhone(tenantId, phone);
 
             if (!resident) {
@@ -72,8 +73,8 @@ class ResidentController {
 
     update = async (req: Request, res: Response): Promise<Response> => {
         try {
-            const { id } = req.params;
-            const data = await updateResidentSchema.validate(req.body, { abortEarly: false });
+            const { id } = req.params as { id: string };
+            const data = await updateResidentSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateResidentDTO;
             const resident = await this.service.update(id, data);
 
             return res.status(200).json(resident);
@@ -97,7 +98,7 @@ class ResidentController {
 
     delete = async (req: Request, res: Response): Promise<Response> => {
         try {
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             await this.service.delete(id);
 
             return res.status(204).send();

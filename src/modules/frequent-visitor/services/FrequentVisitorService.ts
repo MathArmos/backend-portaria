@@ -11,8 +11,8 @@ class FrequentVisitorService {
         });
     }
 
-    async findById(id: string): Promise<FrequentVisitor> {
-        const visitor = await this.repository.findById(id);
+    async findById(id: string, tenantId: string): Promise<FrequentVisitor> {
+        const visitor = await this.repository.findById(id, tenantId);
 
         if (!visitor) {
             throw new Error('Frequent visitor not found.');
@@ -21,8 +21,8 @@ class FrequentVisitorService {
         return visitor;
     }
 
-    async findByResidentId(residentId: string): Promise<FrequentVisitor[]> {
-        return this.repository.findByResidentId(residentId);
+    async findByResidentId(residentId: string, tenantId: string): Promise<FrequentVisitor[]> {
+        return this.repository.findByResidentId(residentId, tenantId);
     }
 
     async findByAlias(residentId: string, alias: string): Promise<FrequentVisitor | null> {
@@ -48,8 +48,8 @@ class FrequentVisitorService {
         });
     }
 
-    async update(id: string, data: UpdateFrequentVisitorDTO): Promise<FrequentVisitor> {
-        const existing = await this.repository.findById(id);
+    async update(id: string, tenantId: string, data: UpdateFrequentVisitorDTO): Promise<FrequentVisitor> {
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) {
             throw new Error('Frequent visitor not found.');
@@ -61,8 +61,8 @@ class FrequentVisitorService {
         });
     }
 
-    async deactivate(id: string): Promise<FrequentVisitor> {
-        const existing = await this.repository.findById(id);
+    async deactivate(id: string, tenantId: string): Promise<FrequentVisitor> {
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) {
             throw new Error('Frequent visitor not found.');

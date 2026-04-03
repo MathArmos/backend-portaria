@@ -18,9 +18,9 @@ class SessionService {
         return this.repository.create(repositoryDTO);
     }
 
-    async findById(id: string): Promise<Session> {
+    async findById(id: string, tenantId: string): Promise<Session> {
 
-        const session = await this.repository.findById(id);
+        const session = await this.repository.findById(id, tenantId);
 
         if (!session) {
             throw new Error('Session not found.');
@@ -34,9 +34,14 @@ class SessionService {
         return this.repository.findActiveByPhone(tenantId, phone);
     }
 
-    async updateStatus(id: string, status: SessionStatus): Promise<Session> {
+    async findByStatus(tenantId: string, status: SessionStatus): Promise<Session[]> {
 
-        const existing = await this.repository.findById(id);
+        return this.repository.findByStatus(tenantId, status);
+    }
+
+    async updateStatus(id: string, tenantId: string, status: SessionStatus): Promise<Session> {
+
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) {
             throw new Error('Session not found.');
@@ -45,9 +50,9 @@ class SessionService {
         return this.repository.updateStatus(id, status);
     }
 
-    async updateLastWamid(id: string, wamid: string): Promise<Session> {
+    async updateLastWamid(id: string, tenantId: string, wamid: string): Promise<Session> {
 
-        const existing = await this.repository.findById(id);
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) {
             throw new Error('Session not found.');
@@ -56,9 +61,9 @@ class SessionService {
         return this.repository.updateLastWamid(id, wamid);
     }
 
-    async close(id: string): Promise<Session> {
+    async close(id: string, tenantId: string): Promise<Session> {
 
-        const existing = await this.repository.findById(id);
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) {
             throw new Error('Session not found.');

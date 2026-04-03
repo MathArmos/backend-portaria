@@ -1,39 +1,39 @@
-export type AcessRequestType = 'VISITOR' | 'SERVICE_PROVIDER' | 'GUEST_LIST' | 'REAL_ESTATE_AGENT';
-export type AcessRequestStatus = 'PENDING' | 'CONFIRMED' | 'FAILED' | 'CANCELLED';
+export type AccessRequestType = 'VISITOR' | 'SERVICE_PROVIDER' | 'GUEST_LIST' | 'REAL_ESTATE_AGENT';
+export type AccessRequestStatus = 'PENDING' | 'CONFIRMED' | 'FAILED' | 'CANCELLED';
 
 export interface Guest {
     id: string;
-    acessRequestId: string;
+    accessRequestId: string;
     name: string;
     document?: string;
     createdAt: Date;
 }
 
-export interface AcessRequest {
+export interface AccessRequest {
     id: string;
     tenantId: string;
     residentId: string;
     condominiumId: string;
     actionId?: string;
-    type: AcessRequestType;
+    type: AccessRequestType;
     scheduledAt: Date;
     scheduledEndAt?: Date;
     allowReentry?: boolean;
-    status: AcessRequestStatus;
+    status: AccessRequestStatus;
     situatorRef?: string;
     guests: Guest[];
     createdAt: Date;
     updatedAt: Date;
 }
 
-export type CreateGuestDTO = Omit<Guest, 'id' | 'acessRequestId' | 'createdAt'>;
+export type CreateGuestDTO = Omit<Guest, 'id' | 'accessRequestId' | 'createdAt'>;
 
-export type CreateAcessRequestDTO = Omit<AcessRequest, 'id' | 'status' | 'situatorRef' | 'guests' | 'createdAt' | 'updatedAt'> & {
+export type CreateAccessRequestDTO = Omit<AccessRequest, 'id' | 'status' | 'situatorRef' | 'guests' | 'createdAt' | 'updatedAt'> & {
     guests: CreateGuestDTO[];
 };
 
-export type CreateAcessRequestRepositoryDTO = CreateAcessRequestDTO & {
-    status: AcessRequestStatus;
+export type CreateAccessRequestRepositoryDTO = CreateAccessRequestDTO & {
+    status: AccessRequestStatus;
 };
 
-export type UpdateAcessRequestDTO = Partial<Pick<AcessRequest, 'status' | 'situatorRef' | 'scheduledAt' | 'scheduledEndAt' | 'allowReentry'>>;
+export type UpdateAccessRequestDTO = Partial<Pick<AccessRequest, 'status' | 'situatorRef' | 'scheduledAt' | 'scheduledEndAt' | 'allowReentry'>>;

@@ -10,6 +10,8 @@ class InMemoryCondominiumRepository implements ICondominiumRepository {
         const condominium: Condominium = {
             id: crypto.randomUUID(),
             ...data,
+            address: data.address ?? null,
+            active: data.active ?? true,
             createdAt: new Date(),
             updatedAt: new Date(),
         };
@@ -35,16 +37,16 @@ class InMemoryCondominiumRepository implements ICondominiumRepository {
         return this.storage.find((item) => item.id === id) || null;
     }
 
-    async findByTenantId(tenantId: string): Promise<Condominium | null> {
-        return this.storage.find((item) => item.tenantId === tenantId) || null;
+    async findByTenantId(tenantId: string): Promise<Condominium[]> {
+        return this.storage.filter((item) => item.tenantId === tenantId);
     }
 
-    async findByName(name: string): Promise<Condominium | null> {
-        return this.storage.find((item) => item.name === name) || null;
+    async findByName(tenantId: string, name: string): Promise<Condominium | null> {
+        return this.storage.find((item) => item.tenantId === tenantId && item.name === name) || null;
     }
 
-    async findAll(): Promise<Condominium[]> {
-        return this.storage;
+    async findAll(tenantId: string): Promise<Condominium[]> {
+        return this.storage.filter((item) => item.tenantId === tenantId);
     }
 }
 

@@ -44,8 +44,8 @@ class ResidentService {
         return resident;
     }
 
-    async findByCondominiumId(condominiumId: string): Promise<Resident[]> {
-        return this.repository.findByCondominiumId(condominiumId);
+    async findByCondominiumId(tenantId: string, condominiumId: string): Promise<Resident[]> {
+        return this.repository.findByCondominiumId(tenantId, condominiumId);
     }
 
     async findAll(tenantId: string): Promise<Resident[]> {
@@ -62,14 +62,8 @@ class ResidentService {
     }
 
     private async validateCreate(data: CreateResidentDTO) {
-        const [existingTenant, existingCondominium, existingPhone] = await Promise.all([
-            this.repository.findById(data.tenantId),
-            this.repository.findByCondominiumId(data.condominiumId),
-            this.repository.findByPhone(data.tenantId, data.phone),
-        ]);
+        const existingPhone = await this.repository.findByPhone(data.tenantId, data.phone);
 
-        if (existingTenant) throw new Error("Resident already exists");
-        if (existingCondominium) throw new Error("Condominium already has a resident");
         if (existingPhone) throw new Error("Phone already exists");
     }
 }

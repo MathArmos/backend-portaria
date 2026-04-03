@@ -8,13 +8,8 @@ export class InMemoryMessageRepository implements IMessageRepository {
 
         const message: Message = {
             id: crypto.randomUUID(),
-            tenantId: data.tenantId,
-            sessionId: data.sessionId,
-            wamid: data.wamid,
-            role: data.role,
-            content: data.content,
-            timestamp: data.timestamp,
-            processed: data.processed,
+            ...data,
+            processed: false,
             createdAt: new Date(),
         };
 

@@ -1,29 +1,24 @@
-export type EscalationTrigger = 'KEYWORD' | 'AUTO' | 'AGENT';
-export type EscalationStatus = 'PENDING' | 'ACTIVE' | 'RESOLVED' | 'EXPIRED';
+export type EscalationReason =
+    | 'HIGH_FRUSTRATION'
+    | 'CRITICAL_SITUATION'
+    | 'OUT_OF_FLOW'
+    | 'FRAUD_SUSPICION'
+    | 'REQUIRES_APPROVAL';
+
+export type EscalationStatus = 'PENDING' | 'IN_PROGRESS' | 'RESOLVED' | 'EXPIRED';
 
 export interface Escalation {
     id: string;
     tenantId: string;
-    condominiumId: string;
-    residentId: string;
     sessionId: string;
-    trigger: EscalationTrigger;
-    reason: string;
+    operatorId?: string;
+    reason: EscalationReason;
+    contextSummary: string;
     status: EscalationStatus;
+    learning?: string;
     resolvedAt?: Date;
     createdAt: Date;
     updatedAt: Date;
-}
-
-export interface Review {
-    id: string;
-    tenantId: string;
-    residentId: string;
-    sessionId: string;
-    escalationId?: string;
-    rating: number;
-    comment?: string;
-    createdAt: Date;
 }
 
 export type CreateEscalationDTO = Omit<Escalation, 'id' | 'status' | 'resolvedAt' | 'createdAt' | 'updatedAt'>;
@@ -32,6 +27,4 @@ export type CreateEscalationRepositoryDTO = CreateEscalationDTO & {
     status: EscalationStatus;
 };
 
-export type UpdateEscalationDTO = Partial<Pick<Escalation, 'status' | 'resolvedAt'>>;
-
-export type CreateReviewDTO = Omit<Review, 'id' | 'createdAt'>;
+export type UpdateEscalationDTO = Partial<Pick<Escalation, 'status' | 'operatorId' | 'learning' | 'resolvedAt'>>;

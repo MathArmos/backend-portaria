@@ -23,12 +23,12 @@ export class InMemoryFrequentVisitorRepository implements IFrequentVisitorReposi
         return visitor;
     }
 
-    async findById(id: string): Promise<FrequentVisitor | null> {
-        return this.storage.find((item) => item.id === id) ?? null;
+    async findById(id: string, tenantId: string): Promise<FrequentVisitor | null> {
+        return this.storage.find((item) => item.id === id && item.tenantId === tenantId) ?? null;
     }
 
-    async findByResidentId(residentId: string): Promise<FrequentVisitor[]> {
-        return this.storage.filter((item) => item.residentId === residentId && item.active);
+    async findByResidentId(residentId: string, tenantId: string): Promise<FrequentVisitor[]> {
+        return this.storage.filter((item) => item.residentId === residentId && item.tenantId === tenantId && item.active);
     }
 
     async findByAlias(residentId: string, alias: string): Promise<FrequentVisitor | null> {
@@ -51,10 +51,6 @@ export class InMemoryFrequentVisitorRepository implements IFrequentVisitorReposi
         this.storage[index] = { ...this.storage[index], ...data, updatedAt: new Date() };
 
         return this.storage[index];
-    }
-
-    async upsertByName(_data: CreateFrequentVisitorDTO): Promise<FrequentVisitor> {
-        throw new Error('upsertByName must not be called on repository directly. Use FrequentVisitorService.');
     }
 
     async deactivate(id: string): Promise<FrequentVisitor> {

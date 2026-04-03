@@ -1,10 +1,10 @@
-import { AcessRequest, AcessRequestStatus, CreateAcessRequestRepositoryDTO, UpdateAcessRequestDTO } from "../models/AccessRequest"
+import { AccessRequest, AccessRequestStatus, CreateAccessRequestRepositoryDTO, UpdateAccessRequestDTO } from "../models/AccessRequest";
 
 export interface IAccessRequestRepository {
-    create(data: CreateAcessRequestRepositoryDTO): Promise<AcessRequest>;
-    update(id: string, data: UpdateAcessRequestDTO): Promise<AcessRequest>;
-    findByResidentId(residentId: string): Promise<AcessRequest[]>;
-    findById(id: string): Promise<AcessRequest | null>;
-    findAll(tenantId: string): Promise<AcessRequest[]>;
-    findByStatus(tenantId: string, status: AcessRequestStatus): Promise<AcessRequest[]>;
+    create(data: CreateAccessRequestRepositoryDTO): Promise<AccessRequest>;
+    update(id: string, data: UpdateAccessRequestDTO): Promise<AccessRequest>;
+    findById(tenantId: string, id: string): Promise<AccessRequest | null>;
+    findByResidentId(tenantId: string, residentId: string): Promise<AccessRequest[]>;
+    findAll(tenantId: string): Promise<AccessRequest[]>;
+    findByStatus(tenantId: string, status: AccessRequestStatus): Promise<AccessRequest[]>;
 }

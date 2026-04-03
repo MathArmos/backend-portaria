@@ -6,5 +6,5 @@ export interface ITicketRepository {
     findById(id: string): Promise<Ticket | null>;
     findAll(tenantId: string): Promise<Ticket[]>;
     findByStatus(tenantId: string, status: TicketStatus): Promise<Ticket[]>;
-    findByResidentId(residentId: string): Promise<Ticket[]>;
+    findByResidentId(tenantId: string, residentId: string): Promise<Ticket[]>;
 }

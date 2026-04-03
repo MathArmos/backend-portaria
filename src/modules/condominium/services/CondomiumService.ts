@@ -9,7 +9,7 @@ class CondominiumService {
 
     async create(data: CreateCondominiumDTO): Promise<Condominium> {
 
-        const existingName = await this.repository.findByName(data.name);
+        const existingName = await this.repository.findByName(data.tenantId, data.name);
 
         if (existingName) {
             throw new Error("Condominium already exists");
@@ -54,8 +54,8 @@ class CondominiumService {
 
     }
 
-    async findAll(): Promise<Condominium[]> {
-        return this.repository.findAll();
+    async findAll(tenantId: string): Promise<Condominium[]> {
+        return this.repository.findAll(tenantId);
     }
 
 }

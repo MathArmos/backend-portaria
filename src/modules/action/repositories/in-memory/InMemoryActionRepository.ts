@@ -9,6 +9,9 @@ export class InMemoryActionRepository implements IActionRepository {
         const action: Action = {
             id: crypto.randomUUID(),
             ...data,
+            status: 'PENDING',
+            result: null,
+            executedAt: null,
             createdAt: new Date(),
         };
 

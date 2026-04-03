@@ -6,6 +6,6 @@ export interface IResidentRepository {
     delete(id: string): Promise<void>;
     findById(id: string): Promise<Resident | null>;
     findByPhone(tenantId: string, phone: string): Promise<Resident | null>;
-    findByCondominiumId(condominiumId: string): Promise<Resident[]>;
+    findByCondominiumId(tenantId: string, condominiumId: string): Promise<Resident[]>;
     findAll(tenantId: string): Promise<Resident[]>;
 }

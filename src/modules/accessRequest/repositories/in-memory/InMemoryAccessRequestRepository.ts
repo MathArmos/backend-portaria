@@ -1,25 +1,25 @@
-import { AcessRequest, AcessRequestStatus, CreateAcessRequestRepositoryDTO, Guest, UpdateAcessRequestDTO } from "../../models/AccessRequest";
+import { AccessRequest, AccessRequestStatus, CreateAccessRequestRepositoryDTO, Guest, UpdateAccessRequestDTO } from "../../models/AccessRequest";
 import { IAccessRequestRepository } from "../IAccessRequestRepository";
 
 class InMemoryAccessRequestRepository implements IAccessRequestRepository {
 
-    public storage: AcessRequest[] = [];
+    public storage: AccessRequest[] = [];
 
-    async create(data: CreateAcessRequestRepositoryDTO): Promise<AcessRequest> {
+    async create(data: CreateAccessRequestRepositoryDTO): Promise<AccessRequest> {
 
         const now = new Date();
-        const acessRequestId = crypto.randomUUID();
+        const accessRequestId = crypto.randomUUID();
 
         const guests: Guest[] = data.guests.map((g) => ({
             id: crypto.randomUUID(),
-            acessRequestId,
+            accessRequestId,
             name: g.name,
             document: g.document,
             createdAt: now,
         }));
 
-        const acessRequest: AcessRequest = {
-            id: acessRequestId,
+        const accessRequest: AccessRequest = {
+            id: accessRequestId,
             tenantId: data.tenantId,
             residentId: data.residentId,
             condominiumId: data.condominiumId,
@@ -34,16 +34,16 @@ class InMemoryAccessRequestRepository implements IAccessRequestRepository {
             updatedAt: now,
         };
 
-        this.storage.push(acessRequest);
+        this.storage.push(accessRequest);
 
-        return acessRequest;
+        return accessRequest;
     }
 
-    async update(id: string, data: UpdateAcessRequestDTO): Promise<AcessRequest> {
+    async update(id: string, data: UpdateAccessRequestDTO): Promise<AccessRequest> {
 
         const index = this.storage.findIndex((r) => r.id === id);
 
-        const updated: AcessRequest = {
+        const updated: AccessRequest = {
             ...this.storage[index],
             ...data,
             updatedAt: new Date(),
@@ -54,24 +54,24 @@ class InMemoryAccessRequestRepository implements IAccessRequestRepository {
         return updated;
     }
 
-    async findById(id: string): Promise<AcessRequest | null> {
+    async findById(tenantId: string, id: string): Promise<AccessRequest | null> {
 
-        const acessRequest = this.storage.find((r) => r.id === id);
+        const accessRequest = this.storage.find((r) => r.tenantId === tenantId && r.id === id);
 
-        return acessRequest ?? null;
+        return accessRequest ?? null;
     }
 
-    async findByResidentId(residentId: string): Promise<AcessRequest[]> {
+    async findByResidentId(tenantId: string, residentId: string): Promise<AccessRequest[]> {
 
-        return this.storage.filter((r) => r.residentId === residentId);
+        return this.storage.filter((r) => r.tenantId === tenantId && r.residentId === residentId);
     }
 
-    async findAll(tenantId: string): Promise<AcessRequest[]> {
+    async findAll(tenantId: string): Promise<AccessRequest[]> {
 
         return this.storage.filter((r) => r.tenantId === tenantId);
     }
 
-    async findByStatus(tenantId: string, status: AcessRequestStatus): Promise<AcessRequest[]> {
+    async findByStatus(tenantId: string, status: AccessRequestStatus): Promise<AccessRequest[]> {
 
         return this.storage.filter((r) => r.tenantId === tenantId && r.status === status);
     }

@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { createCondominiumSchema, updateCondominiumSchema } from "./schemas/CondominiumSchema";
 import CondominiumService from "../services/CondomiumService";
+import { CreateCondominiumDTO, UpdateCondominiumDTO } from "../models/Condominium";
 
 class CondominiumController {
 
@@ -10,7 +11,7 @@ class CondominiumController {
 
         try {
 
-            const data = await createCondominiumSchema.validate(req.body, { abortEarly: false });
+            const data = await createCondominiumSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateCondominiumDTO;
             const condominium = await this.service.create(data);
 
             return res.status(201).json(condominium);
@@ -24,7 +25,7 @@ class CondominiumController {
     findById = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const condominium = await this.service.findById(id);
 
             return res.status(200).json(condominium);
@@ -42,8 +43,8 @@ class CondominiumController {
     update = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
-            const data = await updateCondominiumSchema.validate(req.body, { abortEarly: false });
+            const { id } = req.params as { id: string };
+            const data = await updateCondominiumSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateCondominiumDTO;
             const condominium = await this.service.update(id, data);
 
             return res.status(200).json(condominium);
@@ -65,7 +66,7 @@ class CondominiumController {
     delete = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
 
             await this.service.delete(id);
 

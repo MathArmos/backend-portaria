@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import TenantService from "../services/TenantService";
 import { createTenantSchema, updateTenantSchema } from "./schemas/TenantSchema";
+import { CreateTenantDTO, UpdateTenantDTO } from "../models/Tenant";
 
 class TenantController {
 
@@ -9,7 +10,7 @@ class TenantController {
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await createTenantSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const data = await createTenantSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateTenantDTO;
             const tenant = await this.service.create(data);
 
             return res.status(201).json(tenant);
@@ -27,7 +28,7 @@ class TenantController {
     findById = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const tenant = await this.service.findById(id);
 
             return res.status(200).json(tenant);
@@ -45,8 +46,8 @@ class TenantController {
     update = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
-            const data = await updateTenantSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const { id } = req.params as { id: string };
+            const data = await updateTenantSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateTenantDTO;
             const tenant = await this.service.update(id, data);
 
             return res.status(200).json(tenant);
@@ -68,7 +69,7 @@ class TenantController {
     delete = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
 
             await this.service.delete(id);
 

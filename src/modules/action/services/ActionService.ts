@@ -1,4 +1,4 @@
-import { Action, ActionStatus, CreateActionDTO } from '../models/Action';
+import { Action, CreateActionDTO } from '../models/Action';
 import { IActionRepository } from '../repositories/IActionRepository';
 
 class ActionService {
@@ -7,12 +7,7 @@ class ActionService {
 
     async create(data: CreateActionDTO): Promise<Action> {
 
-        return this.repository.create({
-            ...data,
-            status: 'PENDING' as ActionStatus,
-            result: null,
-            executedAt: null,
-        });
+        return this.repository.create(data);
     }
 
     async findById(id: string): Promise<Action> {

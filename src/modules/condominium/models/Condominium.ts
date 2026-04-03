@@ -2,11 +2,14 @@ export interface Condominium {
     id: string;
     tenantId: string;
     name: string;
-    address: string;
+    address: string | null;
     active: boolean;
     createdAt: Date;
     updatedAt: Date;
 }
 
-export type CreateCondominiumDTO = Omit<Condominium, 'id' | 'createdAt' | 'updatedAt'>
-export type UpdateCondominiumDTO = Partial<Pick<Condominium, 'name' | 'address'>>
+export type CreateCondominiumDTO = Pick<Condominium, 'tenantId' | 'name'> & {
+    active?: boolean;
+    address?: string | null;
+}
+export type UpdateCondominiumDTO = Partial<Pick<Condominium, 'name' | 'address' | 'active'>>

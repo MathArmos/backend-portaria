@@ -34,9 +34,9 @@ class TicketService {
         return this.repository.findAll(tenantId);
     }
 
-    async findByResidentId(residentId: string): Promise<Ticket[]> {
+    async findByResidentId(tenantId: string, residentId: string): Promise<Ticket[]> {
 
-        return this.repository.findByResidentId(residentId);
+        return this.repository.findByResidentId(tenantId, residentId);
     }
 
     async update(id: string, data: UpdateTicketDTO): Promise<Ticket> {

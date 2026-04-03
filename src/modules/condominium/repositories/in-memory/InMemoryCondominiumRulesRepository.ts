@@ -9,6 +9,11 @@ class InMemoryCondominiumRulesRepository implements ICondominiumRulesRepository 
         const condominiumRules: CondominiumRules = {
             id: crypto.randomUUID(),
             ...data,
+            requiresVisitorDocument: data.requiresVisitorDocument ?? false,
+            requiresProviderDocument: data.requiresProviderDocument ?? true,
+            allowsRemoteAuthorization: data.allowsRemoteAuthorization ?? true,
+            maxSimultaneousVisitors: data.maxSimultaneousVisitors ?? null,
+            customProcedures: data.customProcedures ?? null,
             createdAt: new Date(),
             updatedAt: new Date(),
         };

@@ -19,5 +19,5 @@ export interface Action {
     createdAt: Date;
 }
 
-export type CreateActionDTO = Pick<Action, 'tenantId' | 'sessionId' | 'type' | 'payload' | 'status' | 'result' | 'executedAt'>;
+export type CreateActionDTO = Pick<Action, 'tenantId' | 'sessionId' | 'type' | 'payload'>;
 export type UpdateActionDTO = { result?: Record<string, unknown> };
