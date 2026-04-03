@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    // Build output
+    "rootDir": "./src",
+    "outDir": "./dist",
+
+    // Environment
+    "target": "ES2022",
+    "module": "commonjs",
+    "lib": ["ES2022"],
+    "types": ["node"],
+
+    // Module resolution
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true,
+
+    // Output extras
+    "sourceMap": true,
+    "declaration": true,
+    "declarationMap": true,
+
+    // Strict
+    "strict": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

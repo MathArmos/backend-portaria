@@ -1,0 +1,361 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Tenant {
+  id        String   @id @default(uuid())
+  document  String   @unique
+  name      String
+  email     String
+  slug      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  condominiums     Condominium[]
+  condoRules       CondominiumRules[]
+  residents        Resident[]
+  frequentVisitors FrequentVisitor[]
+  sessions         Session[]
+  messages         Message[]
+  actions          Action[]
+  accessRequests   AccessRequest[]
+  tickets          Ticket[]
+  escalations      Escalation[]
+  reviews          Review[]
+  operators        Operator[]
+}
+
+model Condominium {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  address   String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant         Tenant           @relation(fields: [tenantId], references: [id])
+  rules          CondominiumRules?
+  residents      Resident[]
+  accessRequests AccessRequest[]
+  tickets        Ticket[]
+
+  @@index([tenantId])
+}
+
+model CondominiumRules {
+  id            String  @id @default(uuid())
+  tenantId      String
+  condominiumId String  @unique
+
+  requiresVisitorDocument   Boolean @default(false)
+  requiresProviderDocument  Boolean @default(true)
+  allowsRemoteAuthorization Boolean @default(true)
+  maxSimultaneousVisitors   Int?
+  customProcedures          String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+
+  @@index([tenantId])
+}
+
+model Resident {
+  id            String   @id @default(uuid())
+  tenantId      String
+  condominiumId String
+  name          String
+  unit          String
+  phone         String
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id])
+  condominium      Condominium       @relation(fields: [condominiumId], references: [id])
+  frequentVisitors FrequentVisitor[]
+  sessions         Session[]
+  accessRequests   AccessRequest[]
+  tickets          Ticket[]
+  reviews          Review[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId])
+  @@index([tenantId, phone])
+}
+
+model FrequentVisitor {
+  id         String   @id @default(uuid())
+  tenantId   String
+  residentId String
+  name       String
+  alias      String?
+  phone      String?
+  document   String?
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  resident Resident @relation(fields: [residentId], references: [id])
+
+  @@index([tenantId])
+  @@index([residentId])
+}
+
+enum SessionStatus {
+  ACTIVE
+  ESCALATED
+  CLOSED
+  AWAITING_FOLLOWUP
+}
+
+model Session {
+  id         String        @id @default(uuid())
+  tenantId   String
+  residentId String?
+  phone      String
+  status     SessionStatus @default(ACTIVE)
+  lastWamid  String?
+  startedAt  DateTime      @default(now())
+  closedAt   DateTime?
+  updatedAt  DateTime      @updatedAt
+
+  tenant      Tenant    @relation(fields: [tenantId], references: [id])
+  resident    Resident? @relation(fields: [residentId], references: [id])
+  messages    Message[]
+  actions     Action[]
+  tickets     Ticket[]
+  escalations Escalation[]
+  reviews     Review[]
+
+  @@index([tenantId])
+  @@index([tenantId, phone])
+  @@index([tenantId, status])
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model Message {
+  id        String      @id @default(uuid())
+  tenantId  String
+  sessionId String
+  wamid     String      @unique
+  role      MessageRole
+  content   String
+  timestamp BigInt
+  processed Boolean     @default(false)
+  createdAt DateTime    @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  session Session @relation(fields: [sessionId], references: [id])
+
+  @@index([tenantId])
+  @@index([sessionId, timestamp])
+  @@index([wamid])
+}
+
+enum ActionType {
+  REGISTER_ACCESS
+  REGISTER_FREQUENT_VISITOR
+  OPEN_TICKET
+  ESCALATE_TO_OPERATOR
+  SEND_HSM_TEMPLATE
+}
+
+enum ActionStatus {
+  PENDING
+  EXECUTED
+  FAILED
+}
+
+model Action {
+  id         String       @id @default(uuid())
+  tenantId   String
+  sessionId  String
+  type       ActionType
+  payload    Json
+  result     Json?
+  status     ActionStatus @default(PENDING)
+  executedAt DateTime?
+  createdAt  DateTime     @default(now())
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  session       Session        @relation(fields: [sessionId], references: [id])
+  accessRequest AccessRequest?
+}
+
+enum AccessRequestType {
+  VISITOR
+  SERVICE_PROVIDER
+  GUEST_LIST
+  REAL_ESTATE_AGENT
+}
+
+enum AccessRequestStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+  CANCELLED
+}
+
+model AccessRequest {
+  id             String              @id @default(uuid())
+  tenantId       String
+  residentId     String
+  condominiumId  String
+  actionId       String?             @unique
+  type           AccessRequestType
+  scheduledAt    DateTime
+  scheduledEndAt DateTime?
+  allowReentry   Boolean?
+  status         AccessRequestStatus @default(PENDING)
+  situatorRef    String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  resident    Resident    @relation(fields: [residentId], references: [id])
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  action      Action?     @relation(fields: [actionId], references: [id])
+  guests      Guest[]
+
+  @@index([tenantId])
+  @@index([residentId])
+  @@index([tenantId, status])
+  @@index([tenantId, scheduledAt])
+}
+
+model Guest {
+  id              String   @id @default(uuid())
+  accessRequestId String
+  name            String
+  document        String?
+  createdAt       DateTime @default(now())
+
+  accessRequest AccessRequest @relation(fields: [accessRequestId], references: [id])
+
+  @@index([accessRequestId])
+}
+
+enum TicketType {
+  FAULTY_TAG
+  FAULTY_GATE
+  BLOCKED_ACCESS
+  EMERGENCY
+  OTHER
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CANCELLED
+}
+
+model Ticket {
+  id            String       @id @default(uuid())
+  tenantId      String
+  condominiumId String
+  residentId    String
+  sessionId     String
+  type          TicketType
+  description   String
+  status        TicketStatus @default(OPEN)
+  resolution    String?
+  openedAt      DateTime     @default(now())
+  resolvedAt    DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  resident    Resident    @relation(fields: [residentId], references: [id])
+  session     Session     @relation(fields: [sessionId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([residentId])
+}
+
+enum EscalationReason {
+  HIGH_FRUSTRATION
+  CRITICAL_SITUATION
+  OUT_OF_FLOW
+  FRAUD_SUSPICION
+  REQUIRES_APPROVAL
+}
+
+enum EscalationStatus {
+  PENDING
+  IN_PROGRESS
+  RESOLVED
+  EXPIRED
+}
+
+model Escalation {
+  id             String           @id @default(uuid())
+  tenantId       String
+  sessionId      String
+  operatorId     String?
+  reason         EscalationReason
+  contextSummary String
+  status         EscalationStatus @default(PENDING)
+  learning       String?
+  resolvedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  session  Session   @relation(fields: [sessionId], references: [id])
+  operator Operator? @relation(fields: [operatorId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+}
+
+model Operator {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  phone     String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  escalations Escalation[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId])
+}
+
+model Review {
+  id          String   @id @default(uuid())
+  tenantId    String
+  sessionId   String
+  residentId  String
+  score       Int
+  comment     String?
+  collectedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  session  Session  @relation(fields: [sessionId], references: [id])
+  resident Resident @relation(fields: [residentId], references: [id])
+
+  @@index([tenantId])
+  @@index([sessionId])
+}
