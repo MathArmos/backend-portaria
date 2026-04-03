@@ -11,7 +11,7 @@ export class InMemorySessionRepository implements ISessionRepository {
         const session: Session = {
             id: crypto.randomUUID(),
             tenantId: data.tenantId,
-            residentId: data.residentId,
+            residentId: data.residentId ?? null,
             phone: data.phone,
             status: data.status,
             lastWamid: null,

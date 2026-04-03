@@ -13,7 +13,7 @@ class MessageService {
             throw new Error('Message with this wamid already exists.');
         }
 
-        return this.repository.create({ ...data, processed: false });
+        return this.repository.create(data);
     }
 
     async findById(id: string): Promise<Message> {
