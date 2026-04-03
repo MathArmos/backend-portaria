@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { createTicketSchema, resolveTicketSchema } from "./schemas/TicketSchema";
 import TicketService from "../services/TicketService";
-import { TicketStatus } from "../models/Ticket";
+import { TicketStatus, CreateTicketDTO } from "../models/Ticket";
 
 class TicketController {
 
@@ -10,7 +10,7 @@ class TicketController {
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await createTicketSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const data = await createTicketSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateTicketDTO;
             const ticket = await this.service.create(data);
 
             return res.status(201).json(ticket);
@@ -31,7 +31,7 @@ class TicketController {
     findById = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const ticket = await this.service.findById(id);
 
             return res.status(200).json(ticket);
@@ -61,8 +61,9 @@ class TicketController {
     findByResidentId = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { residentId } = req.params;
-            const tickets = await this.service.findByResidentId(residentId);
+            const { residentId } = req.params as { residentId: string };
+            const { tenantId } = req.query as { tenantId: string };
+            const tickets = await this.service.findByResidentId(tenantId, residentId);
 
             return res.status(200).json(tickets);
         } catch (err: any) {
@@ -74,7 +75,7 @@ class TicketController {
     markInProgress = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const ticket = await this.service.markInProgress(id);
 
             return res.status(200).json(ticket);
@@ -95,9 +96,9 @@ class TicketController {
     resolve = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const data = await resolveTicketSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
-            const ticket = await this.service.resolve(id, data.resolution);
+            const ticket = await this.service.resolve(id, data.resolution as string);
 
             return res.status(200).json(ticket);
         } catch (err: any) {
@@ -121,7 +122,7 @@ class TicketController {
     cancel = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const ticket = await this.service.cancel(id);
 
             return res.status(200).json(ticket);
