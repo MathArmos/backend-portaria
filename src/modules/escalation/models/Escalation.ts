@@ -11,6 +11,7 @@ export interface Escalation {
     id: string;
     tenantId: string;
     sessionId: string;
+    residentId: string;
     operatorId?: string;
     reason: EscalationReason;
     contextSummary: string;
@@ -28,3 +29,15 @@ export type CreateEscalationRepositoryDTO = CreateEscalationDTO & {
 };
 
 export type UpdateEscalationDTO = Partial<Pick<Escalation, 'status' | 'operatorId' | 'learning' | 'resolvedAt'>>;
+
+export interface Review {
+    id: string;
+    escalationId: string;
+    rating: number;
+    comment?: string;
+    createdAt: Date;
+}
+
+export type CreateReviewDTO = Pick<Review, 'escalationId' | 'rating'> & {
+    comment?: string;
+};

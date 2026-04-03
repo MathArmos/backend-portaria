@@ -27,7 +27,7 @@ class EscalationController {
     findById = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const escalation = await this.service.findById(id);
 
             return res.status(200).json(escalation);
@@ -57,7 +57,7 @@ class EscalationController {
     findByResidentId = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { residentId } = req.params;
+            const { residentId } = req.params as { residentId: string };
             const escalations = await this.service.findByResidentId(residentId);
 
             return res.status(200).json(escalations);
@@ -70,7 +70,7 @@ class EscalationController {
     activate = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const escalation = await this.service.activate(id);
 
             return res.status(200).json(escalation);
@@ -91,7 +91,7 @@ class EscalationController {
     resolve = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const escalation = await this.service.resolve(id);
 
             return res.status(200).json(escalation);
@@ -112,7 +112,7 @@ class EscalationController {
     expire = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const escalation = await this.service.expire(id);
 
             return res.status(200).json(escalation);
@@ -133,7 +133,7 @@ class EscalationController {
     addReview = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id: escalationId } = req.params;
+            const { id: escalationId } = req.params as { id: string };
             const data = await createReviewSchema.validate(
                 { ...req.body, escalationId },
                 { abortEarly: false, stripUnknown: true }
@@ -162,7 +162,7 @@ class EscalationController {
     findReviewByEscalationId = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { id } = req.params;
+            const { id } = req.params as { id: string };
             const review = await this.service.findReviewByEscalationId(id);
 
             return res.status(200).json(review);

@@ -1,4 +1,4 @@
-import { CreateEscalationRepositoryDTO, Escalation, EscalationStatus, UpdateEscalationDTO } from "../models/Escalation";
+import { CreateEscalationRepositoryDTO, CreateReviewDTO, Escalation, EscalationStatus, Review, UpdateEscalationDTO } from "../models/Escalation";
 
 export interface IEscalationRepository {
     create(data: CreateEscalationRepositoryDTO): Promise<Escalation>;
@@ -7,4 +7,7 @@ export interface IEscalationRepository {
     findAll(tenantId: string): Promise<Escalation[]>;
     findByStatus(tenantId: string, status: EscalationStatus): Promise<Escalation[]>;
     findBySessionId(sessionId: string): Promise<Escalation[]>;
+    findByResidentId(residentId: string): Promise<Escalation[]>;
+    createReview(data: CreateReviewDTO): Promise<Review>;
+    findReviewByEscalationId(escalationId: string): Promise<Review | null>;
 }

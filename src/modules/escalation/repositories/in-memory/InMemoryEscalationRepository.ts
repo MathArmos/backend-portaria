@@ -1,9 +1,10 @@
-import { CreateEscalationRepositoryDTO, Escalation, EscalationStatus, UpdateEscalationDTO } from "../../models/Escalation";
+import { CreateEscalationRepositoryDTO, CreateReviewDTO, Escalation, EscalationStatus, Review, UpdateEscalationDTO } from "../../models/Escalation";
 import { IEscalationRepository } from "../IEscalationRepository";
 
 class InMemoryEscalationRepository implements IEscalationRepository {
 
     public storage: Escalation[] = [];
+    public reviewStorage: Review[] = [];
 
     async create(data: CreateEscalationRepositoryDTO): Promise<Escalation> {
 
@@ -13,6 +14,7 @@ class InMemoryEscalationRepository implements IEscalationRepository {
             id: crypto.randomUUID(),
             tenantId: data.tenantId,
             sessionId: data.sessionId,
+            residentId: data.residentId,
             operatorId: data.operatorId,
             reason: data.reason,
             contextSummary: data.contextSummary,
@@ -62,6 +64,33 @@ class InMemoryEscalationRepository implements IEscalationRepository {
     async findBySessionId(sessionId: string): Promise<Escalation[]> {
 
         return this.storage.filter((e) => e.sessionId === sessionId);
+    }
+
+    async findByResidentId(residentId: string): Promise<Escalation[]> {
+
+        return this.storage.filter((e) => e.residentId === residentId);
+    }
+
+    async createReview(data: CreateReviewDTO): Promise<Review> {
+
+        const review: Review = {
+            id: crypto.randomUUID(),
+            escalationId: data.escalationId,
+            rating: data.rating,
+            comment: data.comment,
+            createdAt: new Date(),
+        };
+
+        this.reviewStorage.push(review);
+
+        return review;
+    }
+
+    async findReviewByEscalationId(escalationId: string): Promise<Review | null> {
+
+        const review = this.reviewStorage.find((r) => r.escalationId === escalationId);
+
+        return review ?? null;
     }
 }
 
