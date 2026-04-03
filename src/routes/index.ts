@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { tenantController } from "../modules/tenant/factories/TenantFactory";
 import { condominiumController, condominiumRulesController } from "../modules/condominium/factories/CondominiumFactories";
-import { residentController } from "../modules/resident/ResidentFactory";
-import { acessRequestController } from "../modules/accessRequest/factories/AcessRequestFactory";
+import { residentController } from "../modules/resident/factories/ResidentFactory";
+import { accessRequestController as acessRequestController } from "../modules/accessRequest/factories/AcessRequestFactory";
 import { ticketController } from "../modules/ticket/factories/TicketFactory";
 import { escalationController } from "../modules/escalation/factories/EscalationFactory";
 
