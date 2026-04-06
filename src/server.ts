@@ -1,9 +1,15 @@
-import express from "express";
+import express, { Request, Response } from "express";
 import routes from "./routes";
+import "./lib/queues/SituatorEventsWorker"; // Start Situator events worker
+import "./lib/queues/WhatsAppWorker";      // Start WhatsApp messages worker
 
 const app = express();
 
-app.use(express.json());
+app.use(express.json({
+  verify: (req: Request, _res: Response, buf: Buffer) => {
+    (req as any).rawBody = buf;
+  },
+}));
 app.use(routes);
 
 const PORT = process.env.PORT || 3000;

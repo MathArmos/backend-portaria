@@ -5,6 +5,7 @@ export const createTenantSchema = object({
     document: string().required(),
     email: string().email().required(),
     slug: string().required(),
+    password: string().min(6).required(),
     active: boolean().default(true),
 });
 

@@ -3,7 +3,8 @@ export interface Tenant {
     document: string,
     name: string,
     slug: string,
-    email: string
+    email: string,
+    passwordHash: string,
     active: boolean,
     createdAt: Date,
     updatedAt: Date,

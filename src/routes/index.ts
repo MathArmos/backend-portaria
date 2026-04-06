@@ -1,5 +1,8 @@
 import { Router } from "express";
 import { tenantController } from "../modules/tenant/factories/TenantFactory";
+import { situatorWebhookController } from "../modules/situator/factories/SituatorFactory";
+import { metaWebhookController } from "../modules/whatsapp/factories/MetaWebhookFactory";
+import { authController } from "../modules/auth/factories/AuthFactory";
 import { condominiumController, condominiumRulesController } from "../modules/condominium/factories/CondominiumFactories";
 import { residentController } from "../modules/resident/factories/ResidentFactory";
 import { accessRequestController as acessRequestController } from "../modules/accessRequest/factories/AcessRequestFactory";
@@ -7,6 +10,13 @@ import { ticketController } from "../modules/ticket/factories/TicketFactory";
 import { escalationController } from "../modules/escalation/factories/EscalationFactory";
 
 const router = Router();
+
+router.post('/situator/events', situatorWebhookController.receiveEvents);
+
+router.get('/webhook', metaWebhookController.verify);
+router.post('/webhook', metaWebhookController.receiveMessages);
+
+router.post('/auth/login', authController.login);
 
 router.post('/tenants', tenantController.create);
 router.get('/tenants/:id', tenantController.findById);

@@ -6,4 +6,4 @@ const tenantRepository = new InMemoryTenantRepository();
 const tenantService = new TenantService(tenantRepository);
 const tenantController = new TenantController(tenantService);
 
-export { tenantController };
+export { tenantRepository, tenantController };

@@ -6,4 +6,4 @@ const residentRepository = new InMemoryResidentRepository();
 const residentService = new ResidentService(residentRepository);
 const residentController = new ResidentController(residentService);
 
-export { residentController };
+export { residentController, residentService };

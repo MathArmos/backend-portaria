@@ -1,5 +1,8 @@
+import bcrypt from 'bcrypt';
 import { Tenant, CreateTenantDTO, UpdateTenantDTO } from "../models/Tenant"
 import { ITenantRepository } from "../repositories/ITenantRepository";
+
+export type CreateTenantInput = Omit<CreateTenantDTO, 'passwordHash'> & { password: string };
 
 class TenantService {
 
@@ -7,12 +10,18 @@ class TenantService {
 
     }
 
-    async create(data: CreateTenantDTO): Promise<Tenant> {
+    async create(data: CreateTenantInput): Promise<Tenant> {
+
         await this.validateCreate(data);
-        return this.repository.create({ ...data });
+
+        const passwordHash = await bcrypt.hash(data.password, 10);
+
+        const { password, ...rest } = data;
+
+        return this.repository.create({ ...rest, passwordHash });
     }
 
-    private async validateCreate(data: CreateTenantDTO) {
+    private async validateCreate(data: CreateTenantInput) {
         const [existingDocument, existingEmail] = await Promise.all([
             this.repository.findByDocument(data.document),
             this.repository.findByEmail(data.email),

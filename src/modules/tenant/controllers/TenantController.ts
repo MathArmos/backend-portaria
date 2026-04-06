@@ -1,7 +1,9 @@
 import { Request, Response } from "express";
 import TenantService from "../services/TenantService";
 import { createTenantSchema, updateTenantSchema } from "./schemas/TenantSchema";
-import { CreateTenantDTO, UpdateTenantDTO } from "../models/Tenant";
+import type { CreateTenantInput } from "../services/TenantService";
+import { UpdateTenantDTO } from "../models/Tenant";
+
 
 class TenantController {
 
@@ -10,7 +12,7 @@ class TenantController {
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await createTenantSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateTenantDTO;
+            const data = await createTenantSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateTenantInput;
             const tenant = await this.service.create(data);
 
             return res.status(201).json(tenant);
