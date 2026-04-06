@@ -1,0 +1,21 @@
+import { Queue } from 'bullmq';
+import redisConnection from '../redis';
+import { SituatorWebhookEvent } from '../../modules/situator/models/SituatorDTOs';
+
+export interface SituatorEventsJobData {
+  events: SituatorWebhookEvent[];
+}
+
+export const SITUATOR_EVENTS_QUEUE = 'situator-events';
+
+const situatorEventsQueue = new Queue<SituatorEventsJobData>(SITUATOR_EVENTS_QUEUE, {
+  connection: redisConnection,
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 2000 },
+    removeOnComplete: true,
+    removeOnFail: 100,
+  },
+});
+
+export default situatorEventsQueue;
