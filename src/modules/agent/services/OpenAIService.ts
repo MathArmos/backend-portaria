@@ -1,6 +1,6 @@
 import OpenAI from 'openai';
 import { ILLMService } from '../interfaces/ILLMService';
-import { LLMMessage, LLMResponse, LLMToolCall } from '../models/AgentDTOs';
+import { LLMMessage, LLMResponse, LLMToolCall, LLMToolDefinition } from '../models/AgentDTOs';
 
 const MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
 
@@ -13,15 +13,61 @@ class OpenAIService implements ILLMService {
     this.client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
   }
 
-  async chat(systemPrompt: string, messages: LLMMessage[]): Promise<LLMResponse> {
+  async chat(systemPrompt: string, messages: LLMMessage[], tools?: LLMToolDefinition[]): Promise<LLMResponse> {
 
-    const response = await this.client.chat.completions.create({
+    const openaiMessages: OpenAI.Chat.ChatCompletionMessageParam[] = messages.map((m) => {
+
+      if (m.role === 'tool') {
+
+        return {
+          role: 'tool',
+          tool_call_id: m.toolCallId,
+          content: m.content,
+        };
+      }
+
+      if (m.role === 'assistant') {
+
+        const toolCalls = m.toolCalls?.map((tc) => ({
+          id: tc.id,
+          type: 'function' as const,
+          function: {
+            name: tc.name,
+            arguments: JSON.stringify(tc.input),
+          },
+        }));
+
+        return {
+          role: 'assistant',
+          content: m.content ?? null,
+          tool_calls: toolCalls,
+        };
+      }
+
+      return { role: 'user', content: m.content };
+    });
+
+    const payload: OpenAI.Chat.ChatCompletionCreateParamsNonStreaming = {
       model: MODEL,
       messages: [
         { role: 'system', content: systemPrompt },
-        ...messages,
+        ...openaiMessages,
       ],
-    });
+    };
+
+    if (tools && tools.length > 0) {
+
+      payload.tools = tools.map((t) => ({
+        type: 'function' as const,
+        function: {
+          name: t.name,
+          description: t.description,
+          parameters: t.parameters,
+        },
+      }));
+    }
+
+    const response = await this.client.chat.completions.create(payload);
 
     const choice = response.choices[0];
 

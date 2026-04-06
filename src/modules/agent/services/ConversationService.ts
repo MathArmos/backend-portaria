@@ -1,3 +1,5 @@
+import { Redis } from 'ioredis';
+import { Queue } from 'bullmq';
 import { WhatsAppJobData } from '../../../lib/queues/WhatsAppQueue';
 import ResidentService from '../../resident/services/ResidentService';
 import CondominiumService from '../../condominium/services/CondomiumService';
@@ -8,9 +10,16 @@ import MessageService from '../../message/services/MessageService';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
 import SystemPromptBuilder from './SystemPromptBuilder';
 import { ILLMService } from '../interfaces/ILLMService';
-import { LLMMessage } from '../models/AgentDTOs';
+import { LLMMessage, LLMAssistantMessage, LLMToolResultMessage } from '../models/AgentDTOs';
 import { Message } from '../../message/models/Message';
 import { CondominiumRules } from '../../condominium/models/CondominiumRules';
+import ToolExecutorService, { ToolExecutionContext } from './ToolExecutorService';
+import { AGENT_TOOLS } from '../tools/ToolDefinitions';
+import EscalationService from '../../escalation/services/EscalationService';
+import { EscalationReason } from '../../escalation/models/Escalation';
+
+const MAX_TOOL_ROUNDS = 5;
+const FALLBACK_MESSAGE = 'Não consegui completar sua solicitação. Um atendente irá lhe ajudar em breve.';
 
 class ConversationService {
 
@@ -24,9 +33,36 @@ class ConversationService {
     private metaSenderService: MetaSenderService,
     private systemPromptBuilder: SystemPromptBuilder,
     private llmService: ILLMService,
+    private toolExecutorService: ToolExecutorService,
+    private escalationService: EscalationService,
+    private redis: Redis,
+    private whatsAppQueue: Queue<WhatsAppJobData>,
   ) {}
 
   async processMessage(job: WhatsAppJobData): Promise<void> {
+
+    const lockKey = `lock:phone:${job.from}`;
+    const lockTTL = 30;
+
+    const acquired = await this.redis.set(lockKey, job.wamid, 'EX', lockTTL, 'NX');
+
+    if (!acquired) {
+
+      await this.whatsAppQueue.add(`msg:${job.wamid}`, job, { delay: 1000 });
+
+      return;
+    }
+
+    try {
+
+      await this.processMessageWithLock(job);
+    } finally {
+
+      await this.redis.del(lockKey);
+    }
+  }
+
+  private async processMessageWithLock(job: WhatsAppJobData): Promise<void> {
 
     // TODO (multi-tenant): map phoneNumberId → tenantId via lookup table.
     // For now, TENANT_ID env var is used as a single-tenant simplification.
@@ -92,7 +128,7 @@ class ConversationService {
     const llmMessages: LLMMessage[] = history
       .filter((m: Message) => m.role === 'USER' || m.role === 'ASSISTANT')
       .map((m: Message) => ({
-        role: m.role === 'USER' ? 'user' : 'assistant',
+        role: m.role === 'USER' ? ('user' as const) : ('assistant' as const),
         content: m.content,
       }));
 
@@ -109,16 +145,76 @@ class ConversationService {
 
     const systemPrompt = this.systemPromptBuilder.build(resident, condominium, rules, procedures);
 
-    // 7. Call LLM — implementation provided by Fase 3 (LLMService)
-    const llmResponse = await this.llmService.chat(systemPrompt, llmMessages);
+    // 7. Tool use loop
+    const toolContext: ToolExecutionContext = {
+      tenantId,
+      residentId: resident.id,
+      condominiumId: resident.condominiumId,
+      situatorAccountId: condominium?.situatorAccountId ?? null,
+      sessionId: session.id,
+      procedures,
+    };
 
-    // 8. For this phase: handle only end_turn (no tool_use loop — Fase 4)
-    if (llmResponse.stopReason !== 'end_turn' || !llmResponse.text) {
-      console.warn(`[ConversationService] Unexpected stop_reason=${llmResponse.stopReason} — tool_use loop pending (Fase 4)`);
+    const currentMessages: LLMMessage[] = [...llmMessages];
+
+    let llmResponse = await this.llmService.chat(systemPrompt, currentMessages, AGENT_TOOLS);
+
+    let toolRound = 0;
+    let toolFailed = false;
+
+    while (llmResponse.stopReason === 'tool_use') {
+
+      toolRound++;
+
+      if (toolRound > MAX_TOOL_ROUNDS) {
+
+        await this.metaSenderService.sendText(job.from, FALLBACK_MESSAGE);
+        await this.escalate(tenantId, session.id, resident.id, 'loop_limit');
+
+        return;
+      }
+
+      const assistantToolMessage: LLMMessage = {
+        role: 'assistant',
+        content: null,
+        toolCalls: llmResponse.toolCalls,
+      };
+
+      currentMessages.push(assistantToolMessage);
+
+      for (const toolCall of llmResponse.toolCalls) {
+
+        const result = await this.toolExecutorService.execute(toolCall, toolContext);
+
+        if (!result.success) {
+
+          toolFailed = true;
+        }
+
+        const toolResultMessage: LLMMessage = {
+          role: 'tool',
+          toolCallId: toolCall.id,
+          content: JSON.stringify(result),
+        };
+
+        currentMessages.push(toolResultMessage);
+      }
+
+      llmResponse = await this.llmService.chat(systemPrompt, currentMessages, AGENT_TOOLS);
+    }
+
+    // 8. Guard: must have text after loop
+    const assistantText = llmResponse.text;
+
+    if (!assistantText) {
+
       return;
     }
 
-    const assistantText = llmResponse.text;
+    if (toolFailed) {
+
+      await this.escalate(tenantId, session.id, resident.id, 'tool_error');
+    }
 
     // 9. Save assistant message
     await this.messageService.create({
@@ -132,6 +228,24 @@ class ConversationService {
 
     // 10. Send response to resident via WhatsApp
     await this.metaSenderService.sendText(job.from, assistantText);
+  }
+
+  private async escalate(tenantId: string, sessionId: string, residentId: string, reason: string): Promise<void> {
+
+    const reasonMap: Record<string, EscalationReason> = {
+      loop_limit: 'OUT_OF_FLOW',
+      tool_error: 'OUT_OF_FLOW',
+    };
+
+    const escalationReason: EscalationReason = reasonMap[reason] ?? 'OUT_OF_FLOW';
+
+    await this.escalationService.create({
+      tenantId,
+      sessionId,
+      residentId,
+      reason: escalationReason,
+      contextSummary: `Escalação automática — motivo: ${reason}`,
+    });
   }
 }
 

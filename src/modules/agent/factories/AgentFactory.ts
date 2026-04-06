@@ -3,15 +3,21 @@ import { condominiumService, condominiumRulesService } from '../../condominium/f
 import { sessionService } from '../../session/factories/SessionFactory';
 import { messageService } from '../../message/factories/MessageFactory';
 import { makeSituatorRepository } from '../../situator/factories/SituatorFactory';
+import { frequentVisitorService } from '../../frequent-visitor/factories/FrequentVisitorFactory';
+import { escalationService } from '../../escalation/factories/EscalationFactory';
+import redisConnection from '../../../lib/redis';
+import whatsAppQueue from '../../../lib/queues/WhatsAppQueue';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
 import SystemPromptBuilder from '../services/SystemPromptBuilder';
 import ConversationService from '../services/ConversationService';
 import OpenAIService from '../services/OpenAIService';
+import ToolExecutorService from '../services/ToolExecutorService';
 
 const situatorRepository = makeSituatorRepository();
 const metaSenderService = new MetaSenderService();
 const systemPromptBuilder = new SystemPromptBuilder();
 const llmService = new OpenAIService();
+const toolExecutorService = new ToolExecutorService(frequentVisitorService, situatorRepository);
 
 const conversationService = new ConversationService(
   residentService,
@@ -23,6 +29,10 @@ const conversationService = new ConversationService(
   metaSenderService,
   systemPromptBuilder,
   llmService,
+  toolExecutorService,
+  escalationService,
+  redisConnection,
+  whatsAppQueue,
 );
 
 export { conversationService };

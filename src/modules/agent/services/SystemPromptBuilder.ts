@@ -41,6 +41,13 @@ class SystemPromptBuilder {
       }
     }
 
+    if (rules?.faqContent) {
+
+      lines.push('');
+      lines.push('## Conhecimento do Condomínio');
+      lines.push(rules.faqContent);
+    }
+
     lines.push('');
     lines.push('## Horários Permitidos');
 
