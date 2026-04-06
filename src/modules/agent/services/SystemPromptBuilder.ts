@@ -1,0 +1,66 @@
+import { Resident } from '../../resident/models/Resident';
+import { Condominium } from '../../condominium/models/Condominium';
+import { CondominiumRules } from '../../condominium/models/CondominiumRules';
+import { SituatorCondominiumProcedures } from '../../situator/models/SituatorDTOs';
+
+class SystemPromptBuilder {
+
+  build(
+    resident: Resident,
+    condominium: Condominium,
+    rules: CondominiumRules | null,
+    procedures: SituatorCondominiumProcedures,
+  ): string {
+
+    const lines: string[] = [];
+
+    lines.push('Você é o Guardian Agent, porteiro virtual inteligente da Portaria Exemplo.');
+    lines.push('Atenda moradores via WhatsApp em português brasileiro, de forma cordial e objetiva.');
+    lines.push('');
+
+    lines.push('## Morador');
+    lines.push(`- Nome: ${resident.name}`);
+    lines.push(`- Unidade: ${resident.unit}`);
+    lines.push(`- Condomínio: ${condominium.name}`);
+    lines.push('');
+
+    lines.push('## Regras do Condomínio');
+
+    if (rules) {
+
+      lines.push(`- Exige documento de visitante: ${rules.requiresVisitorDocument ? 'Sim' : 'Não'}`);
+      lines.push(`- Exige documento de prestador: ${rules.requiresProviderDocument ? 'Sim' : 'Não'}`);
+      lines.push(`- Permite autorização remota: ${rules.allowsRemoteAuthorization ? 'Sim' : 'Não'}`);
+
+      if (rules.maxSimultaneousVisitors !== null) {
+        lines.push(`- Máximo de visitantes simultâneos: ${rules.maxSimultaneousVisitors}`);
+      }
+
+      if (rules.customProcedures) {
+        lines.push(`- Procedimentos especiais: ${rules.customProcedures}`);
+      }
+    }
+
+    lines.push('');
+    lines.push('## Horários Permitidos');
+
+    if (procedures.serviceProviderAllowedHours) {
+      lines.push(`- Prestadores de serviço: ${procedures.serviceProviderAllowedHours.start} às ${procedures.serviceProviderAllowedHours.end}`);
+    }
+
+    if (procedures.realEstateAgentAllowedHours) {
+      lines.push(`- Corretores: ${procedures.realEstateAgentAllowedHours.start} às ${procedures.realEstateAgentAllowedHours.end}`);
+    }
+
+    lines.push('');
+    lines.push('## Instruções de Atendimento');
+    lines.push('- Use as ferramentas disponíveis para executar ações (registrar acesso, abrir chamado, cadastrar visitante fixo).');
+    lines.push('- Nunca invente informações. Se não souber, peça ao morador.');
+    lines.push('- Confirme os dados antes de executar qualquer ação.');
+    lines.push('- Respostas devem ser curtas e diretas — o morador está no WhatsApp.');
+
+    return lines.join('\n');
+  }
+}
+
+export default SystemPromptBuilder;
