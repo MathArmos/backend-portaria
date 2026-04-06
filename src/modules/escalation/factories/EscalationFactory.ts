@@ -6,4 +6,4 @@ const escalationRepository = new InMemoryEscalationRepository();
 const escalationService = new EscalationService(escalationRepository);
 const escalationController = new EscalationController(escalationService);
 
-export { escalationController };
+export { escalationController, escalationService };

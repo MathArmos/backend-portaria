@@ -14,6 +14,7 @@ class InMemoryCondominiumRulesRepository implements ICondominiumRulesRepository 
             allowsRemoteAuthorization: data.allowsRemoteAuthorization ?? true,
             maxSimultaneousVisitors: data.maxSimultaneousVisitors ?? null,
             customProcedures: data.customProcedures ?? null,
+            faqContent: data.faqContent ?? null,
             createdAt: new Date(),
             updatedAt: new Date(),
         };

@@ -7,6 +7,7 @@ export interface CondominiumRules {
     allowsRemoteAuthorization: boolean;
     maxSimultaneousVisitors: number | null;
     customProcedures: string | null;
+    faqContent: string | null;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -17,5 +18,6 @@ export type CreateCondominiumRulesDTO = Pick<CondominiumRules, 'tenantId' | 'con
     allowsRemoteAuthorization?: boolean;
     maxSimultaneousVisitors?: number | null;
     customProcedures?: string | null;
+    faqContent?: string | null;
 };
-export type UpdateCondominiumRulesDTO = Partial<Pick<CondominiumRules, 'requiresVisitorDocument' | 'requiresProviderDocument' | 'allowsRemoteAuthorization' | 'maxSimultaneousVisitors' | 'customProcedures'>>;
+export type UpdateCondominiumRulesDTO = Partial<Pick<CondominiumRules, 'requiresVisitorDocument' | 'requiresProviderDocument' | 'allowsRemoteAuthorization' | 'maxSimultaneousVisitors' | 'customProcedures' | 'faqContent'>>;

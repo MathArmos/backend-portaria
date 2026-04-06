@@ -13,4 +13,4 @@ const condominiumRulesRepository = new InMemoryCondominiumRulesRepository();
 const condominiumRulesService = new CondominiumRulesService(condominiumRulesRepository);
 const condominiumRulesController = new CondominiumRulesController(condominiumRulesService);
 
-export { condominiumController, condominiumRulesController, condominiumService, condominiumRulesService };
+export { condominiumController, condominiumRulesController, condominiumService, condominiumRulesService, condominiumRulesRepository };

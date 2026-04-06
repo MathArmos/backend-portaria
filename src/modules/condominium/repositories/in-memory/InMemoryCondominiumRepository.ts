@@ -11,6 +11,7 @@ class InMemoryCondominiumRepository implements ICondominiumRepository {
             id: crypto.randomUUID(),
             ...data,
             address: data.address ?? null,
+            situatorAccountId: null,
             active: data.active ?? true,
             createdAt: new Date(),
             updatedAt: new Date(),
