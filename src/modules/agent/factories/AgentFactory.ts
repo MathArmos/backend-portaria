@@ -6,18 +6,12 @@ import { makeSituatorRepository } from '../../situator/factories/SituatorFactory
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
 import SystemPromptBuilder from '../services/SystemPromptBuilder';
 import ConversationService from '../services/ConversationService';
+import OpenAIService from '../services/OpenAIService';
 
 const situatorRepository = makeSituatorRepository();
 const metaSenderService = new MetaSenderService();
 const systemPromptBuilder = new SystemPromptBuilder();
-
-// ILLMService is not implemented yet — Fase 3 (LLM integration) pending.
-// Replace this stub with a concrete LLMService once the SDK is installed.
-const llmServiceStub = {
-  chat: async (_systemPrompt: string, _messages: unknown[]): Promise<never> => {
-    throw new Error('[AgentFactory] LLMService not implemented — Fase 3 (LLM integration) pending.');
-  },
-};
+const llmService = new OpenAIService();
 
 const conversationService = new ConversationService(
   residentService,
@@ -28,7 +22,7 @@ const conversationService = new ConversationService(
   messageService,
   metaSenderService,
   systemPromptBuilder,
-  llmServiceStub,
+  llmService,
 );
 
 export { conversationService };
