@@ -1,0 +1,104 @@
+import crypto from 'crypto';
+import { Redis } from 'ioredis';
+import { Queue } from 'bullmq';
+import { MetaWebhookPayload } from '../models/MetaDTOs';
+import { WhatsAppJobData } from '../../../lib/queues/WhatsAppQueue';
+
+const RATE_LIMIT_MAX = 20;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+
+class MetaWebhookService {
+
+  constructor(
+    private redis: Redis,
+    private whatsAppQueue: Queue<WhatsAppJobData>,
+  ) {}
+
+  validateSignature(rawBody: Buffer, signature: string): boolean {
+
+    const secret = process.env.META_APP_SECRET;
+
+    if (!secret) {
+      console.error('[MetaWebhook] META_APP_SECRET is not set');
+      return false;
+    }
+
+    const expected = `sha256=${crypto.createHmac('sha256', secret).update(rawBody).digest('hex')}`;
+
+    if (signature.length !== expected.length) {
+      return false;
+    }
+
+    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+  }
+
+  async handleIncoming(payload: MetaWebhookPayload): Promise<void> {
+
+    for (const entry of payload.entry) {
+
+      for (const change of entry.changes) {
+
+        if (change.field !== 'messages') continue;
+
+        const { metadata, messages = [], statuses = [] } = change.value;
+
+        for (const message of messages) {
+
+          // Anti-dedup: skip if wamid already processed (24h TTL)
+          const dedupKey = `wamid:${message.id}`;
+          const isNew = await this.redis.set(dedupKey, '1', 'EX', 86400, 'NX');
+
+          if (!isNew) {
+            console.log(`[MetaWebhook] Duplicate wamid=${message.id} — skipping`);
+            continue;
+          }
+
+          // Rate limiting: sliding window per phone (20 msg/min)
+          const rateLimitKey = `rate:phone:${message.from}`;
+          const now = Date.now();
+          const windowStart = now - RATE_LIMIT_WINDOW_MS;
+
+          await this.redis.zremrangebyscore(rateLimitKey, 0, windowStart);
+          const count = await this.redis.zcard(rateLimitKey);
+
+          if (count >= RATE_LIMIT_MAX) {
+            console.warn(`[MetaWebhook] Rate limit exceeded for phone=${message.from} — dropping message`);
+            continue;
+          }
+
+          await this.redis.zadd(rateLimitKey, now, String(now));
+          await this.redis.expire(rateLimitKey, Math.ceil(RATE_LIMIT_WINDOW_MS / 1000) + 1);
+
+          // Extract text content
+          const text = message.type === 'text' ? message.text?.body : undefined;
+
+          // Resolve contact name if available
+          const contact = change.value.contacts?.find((c) => c.wa_id === message.from);
+          const contactName = contact?.profile.name;
+
+          const jobData: WhatsAppJobData = {
+            tenantId: '',  // resolved from env in ConversationService
+            phoneNumberId: metadata.phone_number_id,
+            from: message.from,
+            wamid: message.id,
+            type: message.type,
+            text,
+            timestamp: message.timestamp,
+            contactName,
+          };
+
+          await this.whatsAppQueue.add(`msg:${message.id}`, jobData);
+
+          console.log(`[MetaWebhook] Enqueued wamid=${message.id} from=${message.from}`);
+        }
+
+        for (const status of statuses) {
+          // TODO (Fase 3): update message delivery status in DB.
+          console.log(`[MetaWebhook] Status update id=${status.id}, status=${status.status}, recipient=${status.recipient_id}`);
+        }
+      }
+    }
+  }
+}
+
+export default MetaWebhookService;
