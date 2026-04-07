@@ -34,6 +34,11 @@ class SessionService {
         return this.repository.findActiveByPhone(tenantId, phone);
     }
 
+    async findOpenByPhone(tenantId: string, phone: string): Promise<Session | null> {
+
+        return this.repository.findOpenByPhone(tenantId, phone);
+    }
+
     async findByStatus(tenantId: string, status: SessionStatus): Promise<Session[]> {
 
         return this.repository.findByStatus(tenantId, status);

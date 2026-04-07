@@ -2,6 +2,7 @@ import express, { Request, Response } from "express";
 import routes from "./routes";
 import "./lib/queues/SituatorEventsWorker"; // Start Situator events worker
 import "./lib/queues/WhatsAppWorker";      // Start WhatsApp messages worker
+import "./lib/queues/ReviewWorker";        // Start Review dispatch worker
 
 const app = express();
 

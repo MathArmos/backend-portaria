@@ -44,6 +44,15 @@ export class InMemorySessionRepository implements ISessionRepository {
         );
     }
 
+    async findOpenByPhone(tenantId: string, phone: string): Promise<Session | null> {
+
+        return (
+            this.storage.find(
+                (item) => item.tenantId === tenantId && item.phone === phone && item.status !== 'CLOSED',
+            ) ?? null
+        );
+    }
+
     async updateStatus(id: string, status: SessionStatus): Promise<Session> {
 
         const index = this.storage.findIndex((item) => item.id === id);

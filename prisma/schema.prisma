@@ -58,6 +58,7 @@ model CondominiumRules {
   allowsRemoteAuthorization Boolean @default(true)
   maxSimultaneousVisitors   Int?
   customProcedures          String?
+  faqContent                String? @map("faq_content")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
