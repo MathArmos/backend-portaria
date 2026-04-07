@@ -4,7 +4,7 @@ import { WhatsAppJobData } from '../../../lib/queues/WhatsAppQueue';
 import ResidentService from '../../resident/services/ResidentService';
 import CondominiumService from '../../condominium/services/CondomiumService';
 import CondominiumRulesService from '../../condominium/services/CondominiumRulesService';
-import { ISituatorRepository } from '../../situator/interfaces/ISituatorRepository';
+import SituatorService from '../../situator/services/SituatorService';
 import SessionService from '../../session/services/SessionService';
 import MessageService from '../../message/services/MessageService';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
@@ -27,7 +27,7 @@ class ConversationService {
     private residentService: ResidentService,
     private condominiumService: CondominiumService,
     private condominiumRulesService: CondominiumRulesService,
-    private situatorRepository: ISituatorRepository,
+    private situatorService: SituatorService,
     private sessionService: SessionService,
     private messageService: MessageService,
     private metaSenderService: MetaSenderService,
@@ -141,7 +141,7 @@ class ConversationService {
       // Rules not configured — proceed without them
     }
 
-    const procedures = await this.situatorRepository.getCondominiumProcedures(tenantId, resident.condominiumId);
+    const procedures = await this.situatorService.getCondominiumProcedures(tenantId, resident.condominiumId);
 
     const systemPrompt = this.systemPromptBuilder.build(resident, condominium, rules, procedures);
 

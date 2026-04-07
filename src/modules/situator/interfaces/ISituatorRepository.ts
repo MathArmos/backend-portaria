@@ -1,5 +1,4 @@
 import {
-  SituatorCondominiumProcedures,
   RegisterAccessDTO,
   RegisterAccessResult,
   CreateSituatorPersonDTO,
@@ -7,12 +6,6 @@ import {
 } from "../models/SituatorDTOs";
 
 export interface ISituatorRepository {
-  // RF-01
-  getCondominiumProcedures(
-    tenantId: string,
-    condominiumId: string
-  ): Promise<SituatorCondominiumProcedures>;
-
   // RF-02
   registerAccess(
     tenantId: string,

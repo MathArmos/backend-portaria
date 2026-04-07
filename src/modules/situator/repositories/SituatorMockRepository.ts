@@ -1,6 +1,5 @@
 import { ISituatorRepository } from "../interfaces/ISituatorRepository";
 import {
-  SituatorCondominiumProcedures,
   RegisterAccessDTO,
   RegisterAccessResult,
   CreateSituatorPersonDTO,
@@ -8,22 +7,6 @@ import {
 } from "../models/SituatorDTOs";
 
 class SituatorMockRepository implements ISituatorRepository {
-
-  async getCondominiumProcedures(
-    _tenantId: string,
-    _condominiumId: string
-  ): Promise<SituatorCondominiumProcedures> {
-
-    return {
-      requiresVisitorDocument: true,
-      requiresProviderDocument: true,
-      allowsRemoteAuthorization: true,
-      maxSimultaneousVisitors: null,
-      customProcedures: null,
-      serviceProviderAllowedHours: { start: "08:00", end: "18:00" },
-      realEstateAgentAllowedHours: { start: "09:00", end: "17:00" },
-    };
-  }
 
   async registerAccess(
     _tenantId: string,

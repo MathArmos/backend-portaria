@@ -151,6 +151,8 @@ class ToolExecutorService {
       name,
       personType: SituatorPersonType.VISITOR,
       integrationId: fv.id,
+      active: true,
+      accessPermission: true,
       phone: typeof phone === 'string' ? phone : undefined,
       cpf: typeof document === 'string' ? document : undefined,
     });

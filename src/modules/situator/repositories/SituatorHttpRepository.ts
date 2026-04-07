@@ -1,12 +1,10 @@
 import { ISituatorRepository } from "../interfaces/ISituatorRepository";
 import {
-  SituatorCondominiumProcedures,
   RegisterAccessDTO,
   RegisterAccessResult,
   CreateSituatorPersonDTO,
   SituatorPersonResult,
 } from "../models/SituatorDTOs";
-import { ICondominiumRulesRepository } from "../../condominium/repositories/ICondominiumRules";
 import SituatorAuthService from "../services/SituatorAuthService";
 
 class SituatorHttpRepository implements ISituatorRepository {
@@ -15,28 +13,9 @@ class SituatorHttpRepository implements ISituatorRepository {
 
   constructor(
     private readonly authService: SituatorAuthService,
-    private readonly rulesRepository: ICondominiumRulesRepository
   ) {
 
     this.baseUrl = process.env.SITUATOR_BASE_URL!;
-  }
-
-  async getCondominiumProcedures(
-    _tenantId: string,
-    condominiumId: string
-  ): Promise<SituatorCondominiumProcedures> {
-
-    const rules = await this.rulesRepository.findByCondominiumId(condominiumId);
-
-    return {
-      requiresVisitorDocument: rules?.requiresVisitorDocument ?? false,
-      requiresProviderDocument: rules?.requiresProviderDocument ?? true,
-      allowsRemoteAuthorization: rules?.allowsRemoteAuthorization ?? true,
-      maxSimultaneousVisitors: rules?.maxSimultaneousVisitors ?? null,
-      customProcedures: rules?.customProcedures ?? null,
-      serviceProviderAllowedHours: { start: "08:00", end: "18:00" },
-      realEstateAgentAllowedHours: { start: "09:00", end: "17:00" },
-    };
   }
 
   async registerAccess(
@@ -76,10 +55,10 @@ class SituatorHttpRepository implements ISituatorRepository {
 
     const body: Record<string, unknown> = {
       name: data.name,
-      active: true,
+      active: data.active,
       personType: data.personType,
       integrationId: data.integrationId,
-      accessPermission: true,
+      accessPermission: data.accessPermission,
     };
 
     if (data.phone !== undefined) body.phone = data.phone;

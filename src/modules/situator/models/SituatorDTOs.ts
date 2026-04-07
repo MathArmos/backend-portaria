@@ -36,6 +36,8 @@ export interface CreateSituatorPersonDTO {
   name: string;
   personType: SituatorPersonType;
   integrationId: string;
+  active: boolean;
+  accessPermission: boolean;
   phone?: string;
   email?: string;
   cpf?: string;
