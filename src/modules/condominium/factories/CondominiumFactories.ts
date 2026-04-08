@@ -1,15 +1,16 @@
-import InMemoryCondominiumRepository from "../repositories/in-memory/InMemoryCondominiumRepository";
-import InMemoryCondominiumRulesRepository from "../repositories/in-memory/InMemoryCondominiumRulesRepository";
+import { PrismaCondominiumRepository } from '../repositories/prisma/PrismaCondominiumRepository';
+import { PrismaCondominiumRulesRepository } from '../repositories/prisma/PrismaCondominiumRulesRepository';
+import { prisma } from '../../../database/prisma';
 import CondominiumService from "../services/CondomiumService";
 import CondominiumRulesService from "../services/CondominiumRulesService";
 import CondominiumController from "../controllers/CondominiumController";
 import CondominiumRulesController from "../controllers/CondominiumRulesController";
 
-const condominiumRepository = new InMemoryCondominiumRepository();
+const condominiumRepository = new PrismaCondominiumRepository(prisma);
 const condominiumService = new CondominiumService(condominiumRepository);
 const condominiumController = new CondominiumController(condominiumService);
 
-const condominiumRulesRepository = new InMemoryCondominiumRulesRepository();
+const condominiumRulesRepository = new PrismaCondominiumRulesRepository(prisma);
 const condominiumRulesService = new CondominiumRulesService(condominiumRulesRepository);
 const condominiumRulesController = new CondominiumRulesController(condominiumRulesService);
 

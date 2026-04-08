@@ -1,8 +1,9 @@
-import InMemoryResidentRepository from "../repositories/in-memory/InMemoryResidentRepository";
+import { PrismaResidentRepository } from '../repositories/prisma/PrismaResidentRepository';
+import { prisma } from '../../../database/prisma';
 import ResidentService from "../services/ResidentService";
 import ResidentController from "../controllers/ResidentController";
 
-const residentRepository = new InMemoryResidentRepository();
+const residentRepository = new PrismaResidentRepository(prisma);
 const residentService = new ResidentService(residentRepository);
 const residentController = new ResidentController(residentService);
 

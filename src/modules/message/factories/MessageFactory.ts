@@ -1,7 +1,8 @@
-import { InMemoryMessageRepository } from '../repositories/in-memory/InMemoryMessageRepository';
+import { PrismaMessageRepository } from '../repositories/prisma/PrismaMessageRepository';
+import { prisma } from '../../../database/prisma';
 import MessageService from '../services/MessageService';
 
-const messageRepository = new InMemoryMessageRepository();
+const messageRepository = new PrismaMessageRepository(prisma);
 const messageService = new MessageService(messageRepository);
 
 export { messageService };
