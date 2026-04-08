@@ -1,0 +1,62 @@
+import { PrismaClient } from '@prisma/client';
+import {
+    Escalation,
+    EscalationStatus,
+    CreateEscalationRepositoryDTO,
+    UpdateEscalationDTO,
+    Review,
+    CreateReviewDTO,
+} from '../../models/Escalation';
+import { IEscalationRepository } from '../IEscalationRepository';
+
+export class PrismaEscalationRepository implements IEscalationRepository {
+    constructor(private prisma: PrismaClient) {}
+
+    async create(data: CreateEscalationRepositoryDTO): Promise<Escalation> {
+
+        return this.prisma.escalation.create({ data }) as unknown as Escalation;
+    }
+
+    async update(id: string, data: UpdateEscalationDTO): Promise<Escalation> {
+
+        return this.prisma.escalation.update({
+            where: { id },
+            data,
+        }) as unknown as Escalation;
+    }
+
+    async findById(id: string): Promise<Escalation | null> {
+
+        return this.prisma.escalation.findUnique({ where: { id } }) as unknown as Escalation | null;
+    }
+
+    async findAll(tenantId: string): Promise<Escalation[]> {
+
+        return this.prisma.escalation.findMany({ where: { tenantId } }) as unknown as Escalation[];
+    }
+
+    async findByStatus(tenantId: string, status: EscalationStatus): Promise<Escalation[]> {
+
+        return this.prisma.escalation.findMany({ where: { tenantId, status } }) as unknown as Escalation[];
+    }
+
+    async findBySessionId(sessionId: string): Promise<Escalation[]> {
+
+        return this.prisma.escalation.findMany({ where: { sessionId } }) as unknown as Escalation[];
+    }
+
+    async findByResidentId(residentId: string): Promise<Escalation[]> {
+
+        return this.prisma.escalation.findMany({ where: { residentId } }) as unknown as Escalation[];
+    }
+
+    async createReview(data: CreateReviewDTO): Promise<Review> {
+
+        return this.prisma.review.create({ data }) as unknown as Review;
+    }
+
+    async findReviewByEscalationId(escalationId: string): Promise<Review | null> {
+
+        return this.prisma.review.findFirst({ where: { escalationId } }) as unknown as Review | null;
+    }
+}
