@@ -3,6 +3,8 @@ import { Condominium } from '../../condominium/models/Condominium';
 import { CondominiumRules } from '../../condominium/models/CondominiumRules';
 import { SituatorCondominiumProcedures } from '../../situator/models/SituatorDTOs';
 
+const MAX_FAQ_CHARS = parseInt(process.env.LLM_MAX_FAQ_CHARS ?? '2000', 10);
+
 class SystemPromptBuilder {
 
   build(
@@ -45,7 +47,7 @@ class SystemPromptBuilder {
 
       lines.push('');
       lines.push('## Conhecimento do Condomínio');
-      lines.push(rules.faqContent);
+      lines.push(rules.faqContent.slice(0, MAX_FAQ_CHARS));
     }
 
     lines.push('');

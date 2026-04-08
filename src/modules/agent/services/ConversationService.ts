@@ -21,6 +21,7 @@ import EscalationService from '../../escalation/services/EscalationService';
 import { EscalationReason } from '../../escalation/models/Escalation';
 
 const MAX_TOOL_ROUNDS = 5;
+const MAX_HISTORY_MESSAGES = parseInt(process.env.LLM_MAX_HISTORY_MESSAGES ?? '10', 10);
 const FALLBACK_MESSAGE = 'Não consegui completar sua solicitação. Um atendente irá lhe ajudar em breve.';
 const ESCALATION_KEYWORDS = ['atendente', 'humano', 'pessoa', 'falar com alguém', 'quero falar'];
 
@@ -155,6 +156,7 @@ class ConversationService {
 
     const llmMessages: LLMMessage[] = history
       .filter((m: Message) => m.role === 'USER' || m.role === 'ASSISTANT')
+      .slice(-MAX_HISTORY_MESSAGES)
       .map((m: Message) => ({
         role: m.role === 'USER' ? ('user' as const) : ('assistant' as const),
         content: m.content,
