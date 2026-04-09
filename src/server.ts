@@ -1,4 +1,5 @@
 import express, { Request, Response } from "express";
+import "./lib/config"; // Validate required env vars at startup
 import routes from "./routes";
 import "./lib/queues/SituatorEventsWorker"; // Start Situator events worker
 import "./lib/queues/WhatsAppWorker";      // Start WhatsApp messages worker
