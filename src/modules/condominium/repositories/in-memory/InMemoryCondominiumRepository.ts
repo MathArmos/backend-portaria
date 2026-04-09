@@ -12,6 +12,7 @@ class InMemoryCondominiumRepository implements ICondominiumRepository {
             ...data,
             address: data.address ?? null,
             situatorAccountId: null,
+            personalityJson: null,
             active: data.active ?? true,
             createdAt: new Date(),
             updatedAt: new Date(),

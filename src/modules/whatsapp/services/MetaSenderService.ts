@@ -83,6 +83,41 @@ class MetaSenderService {
     }
   }
 
+  async sendReadReceipt(wamid: string): Promise<void> {
+
+    const phoneNumberId = process.env.META_PHONE_NUMBER_ID;
+    const token = process.env.META_ACCESS_TOKEN;
+
+    if (!phoneNumberId || !token) {
+      console.error('[MetaSender] META_PHONE_NUMBER_ID or META_ACCESS_TOKEN is not set');
+      return;
+    }
+
+    const url = `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`;
+
+    const body = {
+      messaging_product: 'whatsapp',
+      status: 'read',
+      message_id: wamid,
+    };
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+
+      const errorText = await response.text();
+
+      console.error(`[MetaSender] Failed to send read receipt for wamid=${wamid}: ${response.status} ${errorText}`);
+    }
+  }
+
   async sendTextOrFallback(to: string, text: string, redis: Redis): Promise<void> {
 
     const windowKey = `session:${to}:last_message`;

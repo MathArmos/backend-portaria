@@ -13,7 +13,12 @@ class OpenAIService implements ILLMService {
     this.client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
   }
 
-  async chat(systemPrompt: string, messages: LLMMessage[], tools?: LLMToolDefinition[]): Promise<LLMResponse> {
+  async chat(
+    systemPrompt: string,
+    messages: LLMMessage[],
+    tools?: LLMToolDefinition[],
+    options?: { responseFormat?: Record<string, unknown> },
+  ): Promise<LLMResponse> {
 
     const openaiMessages: OpenAI.Chat.ChatCompletionMessageParam[] = messages.map((m) => {
 
@@ -67,6 +72,11 @@ class OpenAIService implements ILLMService {
       }));
     }
 
+    if (options?.responseFormat) {
+
+      payload.response_format = options.responseFormat as unknown as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming['response_format'];
+    }
+
     const response = await this.client.chat.completions.create(payload);
 
     const choice = response.choices[0];
@@ -76,11 +86,13 @@ class OpenAIService implements ILLMService {
 
     const text = choice.message.content ?? null;
 
-    const toolCalls: LLMToolCall[] = (choice.message.tool_calls ?? []).map((tc) => ({
-      id: tc.id,
-      name: tc.function.name,
-      input: JSON.parse(tc.function.arguments) as Record<string, unknown>,
-    }));
+    const toolCalls: LLMToolCall[] = (choice.message.tool_calls ?? [])
+      .filter((tc): tc is typeof tc & { type: 'function'; function: { name: string; arguments: string } } => tc.type === 'function')
+      .map((tc) => ({
+        id: tc.id,
+        name: tc.function.name,
+        input: JSON.parse(tc.function.arguments) as Record<string, unknown>,
+      }));
 
     return { stopReason, text, toolCalls };
   }

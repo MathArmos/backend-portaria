@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import MetaWebhookService from '../services/MetaWebhookService';
 import { MetaWebhookPayload } from '../models/MetaDTOs';
+import { metaWebhookSchema } from './schemas/MetaWebhookSchema';
 
 class MetaWebhookController {
 
@@ -33,11 +34,19 @@ class MetaWebhookController {
         return res.status(401).json({ error: 'Invalid signature' });
       }
 
-      const payload = req.body as MetaWebhookPayload;
+      let payload: MetaWebhookPayload;
+
+      try {
+        payload = await metaWebhookSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as MetaWebhookPayload;
+      } catch {
+        return res.status(400).json({ error: 'Invalid payload' });
+      }
 
       res.status(200).json({ received: true });
 
-      void this.service.handleIncoming(payload);
+      this.service.handleIncoming(payload).catch((err: unknown) => {
+        console.error('[MetaWebhook] handleIncoming failed', err);
+      });
 
       return res;
 

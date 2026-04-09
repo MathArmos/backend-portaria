@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { createCondominiumSchema, updateCondominiumSchema } from "./schemas/CondominiumSchema";
-import CondominiumService from "../services/CondomiumService";
-import { CreateCondominiumDTO, UpdateCondominiumDTO } from "../models/Condominium";
+import CondominiumService, { UpdateCondominiumRequestDTO } from "../services/CondomiumService";
+import { CreateCondominiumDTO } from "../models/Condominium";
 
 class CondominiumController {
 
@@ -44,7 +44,7 @@ class CondominiumController {
         try {
 
             const { id } = req.params as { id: string };
-            const data = await updateCondominiumSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateCondominiumDTO;
+            const data = await updateCondominiumSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateCondominiumRequestDTO;
             const condominium = await this.service.update(id, data);
 
             return res.status(200).json(condominium);

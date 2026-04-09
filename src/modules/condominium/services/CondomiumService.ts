@@ -1,5 +1,10 @@
 import { Condominium, CreateCondominiumDTO, UpdateCondominiumDTO } from "../models/Condominium";
 import { ICondominiumRepository } from "../repositories/ICondominium";
+import { PersonalityProfile } from "../../agent/models/AgentDTOs";
+
+export type UpdateCondominiumRequestDTO = Omit<UpdateCondominiumDTO, 'personalityJson'> & {
+    personalityProfile?: PersonalityProfile;
+};
 
 class CondominiumService {
 
@@ -20,7 +25,7 @@ class CondominiumService {
         return condominium;
     }
 
-    async update(id: string, data: UpdateCondominiumDTO): Promise<Condominium> {
+    async update(id: string, data: UpdateCondominiumRequestDTO): Promise<Condominium> {
 
         const existing = await this.repository.findById(id);
 
@@ -28,7 +33,14 @@ class CondominiumService {
             throw new Error('Condominium not found');
         }
 
-        return this.repository.update(id, data);
+        const { personalityProfile, ...rest } = data;
+
+        const repoData: UpdateCondominiumDTO = {
+            ...rest,
+            ...(personalityProfile !== undefined && { personalityJson: personalityProfile }),
+        };
+
+        return this.repository.update(id, repoData);
     }
 
     async delete(id: string): Promise<void> {

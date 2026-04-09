@@ -8,7 +8,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "setup:webhook": "ts-node-dev --transpile-only scripts/setup-situator-webhook.ts"
+    "setup:webhook": "ts-node-dev --transpile-only scripts/setup-situator-webhook.ts",
+    "seed": "ts-node --transpile-only prisma/seed.ts"
   },
   "repository": {
     "type": "git",
@@ -23,7 +24,9 @@
   },
   "homepage": "https://github.com/MathArmos/backend-portaria#readme",
   "dependencies": {
+    "@prisma/adapter-pg": "^7.7.0",
     "@prisma/client": "^7.6.0",
+    "@types/pg": "^8.20.0",
     "bcrypt": "^6.0.0",
     "bullmq": "^5.73.0",
     "cors": "^2.8.6",
@@ -31,6 +34,8 @@
     "express": "^5.2.1",
     "ioredis": "^5.10.1",
     "jsonwebtoken": "^9.0.3",
+    "openai": "^6.34.0",
+    "pg": "^8.20.0",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.2",
     "yup": "^1.7.1"

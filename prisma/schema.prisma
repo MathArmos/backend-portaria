@@ -26,18 +26,19 @@ model Tenant {
   accessRequests   AccessRequest[]
   tickets          Ticket[]
   escalations      Escalation[]
-  reviews          Review[]
   operators        Operator[]
 }
 
 model Condominium {
-  id        String   @id @default(uuid())
-  tenantId  String
-  name      String
-  address   String?
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                String   @id @default(uuid())
+  tenantId          String
+  name              String
+  address           String?
+  situatorAccountId String?
+  personalityJson   Json?
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   tenant         Tenant           @relation(fields: [tenantId], references: [id])
   rules          CondominiumRules?
@@ -86,7 +87,7 @@ model Resident {
   sessions         Session[]
   accessRequests   AccessRequest[]
   tickets          Ticket[]
-  reviews          Review[]
+  escalations      Escalation[]
 
   @@unique([tenantId, phone])
   @@index([tenantId])
@@ -136,7 +137,6 @@ model Session {
   actions     Action[]
   tickets     Ticket[]
   escalations Escalation[]
-  reviews     Review[]
 
   @@index([tenantId])
   @@index([tenantId, phone])
@@ -310,6 +310,7 @@ model Escalation {
   id             String           @id @default(uuid())
   tenantId       String
   sessionId      String
+  residentId     String
   operatorId     String?
   reason         EscalationReason
   contextSummary String
@@ -321,10 +322,13 @@ model Escalation {
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id])
   session  Session   @relation(fields: [sessionId], references: [id])
+  resident Resident  @relation(fields: [residentId], references: [id])
   operator Operator? @relation(fields: [operatorId], references: [id])
+  review   Review?
 
   @@index([tenantId])
   @@index([tenantId, status])
+  @@index([residentId])
 }
 
 model Operator {
@@ -344,19 +348,11 @@ model Operator {
 }
 
 model Review {
-  id          String   @id @default(uuid())
-  tenantId    String
-  sessionId   String
-  residentId  String
-  score       Int
-  comment     String?
-  collectedAt DateTime @default(now())
-  createdAt   DateTime @default(now())
+  id           String   @id @default(uuid())
+  escalationId String   @unique
+  rating       Int
+  comment      String?
+  createdAt    DateTime @default(now())
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id])
-  session  Session  @relation(fields: [sessionId], references: [id])
-  resident Resident @relation(fields: [residentId], references: [id])
-
-  @@index([tenantId])
-  @@index([sessionId])
+  escalation Escalation @relation(fields: [escalationId], references: [id])
 }

@@ -7,7 +7,7 @@ export class PrismaActionRepository implements IActionRepository {
 
     async create(data: CreateActionDTO): Promise<Action> {
 
-        return this.prisma.action.create({ data }) as unknown as Action;
+        return this.prisma.action.create({ data: data as never }) as unknown as Action;
     }
 
     async findById(id: string): Promise<Action | null> {
@@ -31,7 +31,7 @@ export class PrismaActionRepository implements IActionRepository {
             where: { id },
             data: {
                 status: 'EXECUTED',
-                result,
+                result: result as never,
                 executedAt: new Date(),
             },
         }) as unknown as Action;
@@ -43,7 +43,7 @@ export class PrismaActionRepository implements IActionRepository {
             where: { id },
             data: {
                 status: 'FAILED',
-                result: result ?? null,
+                result: (result ?? null) as never,
                 executedAt: new Date(),
             },
         }) as unknown as Action;
