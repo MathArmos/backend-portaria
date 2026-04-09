@@ -5,6 +5,8 @@ import { messageService } from '../../message/factories/MessageFactory';
 import { makeSituatorRepository, makeSituatorService } from '../../situator/factories/SituatorFactory';
 import { frequentVisitorService } from '../../frequent-visitor/factories/FrequentVisitorFactory';
 import { escalationService } from '../../escalation/factories/EscalationFactory';
+import { deviceService } from '../../device/factories/DeviceFactory';
+import { occurrenceService } from '../../occurrence/factories/OccurrenceFactory';
 import redisConnection from '../../../lib/redis';
 import whatsAppQueue from '../../../lib/queues/WhatsAppQueue';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
@@ -18,7 +20,7 @@ const situatorService = makeSituatorService();
 const metaSenderService = new MetaSenderService();
 const systemPromptBuilder = new SystemPromptBuilder();
 const llmService = new OpenAIService();
-const toolExecutorService = new ToolExecutorService(frequentVisitorService, situatorRepository);
+const toolExecutorService = new ToolExecutorService(frequentVisitorService, situatorRepository, deviceService, occurrenceService);
 
 const conversationService = new ConversationService(
   residentService,

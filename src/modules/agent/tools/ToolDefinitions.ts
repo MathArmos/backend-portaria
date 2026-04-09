@@ -34,6 +34,22 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
     },
   },
   {
+    name: 'consultarDispositivoMorador',
+    description:
+      'Consulta o status do dispositivo de acesso (tag, controle) de um morador pelo apartamento. ' +
+      'Usar quando o morador perguntar sobre controle, tag ou prazo de entrega do dispositivo.',
+    parameters: {
+      type: 'object',
+      properties: {
+        apartmentId: {
+          type: 'string',
+          description: 'ID ou identificador do apartamento do morador.',
+        },
+      },
+      required: ['apartmentId'],
+    },
+  },
+  {
     name: 'cadastrarVisitanteFixo',
     description:
       'Cadastra ou atualiza uma pessoa como visitante frequente do morador (familiar, diarista, ' +
@@ -59,6 +75,44 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
         },
       },
       required: ['name'],
+    },
+  },
+  {
+    name: 'openTagRequestOccurrence',
+    description:
+      'Opens an occurrence of type SOLICITACAO_TAG when the resident reports a problem with their ' +
+      'access tag or remote control (not working, lost, damaged, etc.). ' +
+      'Use only for access device issues — do not use for other occurrence types.',
+    parameters: {
+      type: 'object',
+      properties: {
+        reason: {
+          type: 'string',
+          description: 'Description of the problem reported by the resident (minimum 5 characters).',
+        },
+      },
+      required: ['reason'],
+    },
+  },
+  {
+    name: 'executeResidentBlock',
+    description:
+      'Executes the blocking or removal of a resident in the access control system (Situator). ' +
+      'WARNING: must only be called when a BLOQUEIO_EXCLUSAO occurrence exists for the resident, ' +
+      'created by an operator or quality team. Never call on own initiative or at resident request.',
+    parameters: {
+      type: 'object',
+      properties: {
+        residentId: {
+          type: 'string',
+          description: 'ID of the resident to be blocked/removed.',
+        },
+        occurrenceId: {
+          type: 'string',
+          description: 'ID of the BLOQUEIO_EXCLUSAO occurrence that authorizes the operation.',
+        },
+      },
+      required: ['residentId', 'occurrenceId'],
     },
   },
 ];

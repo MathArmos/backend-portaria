@@ -62,6 +62,15 @@ class SystemPromptBuilder {
     }
 
     lines.push('');
+    lines.push('## Situações Críticas (Incidente de Segurança e Solicitação de Imagem)');
+    lines.push('');
+    lines.push('Quando o morador relatar um incidente de segurança (furto, invasão, vandalismo, ameaça) ou solicitar imagens de câmeras:');
+    lines.push('- Responda com empatia e confirme que a situação será tratada com prioridade');
+    lines.push('- NÃO abra ocorrência');
+    lines.push('- NÃO tente resolver sozinho');
+    lines.push('- Acione imediatamente a escalação para um operador humano');
+
+    lines.push('');
     lines.push('## Instruções de Atendimento');
     lines.push('- Use as ferramentas disponíveis para executar ações (registrar acesso, abrir chamado, cadastrar visitante fixo).');
     lines.push('- Nunca invente informações. Se não souber, peça ao morador.');

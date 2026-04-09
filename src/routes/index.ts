@@ -1,4 +1,5 @@
 import { Router } from "express";
+import multer from "multer";
 import { tenantController } from "../modules/tenant/factories/TenantFactory";
 import { situatorWebhookController } from "../modules/situator/factories/SituatorFactory";
 import { metaWebhookController } from "../modules/whatsapp/factories/MetaWebhookFactory";
@@ -8,17 +9,27 @@ import { residentController } from "../modules/resident/factories/ResidentFactor
 import { accessRequestController as acessRequestController } from "../modules/accessRequest/factories/AcessRequestFactory";
 import { ticketController } from "../modules/ticket/factories/TicketFactory";
 import { escalationController } from "../modules/escalation/factories/EscalationFactory";
+import { deviceController } from "../modules/device/factories/DeviceFactory";
+import { occurrenceController } from "../modules/occurrence/factories/OccurrenceFactory";
+import { authenticate } from "../middlewares/authenticate";
+import { requireAdminSecret } from "../middlewares/requireAdminSecret";
 
 const router = Router();
 
+// Public — webhook endpoints (auth handled internally via HMAC / hub verify)
 router.post('/situator/events', situatorWebhookController.receiveEvents);
-
 router.get('/webhook', metaWebhookController.verify);
 router.post('/webhook', metaWebhookController.receiveMessages);
 
+// Public — auth
 router.post('/auth/login', authController.login);
 
-router.post('/tenants', tenantController.create);
+// Admin-only — tenant provisioning (TM-001)
+router.post('/tenants', requireAdminSecret, tenantController.create);
+
+// Protected CRUD routes (TM-002)
+router.use(authenticate);
+
 router.get('/tenants/:id', tenantController.findById);
 router.put('/tenants/:id', tenantController.update);
 router.delete('/tenants/:id', tenantController.delete);
@@ -64,5 +75,27 @@ router.patch('/escalations/:id/resolve', escalationController.resolve);
 router.patch('/escalations/:id/expire', escalationController.expire);
 router.post('/escalations/:id/review', escalationController.addReview);
 router.get('/escalations/:id/review', escalationController.findReviewByEscalationId);
+
+router.post('/devices', deviceController.create);
+router.get('/devices', deviceController.findAll);
+router.get('/devices/resident/:residentId', deviceController.findByResidentId);
+router.get('/devices/apartment/:apartmentId', deviceController.findByApartmentId);
+router.get('/devices/:id', deviceController.findById);
+router.patch('/devices/:id', deviceController.update);
+router.patch('/devices/:id/advance', deviceController.advanceStatus);
+router.patch('/devices/:id/activate', deviceController.activate);
+router.patch('/devices/:id/block', deviceController.block);
+router.patch('/devices/:id/lost', deviceController.markLost);
+router.patch('/devices/:id/returned', deviceController.markReturned);
+
+router.post('/occurrences', occurrenceController.create);
+router.get('/occurrences', occurrenceController.findAll);
+router.get('/occurrences/resident/:residentId', occurrenceController.findByResidentId);
+router.get('/occurrences/condominium/:condominiumId', occurrenceController.findByCondominiumId);
+router.get('/occurrences/:id', occurrenceController.findById);
+router.patch('/occurrences/:id', occurrenceController.update);
+router.patch('/occurrences/:id/resolve', occurrenceController.resolve);
+router.patch('/occurrences/:id/progress', occurrenceController.startProgress);
+router.post('/occurrences/:id/attachments', multer({ storage: multer.memoryStorage() }).single('file'), occurrenceController.uploadAttachment);
 
 export default router;

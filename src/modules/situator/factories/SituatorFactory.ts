@@ -16,6 +16,8 @@ export function makeSituatorRepository(): ISituatorRepository {
     return new SituatorHttpRepository(authService);
   }
 
+  console.warn('[SituatorFactory] SITUATOR_BASE_URL is not set — using SituatorMockRepository. No physical access events will be sent to Situator. Do not run in production without this variable.');
+
   return new SituatorMockRepository();
 }
 

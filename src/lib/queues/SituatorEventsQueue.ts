@@ -14,7 +14,7 @@ const situatorEventsQueue = new Queue<SituatorEventsJobData>(SITUATOR_EVENTS_QUE
     attempts: 3,
     backoff: { type: 'exponential', delay: 2000 },
     removeOnComplete: true,
-    removeOnFail: 100,
+    removeOnFail: 5,
   },
 });
 
