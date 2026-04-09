@@ -1,0 +1,43 @@
+export type DeviceType = 'TAG' | 'TAG_VEHICLE' | 'GATE_CONTROL';
+
+export type DeviceStatus =
+    | 'REQUESTED'
+    | 'SEPARATING'
+    | 'SHIPPED'
+    | 'DELIVERED'
+    | 'ACTIVE'
+    | 'BLOCKED'
+    | 'LOST'
+    | 'RETURNED';
+
+export interface Device {
+    id: string;
+    tenantId: string;
+    condominiumId: string;
+    apartmentId: string;
+    residentId: string;
+    serial: string;
+    type: DeviceType;
+    status: DeviceStatus;
+    deliverySLADays: number;
+    requestedAt: Date;
+    estimatedDeliveryAt: Date;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export type CreateDeviceDTO = Omit<
+    Device,
+    'id' | 'status' | 'requestedAt' | 'estimatedDeliveryAt' | 'createdAt' | 'updatedAt'
+>;
+
+export type CreateDeviceRepositoryDTO = CreateDeviceDTO & {
+    status: DeviceStatus;
+    requestedAt: Date;
+    estimatedDeliveryAt: Date;
+};
+
+export type UpdateDeviceDTO = Partial<Pick<
+    Device,
+    'status' | 'deliverySLADays' | 'estimatedDeliveryAt' | 'residentId' | 'apartmentId'
+>>;
