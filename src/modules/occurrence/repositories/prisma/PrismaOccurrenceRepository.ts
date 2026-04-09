@@ -1,0 +1,115 @@
+import { PrismaClient } from '@prisma/client';
+import {
+  Occurrence,
+  OccurrenceAttachment,
+  OccurrenceType,
+  CreateOccurrenceRepositoryDTO,
+  UpdateOccurrenceDTO,
+  CreateAttachmentDTO,
+} from '../../models/Occurrence';
+import { IOccurrenceRepository } from '../IOccurrenceRepository';
+
+class PrismaOccurrenceRepository implements IOccurrenceRepository {
+
+  constructor(private prisma: PrismaClient) {}
+
+  async create(data: CreateOccurrenceRepositoryDTO): Promise<Occurrence> {
+
+    const result = await this.prisma.occurrence.create({
+      data,
+      include: { attachments: true },
+    });
+
+    return result as unknown as Occurrence;
+  }
+
+  async findById(id: string, tenantId: string): Promise<Occurrence | null> {
+
+    const result = await this.prisma.occurrence.findFirst({
+      where: { id, tenantId },
+      include: { attachments: true },
+    });
+
+    return result as unknown as Occurrence | null;
+  }
+
+  async findAll(tenantId: string): Promise<Occurrence[]> {
+
+    const results = await this.prisma.occurrence.findMany({
+      where: { tenantId },
+      include: { attachments: true },
+    });
+
+    return results as unknown as Occurrence[];
+  }
+
+  async findByResidentId(residentId: string, tenantId: string): Promise<Occurrence[]> {
+
+    const results = await this.prisma.occurrence.findMany({
+      where: { residentId, tenantId },
+      include: { attachments: true },
+    });
+
+    return results as unknown as Occurrence[];
+  }
+
+  async findByCondominiumId(condominiumId: string, tenantId: string): Promise<Occurrence[]> {
+
+    const results = await this.prisma.occurrence.findMany({
+      where: { condominiumId, tenantId },
+      include: { attachments: true },
+    });
+
+    return results as unknown as Occurrence[];
+  }
+
+  async findByType(type: OccurrenceType, tenantId: string): Promise<Occurrence[]> {
+
+    const results = await this.prisma.occurrence.findMany({
+      where: { type, tenantId },
+      include: { attachments: true },
+    });
+
+    return results as unknown as Occurrence[];
+  }
+
+  async findOpenByResident(residentId: string, type: OccurrenceType, tenantId: string): Promise<Occurrence | null> {
+
+    const result = await this.prisma.occurrence.findFirst({
+      where: {
+        residentId,
+        type,
+        tenantId,
+        status: { in: ['OPEN', 'IN_PROGRESS'] },
+      },
+      include: { attachments: true },
+    });
+
+    return result as unknown as Occurrence | null;
+  }
+
+  async update(id: string, data: UpdateOccurrenceDTO): Promise<Occurrence> {
+
+    const result = await this.prisma.occurrence.update({
+      where: { id },
+      data,
+      include: { attachments: true },
+    });
+
+    return result as unknown as Occurrence;
+  }
+
+  async createAttachment(data: CreateAttachmentDTO): Promise<OccurrenceAttachment> {
+
+    return this.prisma.occurrenceAttachment.create({ data }) as unknown as OccurrenceAttachment;
+  }
+
+  async findAttachmentsByOccurrenceId(occurrenceId: string): Promise<OccurrenceAttachment[]> {
+
+    return this.prisma.occurrenceAttachment.findMany({
+      where: { occurrenceId },
+    }) as unknown as OccurrenceAttachment[];
+  }
+}
+
+export default PrismaOccurrenceRepository;

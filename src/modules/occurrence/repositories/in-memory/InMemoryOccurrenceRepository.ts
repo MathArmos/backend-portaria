@@ -1,0 +1,117 @@
+import {
+  Occurrence,
+  OccurrenceAttachment,
+  OccurrenceType,
+  CreateOccurrenceRepositoryDTO,
+  UpdateOccurrenceDTO,
+  CreateAttachmentDTO,
+} from '../../models/Occurrence';
+import { IOccurrenceRepository } from '../IOccurrenceRepository';
+
+class InMemoryOccurrenceRepository implements IOccurrenceRepository {
+
+  public storage: Occurrence[] = [];
+  public attachmentStorage: OccurrenceAttachment[] = [];
+
+  async create(data: CreateOccurrenceRepositoryDTO): Promise<Occurrence> {
+
+    const now = new Date();
+
+    const occurrence: Occurrence = {
+      id: crypto.randomUUID(),
+      tenantId: data.tenantId,
+      condominiumId: data.condominiumId,
+      residentId: data.residentId,
+      type: data.type,
+      reason: data.reason,
+      status: data.status,
+      createdBy: data.createdBy,
+      resolvedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      attachments: [],
+    };
+
+    this.storage.push(occurrence);
+
+    return occurrence;
+  }
+
+  async findById(id: string, tenantId: string): Promise<Occurrence | null> {
+
+    const occurrence = this.storage.find((o) => o.id === id && o.tenantId === tenantId);
+
+    return occurrence ?? null;
+  }
+
+  async findAll(tenantId: string): Promise<Occurrence[]> {
+
+    return this.storage.filter((o) => o.tenantId === tenantId);
+  }
+
+  async findByResidentId(residentId: string, tenantId: string): Promise<Occurrence[]> {
+
+    return this.storage.filter((o) => o.residentId === residentId && o.tenantId === tenantId);
+  }
+
+  async findByCondominiumId(condominiumId: string, tenantId: string): Promise<Occurrence[]> {
+
+    return this.storage.filter((o) => o.condominiumId === condominiumId && o.tenantId === tenantId);
+  }
+
+  async findByType(type: OccurrenceType, tenantId: string): Promise<Occurrence[]> {
+
+    return this.storage.filter((o) => o.type === type && o.tenantId === tenantId);
+  }
+
+  async findOpenByResident(residentId: string, type: OccurrenceType, tenantId: string): Promise<Occurrence | null> {
+
+    const occurrence = this.storage.find(
+      (o) =>
+        o.residentId === residentId &&
+        o.type === type &&
+        o.tenantId === tenantId &&
+        (o.status === 'OPEN' || o.status === 'IN_PROGRESS'),
+    );
+
+    return occurrence ?? null;
+  }
+
+  async update(id: string, data: UpdateOccurrenceDTO): Promise<Occurrence> {
+
+    const index = this.storage.findIndex((o) => o.id === id);
+
+    const updated: Occurrence = {
+      ...this.storage[index],
+      ...data,
+      updatedAt: new Date(),
+    };
+
+    this.storage[index] = updated;
+
+    return updated;
+  }
+
+  async createAttachment(data: CreateAttachmentDTO): Promise<OccurrenceAttachment> {
+
+    const attachment: OccurrenceAttachment = {
+      id: crypto.randomUUID(),
+      occurrenceId: data.occurrenceId,
+      url: data.url,
+      fileType: data.fileType,
+      sizeBytes: data.sizeBytes,
+      createdAt: new Date(),
+    };
+
+    this.attachmentStorage.push(attachment);
+
+    return attachment;
+  }
+
+  async findAttachmentsByOccurrenceId(occurrenceId: string): Promise<OccurrenceAttachment[]> {
+
+    return this.attachmentStorage.filter((a) => a.occurrenceId === occurrenceId);
+  }
+}
+
+export default InMemoryOccurrenceRepository;

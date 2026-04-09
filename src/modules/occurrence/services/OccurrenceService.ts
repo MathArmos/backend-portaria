@@ -1,0 +1,104 @@
+import {
+  Occurrence,
+  OccurrenceAttachment,
+  CreateOccurrenceDTO,
+  UpdateOccurrenceDTO,
+  CreateAttachmentDTO,
+} from '../models/Occurrence';
+import { IOccurrenceRepository } from '../repositories/IOccurrenceRepository';
+
+const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+class OccurrenceService {
+
+  constructor(private repository: IOccurrenceRepository) {}
+
+  async create(data: CreateOccurrenceDTO): Promise<Occurrence> {
+
+    return this.repository.create({ ...data, status: 'OPEN' });
+  }
+
+  async findById(id: string, tenantId: string): Promise<Occurrence> {
+
+    const occurrence = await this.repository.findById(id, tenantId);
+
+    if (!occurrence) {
+      throw new Error('Occurrence not found');
+    }
+
+    return occurrence;
+  }
+
+  async findAll(tenantId: string): Promise<Occurrence[]> {
+
+    return this.repository.findAll(tenantId);
+  }
+
+  async findByResidentId(residentId: string, tenantId: string): Promise<Occurrence[]> {
+
+    return this.repository.findByResidentId(residentId, tenantId);
+  }
+
+  async findByCondominiumId(condominiumId: string, tenantId: string): Promise<Occurrence[]> {
+
+    return this.repository.findByCondominiumId(condominiumId, tenantId);
+  }
+
+  async update(id: string, tenantId: string, data: UpdateOccurrenceDTO): Promise<Occurrence> {
+
+    const existing = await this.repository.findById(id, tenantId);
+
+    if (!existing) {
+      throw new Error('Occurrence not found');
+    }
+
+    return this.repository.update(id, data);
+  }
+
+  async resolve(id: string, tenantId: string): Promise<Occurrence> {
+
+    const existing = await this.repository.findById(id, tenantId);
+
+    if (!existing) {
+      throw new Error('Occurrence not found');
+    }
+
+    if (existing.status !== 'OPEN' && existing.status !== 'IN_PROGRESS') {
+      throw new Error('Only OPEN or IN_PROGRESS occurrences can be resolved');
+    }
+
+    return this.repository.update(id, { status: 'RESOLVED', resolvedAt: new Date() });
+  }
+
+  async startProgress(id: string, tenantId: string): Promise<Occurrence> {
+
+    const existing = await this.repository.findById(id, tenantId);
+
+    if (!existing) {
+      throw new Error('Occurrence not found');
+    }
+
+    if (existing.status !== 'OPEN') {
+      throw new Error('Only OPEN occurrences can be moved to IN_PROGRESS');
+    }
+
+    return this.repository.update(id, { status: 'IN_PROGRESS' });
+  }
+
+  async addAttachment(occurrenceId: string, tenantId: string, data: Omit<CreateAttachmentDTO, 'occurrenceId'>): Promise<OccurrenceAttachment> {
+
+    const existing = await this.repository.findById(occurrenceId, tenantId);
+
+    if (!existing) {
+      throw new Error('Occurrence not found');
+    }
+
+    if (data.sizeBytes > MAX_ATTACHMENT_SIZE_BYTES) {
+      throw new Error('File exceeds maximum allowed size of 10 MB');
+    }
+
+    return this.repository.createAttachment({ ...data, occurrenceId });
+  }
+}
+
+export default OccurrenceService;
