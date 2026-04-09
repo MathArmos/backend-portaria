@@ -29,9 +29,9 @@ class SituatorAuthService {
 
   private async authenticate(): Promise<void> {
 
-    const response = await fetch(
-      `${this.baseUrl}/api/login/from-token?token=${encodeURIComponent(this.token)}`
-    );
+    const response = await fetch(`${this.baseUrl}/api/login/from-token`, {
+      headers: { Authorization: `Bearer ${this.token}` },
+    });
 
     if (!response.ok) {
 

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Request, Response } from 'express';
 import MetaWebhookService from '../services/MetaWebhookService';
 import { MetaWebhookPayload } from '../models/MetaDTOs';
@@ -13,8 +14,17 @@ class MetaWebhookController {
     const token = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
 
-    if (mode === 'subscribe' && token === process.env.META_WEBHOOK_VERIFY_TOKEN) {
-      return res.status(200).send(challenge);
+    if (mode === 'subscribe' && typeof token === 'string') {
+      const expected = process.env.META_WEBHOOK_VERIFY_TOKEN ?? '';
+      const tokenBuf = Buffer.from(token);
+      const expectedBuf = Buffer.from(expected);
+      const match =
+        tokenBuf.length === expectedBuf.length &&
+        crypto.timingSafeEqual(tokenBuf, expectedBuf);
+
+      if (match) {
+        return res.status(200).type('text/plain').send(challenge);
+      }
     }
 
     return res.status(403).json({ error: 'Forbidden' });

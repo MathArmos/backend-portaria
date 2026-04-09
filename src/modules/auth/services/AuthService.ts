@@ -11,7 +11,7 @@ class AuthService {
 
         const tenant = await this.tenantRepository.findByEmail(data.email);
 
-        if (!tenant) {
+        if (!tenant || !tenant.active) {
             throw new Error('Invalid credentials');
         }
 

@@ -74,7 +74,7 @@ class MetaWebhookService {
 
           // Resolve contact name if available
           const contact = change.value.contacts?.find((c) => c.wa_id === message.from);
-          const contactName = contact?.profile.name;
+          const contactName = contact?.profile.name?.slice(0, 255);
 
           const jobData: WhatsAppJobData = {
             tenantId: '',  // resolved from env in ConversationService

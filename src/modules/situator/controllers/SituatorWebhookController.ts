@@ -1,8 +1,10 @@
+import { timingSafeEqual } from 'crypto';
 import { Request, Response } from 'express';
 import { Queue } from 'bullmq';
 import { situatorWebhookSchema } from './schemas/SituatorWebhookSchema';
 import { SituatorWebhookPayload } from '../models/SituatorDTOs';
 import { SituatorEventsJobData } from '../../../lib/queues/SituatorEventsQueue';
+import { config } from '../../../lib/config';
 
 class SituatorWebhookController {
 
@@ -13,7 +15,11 @@ class SituatorWebhookController {
 
       const data = await situatorWebhookSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as SituatorWebhookPayload;
 
-      if (data.token !== process.env.SITUATOR_WEBHOOK_TOKEN) {
+      const expected = Buffer.from(config.situatorWebhookToken);
+      const received = Buffer.from(data.token);
+      const tokenValid = expected.length === received.length && timingSafeEqual(expected, received);
+
+      if (!tokenValid) {
         return res.status(401).json({ error: 'Invalid webhook token' });
       }
 

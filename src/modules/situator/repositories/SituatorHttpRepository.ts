@@ -47,11 +47,20 @@ class SituatorHttpRepository implements ISituatorRepository {
     return { situatorRef: String(json.id ?? crypto.randomUUID()) };
   }
 
+  private assertSafeAccountId(accountId: string): void {
+
+    if (!/^[a-zA-Z0-9_-]+$/.test(accountId)) {
+      throw new Error(`Invalid accountId format: "${accountId}"`);
+    }
+  }
+
   async createPerson(
     _tenantId: string,
     accountId: string,
     data: CreateSituatorPersonDTO
   ): Promise<SituatorPersonResult> {
+
+    this.assertSafeAccountId(accountId);
 
     const body: Record<string, unknown> = {
       name: data.name,
@@ -78,6 +87,8 @@ class SituatorHttpRepository implements ISituatorRepository {
     data: Partial<CreateSituatorPersonDTO>
   ): Promise<void> {
 
+    this.assertSafeAccountId(accountId);
+
     await this.request('PUT', `/api/accounts/${accountId}/people/${situatorPersonId}`, data);
   }
 
@@ -86,6 +97,8 @@ class SituatorHttpRepository implements ISituatorRepository {
     accountId: string,
     situatorPersonId: number
   ): Promise<void> {
+
+    this.assertSafeAccountId(accountId);
 
     await this.request('DELETE', `/api/accounts/${accountId}/people/${situatorPersonId}`);
   }
@@ -116,9 +129,12 @@ class SituatorHttpRepository implements ISituatorRepository {
 
     if (!response.ok) {
 
-      const text = await response.text();
+      const raw = await response.text();
+      const detail = raw.slice(0, 200);
 
-      throw new Error(`Situator API error ${response.status} on ${method} ${path}: ${text}`);
+      console.error(`[SituatorHttpRepository] API error ${response.status} on ${method} ${path}: ${detail}`);
+
+      throw new Error(`Situator API error ${response.status} on ${method} ${path}`);
     }
 
     return response;
@@ -143,9 +159,12 @@ class SituatorHttpRepository implements ISituatorRepository {
 
     if (!response.ok) {
 
-      const text = await response.text();
+      const raw = await response.text();
+      const detail = raw.slice(0, 200);
 
-      throw new Error(`Situator API error ${response.status} on ${method} ${path} (after retry): ${text}`);
+      console.error(`[SituatorHttpRepository] API error ${response.status} on ${method} ${path} (after retry): ${detail}`);
+
+      throw new Error(`Situator API error ${response.status} on ${method} ${path} (after retry)`);
     }
 
     return response;
