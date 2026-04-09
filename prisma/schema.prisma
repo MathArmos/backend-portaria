@@ -27,6 +27,7 @@ model Tenant {
   tickets          Ticket[]
   escalations      Escalation[]
   operators        Operator[]
+  occurrences      Occurrence[]
 }
 
 model Condominium {
@@ -88,6 +89,7 @@ model Resident {
   accessRequests   AccessRequest[]
   tickets          Ticket[]
   escalations      Escalation[]
+  occurrences      Occurrence[]
 
   @@unique([tenantId, phone])
   @@index([tenantId])
@@ -355,4 +357,103 @@ model Review {
   createdAt    DateTime @default(now())
 
   escalation Escalation @relation(fields: [escalationId], references: [id])
+}
+
+enum OccurrenceType {
+  SOLICITACAO_TAG
+  INCIDENTE_SEGURANCA
+  SOLICITACAO_IMAGEM
+  BLOQUEIO_EXCLUSAO
+}
+
+enum OccurrenceStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum OccurrenceCreatedBy {
+  AGENT
+  OPERATOR
+  QUALITY
+}
+
+enum AttachmentFileType {
+  image
+  video
+  text
+}
+
+model Occurrence {
+  id            String              @id @default(uuid())
+  tenantId      String
+  condominiumId String
+  residentId    String
+  type          OccurrenceType
+  reason        String
+  status        OccurrenceStatus    @default(OPEN)
+  createdBy     OccurrenceCreatedBy
+  resolvedAt    DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  tenant      Tenant                @relation(fields: [tenantId], references: [id])
+  resident    Resident              @relation(fields: [residentId], references: [id])
+  attachments OccurrenceAttachment[]
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, type])
+  @@index([residentId, tenantId])
+}
+
+model OccurrenceAttachment {
+  id           String             @id @default(uuid())
+  occurrenceId String
+  url          String
+  fileType     AttachmentFileType
+  sizeBytes    Int
+  createdAt    DateTime           @default(now())
+
+  occurrence Occurrence @relation(fields: [occurrenceId], references: [id])
+
+  @@index([occurrenceId])
+}
+
+enum DeviceType {
+  TAG
+  TAG_VEHICLE
+  GATE_CONTROL
+}
+
+enum DeviceStatus {
+  REQUESTED
+  SEPARATING
+  SHIPPED
+  DELIVERED
+  ACTIVE
+  BLOCKED
+  LOST
+  RETURNED
+}
+
+model Device {
+  id                  String       @id @default(uuid())
+  tenantId            String
+  condominiumId       String
+  apartmentId         String
+  residentId          String
+  serial              String
+  type                DeviceType
+  status              DeviceStatus @default(REQUESTED)
+  deliverySLADays     Int
+  requestedAt         DateTime
+  estimatedDeliveryAt DateTime
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  @@unique([serial, condominiumId])
+  @@index([tenantId])
+  @@index([residentId, tenantId])
+  @@index([condominiumId, tenantId])
 }
