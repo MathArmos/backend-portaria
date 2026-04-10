@@ -6,4 +6,4 @@ const ticketRepository = new InMemoryTicketRepository();
 const ticketService = new TicketService(ticketRepository);
 const ticketController = new TicketController(ticketService);
 
-export { ticketController };
+export { ticketController, ticketService };

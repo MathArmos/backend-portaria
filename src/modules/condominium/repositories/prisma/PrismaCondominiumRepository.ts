@@ -3,7 +3,7 @@ import { Condominium, CreateCondominiumDTO, UpdateCondominiumDTO } from '../../m
 import { ICondominiumRepository } from '../ICondominium';
 
 export class PrismaCondominiumRepository implements ICondominiumRepository {
-    constructor(private prisma: PrismaClient) {}
+    constructor(private prisma: PrismaClient) { }
 
     async create(data: CreateCondominiumDTO): Promise<Condominium> {
 

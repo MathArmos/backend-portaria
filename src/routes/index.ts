@@ -96,6 +96,7 @@ router.get('/occurrences/:id', occurrenceController.findById);
 router.patch('/occurrences/:id', occurrenceController.update);
 router.patch('/occurrences/:id/resolve', occurrenceController.resolve);
 router.patch('/occurrences/:id/progress', occurrenceController.startProgress);
+router.patch('/occurrences/:id/execute-block', occurrenceController.executeBlock);
 router.post('/occurrences/:id/attachments', multer({ storage: multer.memoryStorage() }).single('file'), occurrenceController.uploadAttachment);
 
 export default router;
