@@ -2,7 +2,7 @@ import { LLMToolDefinition } from '../models/AgentDTOs';
 
 export const AGENT_TOOLS: LLMToolDefinition[] = [
   {
-    name: 'registrarAcesso',
+    name: 'registerAccess',
     description:
       'Registra a entrada de um visitante, prestador de serviço, corretor de imóveis ou ' +
       'visitante da lista fixa do morador. Use quando o morador solicitar liberar ou autorizar ' +
@@ -34,23 +34,18 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
     },
   },
   {
-    name: 'consultarDispositivoMorador',
+    name: 'queryResidentDevice',
     description:
-      'Consulta o status do dispositivo de acesso (tag, controle) de um morador pelo apartamento. ' +
+      'Consulta o status do dispositivo de acesso (tag, controle) do morador atual. ' +
       'Usar quando o morador perguntar sobre controle, tag ou prazo de entrega do dispositivo.',
     parameters: {
       type: 'object',
-      properties: {
-        apartmentId: {
-          type: 'string',
-          description: 'ID ou identificador do apartamento do morador.',
-        },
-      },
-      required: ['apartmentId'],
+      properties: {},
+      required: [],
     },
   },
   {
-    name: 'cadastrarVisitanteFixo',
+    name: 'registerFrequentVisitor',
     description:
       'Cadastra ou atualiza uma pessoa como visitante frequente do morador (familiar, diarista, ' +
       'cuidador, etc.). Use quando o morador quiser registrar alguém para visitas recorrentes.',
@@ -95,24 +90,27 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
     },
   },
   {
-    name: 'executeResidentBlock',
+    name: 'queryPendingRequests',
     description:
-      'Executes the blocking or removal of a resident in the access control system (Situator). ' +
-      'WARNING: must only be called when a BLOQUEIO_EXCLUSAO occurrence exists for the resident, ' +
-      'created by an operator or quality team. Never call on own initiative or at resident request.',
+      'Consulta os chamados e solicitações abertas do morador atual. ' +
+      'Use quando o morador mencionar pendências, solicitações em aberto, status de chamados ou ' +
+      'quando o comportamento de consulta estiver ativo e o assunto puder estar relacionado a um chamado existente. ' +
+      'Não requer parâmetros — o contexto já identifica o morador.',
     parameters: {
       type: 'object',
-      properties: {
-        residentId: {
-          type: 'string',
-          description: 'ID of the resident to be blocked/removed.',
-        },
-        occurrenceId: {
-          type: 'string',
-          description: 'ID of the BLOQUEIO_EXCLUSAO occurrence that authorizes the operation.',
-        },
-      },
-      required: ['residentId', 'occurrenceId'],
+      properties: {},
+      required: [],
+    },
+  },
+  {
+    name: 'queryFrequentVisitors',
+    description:
+      'Retorna a lista de visitantes frequentes cadastrados pelo morador atual (familiares, diaristas, cuidadores, etc.). ' +
+      'Use quando o morador mencionar um visitante fixo e for necessário confirmar o cadastro antes de registrar acesso.',
+    parameters: {
+      type: 'object',
+      properties: {},
+      required: [],
     },
   },
 ];

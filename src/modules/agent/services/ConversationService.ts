@@ -10,8 +10,17 @@ import SessionService from '../../session/services/SessionService';
 import MessageService from '../../message/services/MessageService';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
 import SystemPromptBuilder from './SystemPromptBuilder';
+import MessageDispatcherService from './MessageDispatcherService';
 import { ILLMService } from '../interfaces/ILLMService';
-import { LLMMessage, LLMAssistantMessage, LLMToolResultMessage } from '../models/AgentDTOs';
+import {
+  LLMMessage,
+  LLMAssistantMessage,
+  LLMToolResultMessage,
+  MessageSequence,
+  PersonalityProfile,
+  MESSAGE_SEQUENCE_JSON_SCHEMA,
+  DEFAULT_FORMAL,
+} from '../models/AgentDTOs';
 import { Message } from '../../message/models/Message';
 import { CondominiumRules } from '../../condominium/models/CondominiumRules';
 import { Session } from '../../session/models/Session';
@@ -39,6 +48,7 @@ class ConversationService {
     private llmService: ILLMService,
     private toolExecutorService: ToolExecutorService,
     private escalationService: EscalationService,
+    private messageDispatcherService: MessageDispatcherService,
     private redis: Redis,
     private whatsAppQueue: Queue<WhatsAppJobData>,
   ) {}
@@ -173,7 +183,10 @@ class ConversationService {
 
     const procedures = await this.situatorService.getCondominiumProcedures(tenantId, resident.condominiumId);
 
-    const systemPrompt = this.systemPromptBuilder.build(resident, condominium, rules, procedures);
+    // Resolve personality from condominium.personalityJson (fallback: DEFAULT_FORMAL)
+    const personality = this.resolvePersonality(condominium?.personalityJson ?? null);
+
+    const systemPrompt = this.systemPromptBuilder.build(resident, condominium, rules, procedures, personality);
 
     // 7. Tool use loop
     const toolContext: ToolExecutionContext = {
@@ -246,18 +259,75 @@ class ConversationService {
       await this.escalate(job.from, tenantId, session.id, resident.id, 'tool_error');
     }
 
-    // 9. Save assistant message
+    // 9. Final LLM call with structured output (MessageSequence JSON)
+    const finalResponse = await this.llmService.chat(
+      systemPrompt,
+      currentMessages,
+      AGENT_TOOLS,
+      { responseFormat: MESSAGE_SEQUENCE_JSON_SCHEMA },
+    );
+
+    const finalText = finalResponse.text;
+
+    // 10. Parse MessageSequence (fallback + escalation on bad JSON)
+    let sequence: MessageSequence;
+
+    try {
+
+      const parsed = JSON.parse(finalText ?? '{}') as MessageSequence;
+
+      if (!parsed.messages?.length) {
+        throw new Error('empty sequence');
+      }
+
+      sequence = parsed;
+
+    } catch {
+
+      sequence = { messages: [{ text: FALLBACK_MESSAGE }], awaitingConfirmation: false };
+
+      await this.escalate(job.from, tenantId, session.id, resident.id, 'parse_error');
+    }
+
+    // 11. Persist concatenated assistant message
+    const persistedText = sequence.messages.map((m) => m.text).join('\n');
+
     await this.messageService.create({
       tenantId,
       sessionId: session.id,
       wamid: `assistant-${crypto.randomUUID()}`,
       role: 'ASSISTANT',
-      content: assistantText,
+      content: persistedText,
       timestamp: BigInt(Date.now()),
     });
 
-    // 10. Send response to resident via WhatsApp (with 24h window fallback)
-    await this.metaSenderService.sendTextOrFallback(job.from, assistantText, this.redis);
+    // 12. Dispatch sequence via MessageDispatcherService
+    await this.messageDispatcherService.dispatch({
+      to: job.from,
+      wamid: job.wamid,
+      sequence,
+      personality,
+      redis: this.redis,
+    });
+  }
+
+  private resolvePersonality(json: unknown): PersonalityProfile {
+
+    if (
+      json !== null &&
+      typeof json === 'object' &&
+      'agentName' in json &&
+      'tone' in json &&
+      'useEmojis' in json &&
+      'typingSpeedCps' in json &&
+      'askBeforeAnswering' in json &&
+      'maxMessagesPerResponse' in json
+    ) {
+
+      return json as PersonalityProfile;
+    }
+
+    return DEFAULT_FORMAL;
   }
 
   private async escalate(

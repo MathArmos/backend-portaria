@@ -88,11 +88,16 @@ class OpenAIService implements ILLMService {
 
     const toolCalls: LLMToolCall[] = (choice.message.tool_calls ?? [])
       .filter((tc): tc is typeof tc & { type: 'function'; function: { name: string; arguments: string } } => tc.type === 'function')
-      .map((tc) => ({
-        id: tc.id,
-        name: tc.function.name,
-        input: JSON.parse(tc.function.arguments) as Record<string, unknown>,
-      }));
+      .map((tc) => {
+        let input: Record<string, unknown>;
+        try {
+          input = JSON.parse(tc.function.arguments) as Record<string, unknown>;
+        } catch {
+          console.warn(`[OpenAIService] Failed to parse tool arguments for ${tc.function.name}`);
+          input = {};
+        }
+        return { id: tc.id, name: tc.function.name, input };
+      });
 
     return { stopReason, text, toolCalls };
   }

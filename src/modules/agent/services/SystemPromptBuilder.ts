@@ -2,6 +2,7 @@ import { Resident } from '../../resident/models/Resident';
 import { Condominium } from '../../condominium/models/Condominium';
 import { CondominiumRules } from '../../condominium/models/CondominiumRules';
 import { SituatorCondominiumProcedures } from '../../situator/models/SituatorDTOs';
+import { PersonalityProfile } from '../models/AgentDTOs';
 
 const MAX_FAQ_CHARS = parseInt(process.env.LLM_MAX_FAQ_CHARS ?? '2000', 10);
 
@@ -12,6 +13,7 @@ class SystemPromptBuilder {
     condominium: Condominium,
     rules: CondominiumRules | null,
     procedures: SituatorCondominiumProcedures,
+    personality?: PersonalityProfile,
   ): string {
 
     const lines: string[] = [];
@@ -39,7 +41,10 @@ class SystemPromptBuilder {
       }
 
       if (rules.customProcedures) {
-        lines.push(`- Procedimentos especiais: ${rules.customProcedures}`);
+        lines.push('- Procedimentos especiais:');
+        lines.push('<procedures>');
+        lines.push(rules.customProcedures);
+        lines.push('</procedures>');
       }
     }
 
@@ -47,7 +52,9 @@ class SystemPromptBuilder {
 
       lines.push('');
       lines.push('## Conhecimento do Condomínio');
+      lines.push('<faq>');
       lines.push(rules.faqContent.slice(0, MAX_FAQ_CHARS));
+      lines.push('</faq>');
     }
 
     lines.push('');
@@ -76,6 +83,42 @@ class SystemPromptBuilder {
     lines.push('- Nunca invente informações. Se não souber, peça ao morador.');
     lines.push('- Confirme os dados antes de executar qualquer ação.');
     lines.push('- Respostas devem ser curtas e diretas — o morador está no WhatsApp.');
+
+    if (personality) {
+
+      const toneDirective: Record<string, string> = {
+        formal: 'Mantenha um tom formal, respeitoso e profissional.',
+        friendly: 'Seu tom é amigável e próximo, mas sempre profissional.',
+        casual: 'Seu tom é descontraído e informal, como uma conversa entre amigos.',
+      };
+
+      const safeAgentName = personality.agentName.trim().replace(/[^a-zA-Z0-9\s]/g, '').slice(0, 50) || 'Guardian';
+
+      lines.push('');
+      lines.push('## Personalidade');
+      lines.push(`Você se chama ${safeAgentName}.`);
+      lines.push(toneDirective[personality.tone] ?? toneDirective['formal']);
+
+      if (personality.useEmojis) {
+        lines.push('Use emojis moderadamente para transmitir simpatia.');
+      } else {
+        lines.push('Não use emojis.');
+      }
+
+      lines.push(`Divida sua resposta em no máximo ${personality.maxMessagesPerResponse} mensagens curtas e naturais — nunca envie tudo em um bloco só.`);
+      lines.push('Cada mensagem deve ser uma frase ou dois, como em uma conversa real no WhatsApp.');
+      lines.push('Cumprimente o morador pelo nome antes de qualquer informação.');
+
+      if (personality.askBeforeAnswering) {
+
+        lines.push('');
+        lines.push('## Comportamento de Consulta');
+        lines.push('Antes de responder sobre pendências, solicitações ou histórico, use a ferramenta');
+        lines.push('queryPendingRequests para buscar os dados.');
+        lines.push('Depois de encontrar a informação, faça UMA pergunta de confirmação ao morador antes de');
+        lines.push('revelar o resultado completo. Só após a confirmação entregue as informações detalhadas.');
+      }
+    }
 
     return lines.join('\n');
   }

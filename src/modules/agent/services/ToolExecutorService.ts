@@ -4,6 +4,7 @@ import { ISituatorRepository } from '../../situator/interfaces/ISituatorReposito
 import { SituatorCondominiumProcedures, SituatorPersonType } from '../../situator/models/SituatorDTOs';
 import DeviceService from '../../device/services/DeviceService';
 import OccurrenceService from '../../occurrence/services/OccurrenceService';
+import TicketService from '../../ticket/services/TicketService';
 
 export interface ToolExecutionContext {
   tenantId: string;
@@ -34,39 +35,39 @@ class ToolExecutorService {
     private situatorRepository: ISituatorRepository,
     private deviceService: DeviceService,
     private occurrenceService: OccurrenceService,
+    private ticketService: TicketService,
   ) {}
 
   async execute(toolCall: LLMToolCall, context: ToolExecutionContext): Promise<ToolResult> {
 
-    if (toolCall.name === 'registrarAcesso') {
-
-      return this.registrarAcesso(toolCall.input, context);
+    if (toolCall.name === 'registerAccess') {
+      return this.registerAccess(toolCall.input, context);
     }
 
-    if (toolCall.name === 'cadastrarVisitanteFixo') {
-
-      return this.cadastrarVisitanteFixo(toolCall.input, context);
+    if (toolCall.name === 'registerFrequentVisitor') {
+      return this.registerFrequentVisitor(toolCall.input, context);
     }
 
-    if (toolCall.name === 'consultarDispositivoMorador') {
-
-      return this.consultarDispositivoMorador(toolCall.input, context);
+    if (toolCall.name === 'queryResidentDevice') {
+      return this.queryResidentDevice(context);
     }
 
     if (toolCall.name === 'openTagRequestOccurrence') {
-
       return this.openTagRequestOccurrence(toolCall.input, context);
     }
 
-    if (toolCall.name === 'executeResidentBlock') {
+    if (toolCall.name === 'queryPendingRequests') {
+      return this.queryPendingRequests(context);
+    }
 
-      return this.executeResidentBlock(toolCall.input, context);
+    if (toolCall.name === 'queryFrequentVisitors') {
+      return this.queryFrequentVisitors(context);
     }
 
     return { success: false, error: `Unknown tool: ${toolCall.name}` };
   }
 
-  private async registrarAcesso(
+  private async registerAccess(
     input: Record<string, unknown>,
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
@@ -78,28 +79,21 @@ class ToolExecutorService {
       typeof visitorName !== 'string' ||
       typeof unit !== 'string'
     ) {
-
-      return { success: false, error: 'Parâmetros obrigatórios ausentes: visitorType, visitorName, unit.' };
+      return { success: false, error: 'Missing required parameters: visitorType, visitorName, unit.' };
     }
 
     const { procedures, tenantId, condominiumId, residentId } = context;
 
     if (visitorType === 'SERVICE_PROVIDER') {
-
-      const hourError = this.checkAllowedHours(procedures.serviceProviderAllowedHours, 'Prestadores');
-
+      const hourError = this.checkAllowedHours(procedures.serviceProviderAllowedHours, 'Service providers');
       if (hourError) {
-
         return { success: false, error: hourError };
       }
     }
 
     if (visitorType === 'REAL_ESTATE_AGENT') {
-
-      const hourError = this.checkAllowedHours(procedures.realEstateAgentAllowedHours, 'Corretores');
-
+      const hourError = this.checkAllowedHours(procedures.realEstateAgentAllowedHours, 'Real estate agents');
       if (hourError) {
-
         return { success: false, error: hourError };
       }
     }
@@ -107,9 +101,7 @@ class ToolExecutorService {
     if (visitorType === 'GUEST_LIST') {
 
       const visitors = await this.frequentVisitorService.findByResidentId(residentId, tenantId);
-
       const normalized = visitorName.toLowerCase();
-
       const found = visitors.some(
         (fv) =>
           fv.name.toLowerCase() === normalized ||
@@ -117,10 +109,9 @@ class ToolExecutorService {
       );
 
       if (!found) {
-
         return {
           success: false,
-          error: `"${visitorName}" não está na lista de visitantes fixos do morador.`,
+          error: `"${visitorName}" is not in the resident's frequent visitor list.`,
         };
       }
     }
@@ -130,20 +121,20 @@ class ToolExecutorService {
     const result = await this.situatorRepository.registerAccess(tenantId, {
       condominiumAccountId: context.situatorAccountId ?? condominiumId,
       eventCode,
-      message: `Entrada de ${visitorName} autorizada pelo morador — unidade ${unit}.`,
-      description: document ? `Documento: ${document}` : undefined,
+      message: `Entry of ${visitorName} authorized by resident — unit ${unit}.`,
+      description: document ? `Document: ${document}` : undefined,
     });
 
     return {
       success: true,
       data: {
         situatorRef: result.situatorRef,
-        message: `Acesso de ${visitorName} registrado com sucesso.`,
+        message: `Access for ${visitorName} registered successfully.`,
       },
     };
   }
 
-  private async cadastrarVisitanteFixo(
+  private async registerFrequentVisitor(
     input: Record<string, unknown>,
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
@@ -151,8 +142,7 @@ class ToolExecutorService {
     const { name, alias, phone, document } = input;
 
     if (typeof name !== 'string') {
-
-      return { success: false, error: 'Parâmetro obrigatório ausente: name.' };
+      return { success: false, error: 'Missing required parameter: name.' };
     }
 
     const { tenantId, residentId, condominiumId } = context;
@@ -178,31 +168,24 @@ class ToolExecutorService {
 
     return {
       success: true,
-      data: { message: `${name} cadastrado(a) como visitante fixo(a) com sucesso.` },
+      data: { message: `${name} registered as frequent visitor successfully.` },
     };
   }
 
-  private async consultarDispositivoMorador(
-    input: Record<string, unknown>,
+  // TM-003: apartmentId is no longer accepted from LLM input.
+  // Device lookup is scoped to the authenticated resident via context.residentId.
+  private async queryResidentDevice(
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
 
-    const { apartmentId } = input;
+    const { tenantId, residentId } = context;
 
-    if (typeof apartmentId !== 'string') {
-
-      return { success: false, error: 'Parâmetro obrigatório ausente: apartmentId.' };
-    }
-
-    const { tenantId } = context;
-
-    const devices = await this.deviceService.findByApartmentId(apartmentId, tenantId);
+    const devices = await this.deviceService.findByResidentId(residentId, tenantId);
 
     if (devices.length === 0) {
-
       return {
         success: true,
-        data: { message: 'Nenhum dispositivo cadastrado para este apartamento.' },
+        data: { message: 'No devices registered for this resident.' },
       };
     }
 
@@ -215,31 +198,27 @@ class ToolExecutorService {
       const label = `${device.type} (serial: ${device.serial})`;
 
       if (device.status === 'ACTIVE') {
-
-        summaries.push(`${label}: ativo e funcionando.`);
+        summaries.push(`${label}: active and working.`);
         continue;
       }
 
       if (device.status === 'BLOCKED') {
-
         shouldEscalate = true;
-        summaries.push(`${label}: bloqueado — requer atenção da equipe.`);
+        summaries.push(`${label}: blocked — requires team attention.`);
         continue;
       }
 
       if (device.estimatedDeliveryAt < now && device.status !== 'DELIVERED' && device.status !== 'ACTIVE') {
-
         shouldEscalate = true;
-        summaries.push(`${label}: prazo de entrega ultrapassado — requer atenção da equipe.`);
+        summaries.push(`${label}: delivery deadline exceeded — requires team attention.`);
         continue;
       }
 
       const deliveryDate = device.estimatedDeliveryAt.toLocaleDateString('pt-BR');
-      summaries.push(`${label}: em trânsito, previsão de entrega em ${deliveryDate}.`);
+      summaries.push(`${label}: in transit, estimated delivery on ${deliveryDate}.`);
     }
 
     if (shouldEscalate) {
-
       return {
         success: false,
         error: summaries.join(' '),
@@ -260,7 +239,6 @@ class ToolExecutorService {
     const { reason } = input;
 
     if (typeof reason !== 'string' || reason.trim().length < 5) {
-
       return { success: false, error: 'Required parameter missing or too short: reason (minimum 5 characters).' };
     }
 
@@ -279,48 +257,39 @@ class ToolExecutorService {
       success: true,
       data: {
         occurrenceId: occurrence.id,
-        message: 'Ocorrência registrada. Um operador irá tratar em breve.',
+        message: 'Occurrence registered. An operator will handle it shortly.',
       },
     };
   }
 
-  private async executeResidentBlock(
-    input: Record<string, unknown>,
+  private async queryPendingRequests(
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
 
-    const { residentId, occurrenceId } = input;
+    const { tenantId, residentId } = context;
 
-    if (typeof residentId !== 'string' || typeof occurrenceId !== 'string') {
+    const allTickets = await this.ticketService.findByResidentId(tenantId, residentId);
 
-      return { success: false, error: 'Required parameters missing: residentId, occurrenceId.' };
-    }
-
-    const { tenantId } = context;
-
-    const occurrence = await this.occurrenceService.findById(occurrenceId, tenantId);
-
-    if (occurrence.type !== 'BLOQUEIO_EXCLUSAO') {
-
-      return { success: false, error: 'Occurrence is not of type BLOQUEIO_EXCLUSAO.' };
-    }
-
-    if (occurrence.residentId !== residentId) {
-
-      return { success: false, error: 'Occurrence does not belong to the specified resident.' };
-    }
-
-    if (occurrence.status !== 'OPEN' && occurrence.status !== 'IN_PROGRESS') {
-
-      return { success: false, error: 'Occurrence must be OPEN or IN_PROGRESS to execute block.' };
-    }
-
-    await this.situatorRepository.deletePerson(residentId, tenantId);
-    await this.occurrenceService.resolve(occurrenceId, tenantId);
+    const CLOSED_STATUSES = new Set(['CLOSED', 'CANCELLED', 'RESOLVED']);
+    const openTickets = allTickets.filter((t) => !CLOSED_STATUSES.has(t.status));
 
     return {
       success: true,
-      data: { message: 'Morador bloqueado com sucesso.' },
+      data: { tickets: openTickets },
+    };
+  }
+
+  private async queryFrequentVisitors(
+    context: ToolExecutionContext,
+  ): Promise<ToolResult> {
+
+    const { tenantId, residentId } = context;
+
+    const visitors = await this.frequentVisitorService.findByResidentId(residentId, tenantId);
+
+    return {
+      success: true,
+      data: { visitors },
     };
   }
 
@@ -330,7 +299,6 @@ class ToolExecutorService {
   ): string | null {
 
     if (!range) {
-
       return null;
     }
 
@@ -338,8 +306,7 @@ class ToolExecutorService {
     const current = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
     if (current < range.start || current > range.end) {
-
-      return `${label} só são permitidos das ${range.start} às ${range.end}. Horário atual: ${current}.`;
+      return `${label} are only allowed from ${range.start} to ${range.end}. Current time: ${current}.`;
     }
 
     return null;
