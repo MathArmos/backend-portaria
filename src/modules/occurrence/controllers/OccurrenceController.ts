@@ -143,6 +143,40 @@ class OccurrenceController {
     }
   }
 
+  executeBlock = async (req: Request, res: Response): Promise<Response> => {
+    try {
+
+      const { id } = req.params as { id: string };
+      const { tenantId } = req.query as { tenantId: string };
+      const { situatorAccountId, situatorPersonId } = req.body as {
+        situatorAccountId: string;
+        situatorPersonId: number;
+      };
+
+      if (typeof situatorAccountId !== 'string' || typeof situatorPersonId !== 'number') {
+        return res.status(400).json({ message: 'Required body parameters: situatorAccountId (string), situatorPersonId (number).' });
+      }
+
+      const occurrence = await this.service.executeBlock(id, tenantId, situatorAccountId, situatorPersonId);
+
+      return res.status(200).json(occurrence);
+    } catch (err: any) {
+
+      if (err.message === 'Occurrence not found') {
+        return res.status(404).json({ message: err.message });
+      }
+
+      if (
+        err.message === 'Occurrence is not of type BLOQUEIO_EXCLUSAO' ||
+        err.message === 'Occurrence must be OPEN or IN_PROGRESS to execute block'
+      ) {
+        return res.status(409).json({ message: err.message });
+      }
+
+      return res.status(500).json({ message: err.message });
+    }
+  }
+
   startProgress = async (req: Request, res: Response): Promise<Response> => {
     try {
 

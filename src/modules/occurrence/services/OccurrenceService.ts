@@ -6,12 +6,16 @@ import {
   CreateAttachmentDTO,
 } from '../models/Occurrence';
 import { IOccurrenceRepository } from '../repositories/IOccurrenceRepository';
+import { ISituatorRepository } from '../../situator/interfaces/ISituatorRepository';
 
 const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 class OccurrenceService {
 
-  constructor(private repository: IOccurrenceRepository) {}
+  constructor(
+    private repository: IOccurrenceRepository,
+    private situatorRepository: ISituatorRepository,
+  ) {}
 
   async create(data: CreateOccurrenceDTO): Promise<Occurrence> {
 
@@ -83,6 +87,34 @@ class OccurrenceService {
     }
 
     return this.repository.update(id, { status: 'IN_PROGRESS' });
+  }
+
+  // TM-002: executeBlock is an operator-only action, not exposed to the LLM pipeline.
+  // Called exclusively via the protected REST endpoint PATCH /occurrences/:id/execute-block.
+  async executeBlock(
+    occurrenceId: string,
+    tenantId: string,
+    situatorAccountId: string,
+    situatorPersonId: number,
+  ): Promise<Occurrence> {
+
+    const occurrence = await this.repository.findById(occurrenceId, tenantId);
+
+    if (!occurrence) {
+      throw new Error('Occurrence not found');
+    }
+
+    if (occurrence.type !== 'BLOQUEIO_EXCLUSAO') {
+      throw new Error('Occurrence is not of type BLOQUEIO_EXCLUSAO');
+    }
+
+    if (occurrence.status !== 'OPEN' && occurrence.status !== 'IN_PROGRESS') {
+      throw new Error('Occurrence must be OPEN or IN_PROGRESS to execute block');
+    }
+
+    await this.situatorRepository.deletePerson(tenantId, situatorAccountId, situatorPersonId);
+
+    return this.repository.update(occurrenceId, { status: 'RESOLVED', resolvedAt: new Date() });
   }
 
   async addAttachment(occurrenceId: string, tenantId: string, data: Omit<CreateAttachmentDTO, 'occurrenceId'>): Promise<OccurrenceAttachment> {
