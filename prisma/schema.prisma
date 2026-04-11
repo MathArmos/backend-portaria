@@ -378,12 +378,6 @@ enum OccurrenceCreatedBy {
   QUALITY
 }
 
-enum AttachmentFileType {
-  image
-  video
-  text
-}
-
 model Occurrence {
   id            String              @id @default(uuid())
   tenantId      String
@@ -405,6 +399,12 @@ model Occurrence {
   @@index([tenantId, status])
   @@index([tenantId, type])
   @@index([residentId, tenantId])
+}
+
+enum AttachmentFileType {
+  image
+  video
+  text
 }
 
 model OccurrenceAttachment {
