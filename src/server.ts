@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express, { Request, Response } from "express";
 import "./lib/config"; // Validate required env vars at startup
 import routes from "./routes";
