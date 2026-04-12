@@ -334,17 +334,20 @@ model Escalation {
 }
 
 model Operator {
-  id        String   @id @default(uuid())
-  tenantId  String
-  name      String
-  phone     String
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(uuid())
+  tenantId     String
+  name         String
+  email        String
+  passwordHash String
+  phone        String
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id])
   escalations Escalation[]
 
+  @@unique([tenantId, email])
   @@unique([tenantId, phone])
   @@index([tenantId])
 }

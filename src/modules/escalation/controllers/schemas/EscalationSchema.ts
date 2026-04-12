@@ -10,7 +10,6 @@ const escalationReasons: EscalationReason[] = [
 ];
 
 export const createEscalationSchema = object({
-    tenantId: string().uuid().required(),
     sessionId: string().uuid().required(),
     residentId: string().uuid().required(),
     operatorId: string().uuid().optional(),

@@ -7,7 +7,6 @@ const guestSchema = object({
 });
 
 export const createAccessRequestSchema = object({
-    tenantId: string().uuid().required(),
     residentId: string().uuid().required(),
     condominiumId: string().uuid().required(),
     actionId: string().uuid().optional(),

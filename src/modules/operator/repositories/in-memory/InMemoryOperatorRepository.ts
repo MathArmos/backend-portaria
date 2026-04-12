@@ -1,0 +1,71 @@
+import { CreateOperatorRepositoryDTO, Operator, UpdateOperatorDTO } from "../../models/Operator";
+import { IOperatorRepository } from "../IOperatorRepository";
+
+class InMemoryOperatorRepository implements IOperatorRepository {
+
+    public storage: Operator[] = [];
+
+    async create(data: CreateOperatorRepositoryDTO): Promise<Operator> {
+
+        const now = new Date();
+
+        const operator: Operator = {
+            id: crypto.randomUUID(),
+            tenantId: data.tenantId,
+            name: data.name,
+            email: data.email,
+            passwordHash: data.passwordHash,
+            phone: data.phone,
+            active: true,
+            createdAt: now,
+            updatedAt: now,
+        };
+
+        this.storage.push(operator);
+
+        return operator;
+    }
+
+    async findById(id: string, tenantId: string): Promise<Operator | null> {
+
+        const operator = this.storage.find((o) => o.id === id && o.tenantId === tenantId);
+
+        return operator ?? null;
+    }
+
+    async findByEmail(email: string, tenantId: string): Promise<Operator | null> {
+
+        const operator = this.storage.find((o) => o.email === email && o.tenantId === tenantId);
+
+        return operator ?? null;
+    }
+
+    async findAll(tenantId: string): Promise<Operator[]> {
+
+        return this.storage.filter((o) => o.tenantId === tenantId);
+    }
+
+    async update(id: string, data: UpdateOperatorDTO): Promise<Operator> {
+
+        const index = this.storage.findIndex((o) => o.id === id);
+
+        const updated: Operator = {
+            ...this.storage[index],
+            ...data,
+            updatedAt: new Date(),
+        };
+
+        this.storage[index] = updated;
+
+        return updated;
+    }
+
+    async delete(id: string): Promise<void> {
+
+        const index = this.storage.findIndex((o) => o.id === id);
+
+        this.storage.splice(index, 1);
+    }
+}
+
+export default InMemoryOperatorRepository;

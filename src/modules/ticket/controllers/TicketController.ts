@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { createTicketSchema, resolveTicketSchema } from "./schemas/TicketSchema";
 import TicketService from "../services/TicketService";
 import { TicketStatus, CreateTicketDTO } from "../models/Ticket";
+import { AuthenticatedRequest } from "../../../middlewares/authenticate";
 
 class TicketController {
 
@@ -10,7 +11,9 @@ class TicketController {
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await createTicketSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateTicketDTO;
+            const { tenantId } = req as AuthenticatedRequest;
+            const validated = await createTicketSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const data = { ...validated, tenantId } as CreateTicketDTO;
             const ticket = await this.service.create(data);
 
             return res.status(201).json(ticket);
@@ -48,7 +51,8 @@ class TicketController {
     findAll = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { tenantId, status } = req.query as { tenantId: string; status?: TicketStatus };
+            const { tenantId } = req as AuthenticatedRequest;
+            const { status } = req.query as { status?: TicketStatus };
             const tickets = await this.service.findAll(tenantId, status);
 
             return res.status(200).json(tickets);
@@ -62,7 +66,7 @@ class TicketController {
         try {
 
             const { residentId } = req.params as { residentId: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const tickets = await this.service.findByResidentId(tenantId, residentId);
 
             return res.status(200).json(tickets);

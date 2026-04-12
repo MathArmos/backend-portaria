@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { createDeviceSchema, updateDeviceSchema } from './schemas/DeviceSchema';
 import DeviceService from '../services/DeviceService';
 import { CreateDeviceDTO, UpdateDeviceDTO } from '../models/Device';
+import { AuthenticatedRequest } from '../../../middlewares/authenticate';
 
 class DeviceController {
 
@@ -10,7 +11,9 @@ class DeviceController {
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await createDeviceSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateDeviceDTO;
+            const { tenantId } = req as AuthenticatedRequest;
+            const validated = await createDeviceSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const data = { ...validated, tenantId } as CreateDeviceDTO;
             const device = await this.service.create(data);
 
             return res.status(201).json(device);
@@ -32,7 +35,7 @@ class DeviceController {
         try {
 
             const { id } = req.params as { id: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const device = await this.service.findById(id, tenantId);
 
             return res.status(200).json(device);
@@ -49,7 +52,7 @@ class DeviceController {
     findAll = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const devices = await this.service.findAll(tenantId);
 
             return res.status(200).json(devices);
@@ -63,7 +66,7 @@ class DeviceController {
         try {
 
             const { residentId } = req.params as { residentId: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const devices = await this.service.findByResidentId(residentId, tenantId);
 
             return res.status(200).json(devices);
@@ -77,7 +80,7 @@ class DeviceController {
         try {
 
             const { apartmentId } = req.params as { apartmentId: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const devices = await this.service.findByApartmentId(apartmentId, tenantId);
 
             return res.status(200).json(devices);
@@ -91,7 +94,7 @@ class DeviceController {
         try {
 
             const { id } = req.params as { id: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const data = await updateDeviceSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateDeviceDTO;
             const device = await this.service.update(id, tenantId, data);
 
@@ -114,7 +117,7 @@ class DeviceController {
         try {
 
             const { id } = req.params as { id: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const device = await this.service.advanceStatus(id, tenantId);
 
             return res.status(200).json(device);
@@ -136,7 +139,7 @@ class DeviceController {
         try {
 
             const { id } = req.params as { id: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const device = await this.service.activate(id, tenantId);
 
             return res.status(200).json(device);
@@ -158,7 +161,7 @@ class DeviceController {
         try {
 
             const { id } = req.params as { id: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const device = await this.service.block(id, tenantId);
 
             return res.status(200).json(device);
@@ -180,7 +183,7 @@ class DeviceController {
         try {
 
             const { id } = req.params as { id: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const device = await this.service.markLost(id, tenantId);
 
             return res.status(200).json(device);
@@ -202,7 +205,7 @@ class DeviceController {
         try {
 
             const { id } = req.params as { id: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const device = await this.service.markReturned(id, tenantId);
 
             return res.status(200).json(device);

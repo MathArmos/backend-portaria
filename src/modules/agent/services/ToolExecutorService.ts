@@ -208,7 +208,7 @@ class ToolExecutorService {
         continue;
       }
 
-      if (device.estimatedDeliveryAt < now && device.status !== 'DELIVERED' && device.status !== 'ACTIVE') {
+      if (device.estimatedDeliveryAt < now && device.status !== 'DELIVERED') {
         shouldEscalate = true;
         summaries.push(`${label}: delivery deadline exceeded — requires team attention.`);
         continue;

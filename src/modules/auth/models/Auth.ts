@@ -6,3 +6,9 @@ export type LoginDTO = {
 export type AuthTokenDTO = {
     token: string;
 }
+
+export type OperatorLoginDTO = {
+    tenantId: string;
+    email: string;
+    password: string;
+}

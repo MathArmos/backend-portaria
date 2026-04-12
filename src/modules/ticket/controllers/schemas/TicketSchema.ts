@@ -2,7 +2,6 @@ import { mixed, object, string } from "yup";
 import { TicketType } from "../../models/Ticket";
 
 export const createTicketSchema = object({
-    tenantId: string().uuid().required(),
     condominiumId: string().uuid().required(),
     residentId: string().uuid().required(),
     sessionId: string().uuid().required(),

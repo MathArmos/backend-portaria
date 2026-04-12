@@ -2,7 +2,6 @@ import { mixed, object, string } from 'yup';
 import { OccurrenceCreatedBy, OccurrenceStatus, OccurrenceType } from '../../models/Occurrence';
 
 export const createOccurrenceSchema = object({
-  tenantId: string().uuid().required(),
   condominiumId: string().uuid().required(),
   residentId: string().uuid().required(),
   type: mixed<OccurrenceType>()

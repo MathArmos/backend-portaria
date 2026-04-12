@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { createEscalationSchema, createReviewSchema } from "./schemas/EscalationSchema";
 import EscalationService from "../services/EscalationService";
 import { EscalationStatus } from "../models/Escalation";
+import { AuthenticatedRequest } from "../../../middlewares/authenticate";
 
 class EscalationController {
 
@@ -10,8 +11,9 @@ class EscalationController {
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await createEscalationSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
-            const escalation = await this.service.create(data);
+            const { tenantId } = req as AuthenticatedRequest;
+            const validated = await createEscalationSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const escalation = await this.service.create({ ...validated, tenantId });
 
             return res.status(201).json(escalation);
         } catch (err: any) {
@@ -44,7 +46,8 @@ class EscalationController {
     findAll = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { tenantId, status } = req.query as { tenantId: string; status?: EscalationStatus };
+            const { tenantId } = req as AuthenticatedRequest;
+            const { status } = req.query as { status?: EscalationStatus };
             const escalations = await this.service.findAll(tenantId, status);
 
             return res.status(200).json(escalations);

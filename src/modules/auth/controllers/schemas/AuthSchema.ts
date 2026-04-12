@@ -4,3 +4,9 @@ export const loginSchema = object({
     email: string().email().required(),
     password: string().min(6).required(),
 });
+
+export const operatorLoginSchema = object({
+    tenantId: string().uuid().required(),
+    email:    string().email().required(),
+    password: string().min(8).required(),
+});

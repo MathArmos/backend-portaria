@@ -3,6 +3,7 @@ import { createOccurrenceSchema, updateOccurrenceSchema } from './schemas/Occurr
 import OccurrenceService from '../services/OccurrenceService';
 import SpacesService from '../../../lib/spaces/SpacesService';
 import { AttachmentFileType, CreateOccurrenceDTO, UpdateOccurrenceDTO } from '../models/Occurrence';
+import { AuthenticatedRequest } from '../../../middlewares/authenticate';
 
 const MIME_TO_FILE_TYPE: Record<string, AttachmentFileType> = {
   'image/jpeg': 'image',
@@ -25,8 +26,9 @@ class OccurrenceController {
   create = async (req: Request, res: Response): Promise<Response> => {
     try {
 
-      const data = await createOccurrenceSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateOccurrenceDTO;
-      const occurrence = await this.service.create(data);
+      const { tenantId } = req as AuthenticatedRequest;
+      const validated = await createOccurrenceSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+      const occurrence = await this.service.create({ ...validated, tenantId } as CreateOccurrenceDTO);
 
       return res.status(201).json(occurrence);
     } catch (err: any) {
@@ -43,7 +45,7 @@ class OccurrenceController {
     try {
 
       const { id } = req.params as { id: string };
-      const { tenantId } = req.query as { tenantId: string };
+      const { tenantId } = req as AuthenticatedRequest;
       const occurrence = await this.service.findById(id, tenantId);
 
       return res.status(200).json(occurrence);
@@ -60,7 +62,7 @@ class OccurrenceController {
   findAll = async (req: Request, res: Response): Promise<Response> => {
     try {
 
-      const { tenantId } = req.query as { tenantId: string };
+      const { tenantId } = req as AuthenticatedRequest;
       const occurrences = await this.service.findAll(tenantId);
 
       return res.status(200).json(occurrences);
@@ -74,7 +76,7 @@ class OccurrenceController {
     try {
 
       const { residentId } = req.params as { residentId: string };
-      const { tenantId } = req.query as { tenantId: string };
+      const { tenantId } = req as AuthenticatedRequest;
       const occurrences = await this.service.findByResidentId(residentId, tenantId);
 
       return res.status(200).json(occurrences);
@@ -88,7 +90,7 @@ class OccurrenceController {
     try {
 
       const { condominiumId } = req.params as { condominiumId: string };
-      const { tenantId } = req.query as { tenantId: string };
+      const { tenantId } = req as AuthenticatedRequest;
       const occurrences = await this.service.findByCondominiumId(condominiumId, tenantId);
 
       return res.status(200).json(occurrences);
@@ -102,7 +104,7 @@ class OccurrenceController {
     try {
 
       const { id } = req.params as { id: string };
-      const { tenantId } = req.query as { tenantId: string };
+      const { tenantId } = req as AuthenticatedRequest;
       const data = await updateOccurrenceSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateOccurrenceDTO;
       const occurrence = await this.service.update(id, tenantId, data);
 
@@ -125,7 +127,7 @@ class OccurrenceController {
     try {
 
       const { id } = req.params as { id: string };
-      const { tenantId } = req.query as { tenantId: string };
+      const { tenantId } = req as AuthenticatedRequest;
       const occurrence = await this.service.resolve(id, tenantId);
 
       return res.status(200).json(occurrence);
@@ -147,7 +149,7 @@ class OccurrenceController {
     try {
 
       const { id } = req.params as { id: string };
-      const { tenantId } = req.query as { tenantId: string };
+      const { tenantId } = req as AuthenticatedRequest;
       const { situatorAccountId, situatorPersonId } = req.body as {
         situatorAccountId: string;
         situatorPersonId: number;
@@ -181,7 +183,7 @@ class OccurrenceController {
     try {
 
       const { id } = req.params as { id: string };
-      const { tenantId } = req.query as { tenantId: string };
+      const { tenantId } = req as AuthenticatedRequest;
       const occurrence = await this.service.startProgress(id, tenantId);
 
       return res.status(200).json(occurrence);
@@ -203,7 +205,7 @@ class OccurrenceController {
     try {
 
       const { id } = req.params as { id: string };
-      const { tenantId } = req.query as { tenantId: string };
+      const { tenantId } = req as AuthenticatedRequest;
       const file = (req as any).file as { buffer: Buffer; mimetype: string; originalname: string; size: number } | undefined;
 
       if (!file) {

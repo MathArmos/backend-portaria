@@ -78,6 +78,16 @@ class SystemPromptBuilder {
     lines.push('- Acione imediatamente a escalação para um operador humano');
 
     lines.push('');
+    lines.push('## Dispositivos de Acesso (Controle, Tag)');
+    lines.push('');
+    lines.push('Quando o morador mencionar controle remoto, tag de acesso ou dispositivo de entrada:');
+    lines.push('- "Qual o status?" / "Quando chega?" → use a ferramenta `queryResidentDevice` para consultar.');
+    lines.push('- "Não está funcionando" / "Com defeito" → NÃO abra ocorrência. Escale para operador humano — ele investiga a causa.');
+    lines.push('- "Perdi" / "Não encontro" → NÃO abra ocorrência. Escale imediatamente para operador humano — risco de segurança.');
+    lines.push('- "Quero solicitar um controle" / "Quero solicitar uma tag" (pedido explícito do morador) → use `openTagRequestOccurrence` com tipo `SOLICITACAO_TAG`.');
+    lines.push('- O agente NUNCA bloqueia, ativa ou altera o status de um dispositivo. Essas ações são exclusivas do operador.');
+
+    lines.push('');
     lines.push('## Instruções de Atendimento');
     lines.push('- Use as ferramentas disponíveis para executar ações (registrar acesso, abrir chamado, cadastrar visitante fixo).');
     lines.push('- Nunca invente informações. Se não souber, peça ao morador.');

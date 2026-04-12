@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { createResidentSchema, updateResidentSchema } from "./schemas/residentSchemas";
 import ResidentService from "../services/ResidentService";
 import { CreateResidentDTO, UpdateResidentDTO } from "../models/Resident";
+import { AuthenticatedRequest } from "../../../middlewares/authenticate";
 
 class ResidentController {
 
@@ -9,7 +10,9 @@ class ResidentController {
 
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
-            const data = await createResidentSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateResidentDTO;
+            const { tenantId } = req as AuthenticatedRequest;
+            const validated = await createResidentSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const data = { ...validated, tenantId } as CreateResidentDTO;
             const resident = await this.service.create(data);
 
             return res.status(201).json(resident);
@@ -45,7 +48,8 @@ class ResidentController {
 
     findByCondominiumId = async (req: Request, res: Response): Promise<Response> => {
         try {
-            const { tenantId, condominiumId } = req.params as { tenantId: string; condominiumId: string };
+            const { tenantId } = req as AuthenticatedRequest;
+            const { condominiumId } = req.params as { condominiumId: string };
             const residents = await this.service.findByCondominiumId(tenantId, condominiumId);
 
             return res.status(200).json(residents);
@@ -57,7 +61,8 @@ class ResidentController {
 
     findByPhone = async (req: Request, res: Response): Promise<Response> => {
         try {
-            const { tenantId, phone } = req.params as { tenantId: string; phone: string };
+            const { phone } = req.params as { phone: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const resident = await this.service.findByPhone(tenantId, phone);
 
             if (!resident) {

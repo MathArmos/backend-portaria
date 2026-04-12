@@ -11,6 +11,7 @@ import { ticketController } from "../modules/ticket/factories/TicketFactory";
 import { escalationController } from "../modules/escalation/factories/EscalationFactory";
 import { deviceController } from "../modules/device/factories/DeviceFactory";
 import { occurrenceController } from "../modules/occurrence/factories/OccurrenceFactory";
+import { operatorController } from "../modules/operator/factories/OperatorFactory";
 import { authenticate } from "../middlewares/authenticate";
 import { requireAdminSecret } from "../middlewares/requireAdminSecret";
 
@@ -23,6 +24,7 @@ router.post('/webhook', metaWebhookController.receiveMessages);
 
 // Public — auth
 router.post('/auth/login', authController.login);
+router.post('/auth/operator/login', authController.loginOperator);
 
 // Admin-only — tenant provisioning (TM-001)
 router.post('/tenants', requireAdminSecret, tenantController.create);
@@ -46,7 +48,7 @@ router.delete('/condominium-rules/:condominiumId', condominiumRulesController.de
 
 router.post('/residents', residentController.create);
 router.get('/residents/condominium/:condominiumId', residentController.findByCondominiumId);
-router.get('/residents/phone/:tenantId/:phone', residentController.findByPhone);
+router.get('/residents/phone/:phone', residentController.findByPhone);
 router.get('/residents/:id', residentController.findById);
 router.put('/residents/:id', residentController.update);
 router.delete('/residents/:id', residentController.delete);
@@ -87,6 +89,12 @@ router.patch('/devices/:id/activate', deviceController.activate);
 router.patch('/devices/:id/block', deviceController.block);
 router.patch('/devices/:id/lost', deviceController.markLost);
 router.patch('/devices/:id/returned', deviceController.markReturned);
+
+router.post('/operators', operatorController.create);
+router.get('/operators', operatorController.findAll);
+router.get('/operators/:id', operatorController.findById);
+router.put('/operators/:id', operatorController.update);
+router.delete('/operators/:id', operatorController.delete);
 
 router.post('/occurrences', occurrenceController.create);
 router.get('/occurrences', occurrenceController.findAll);

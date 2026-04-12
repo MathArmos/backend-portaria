@@ -14,7 +14,7 @@ export class PrismaCondominiumRepository implements ICondominiumRepository {
 
         return this.prisma.condominium.update({
             where: { id },
-            data,
+            data: data as any,
         }) as unknown as Condominium;
     }
 

@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { createAccessRequestSchema, updateAccessRequestSchema } from "./schemas/AcessRequestSchema";
 import AccessRequestService from "../services/AcessRequestService";
 import { AccessRequestStatus, CreateAccessRequestDTO, UpdateAccessRequestDTO } from "../models/AccessRequest";
+import { AuthenticatedRequest } from "../../../middlewares/authenticate";
 
 class AccessRequestController {
 
@@ -10,12 +11,14 @@ class AccessRequestController {
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await createAccessRequestSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const { tenantId } = req as AuthenticatedRequest;
+            const validated = await createAccessRequestSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
 
             const accessRequest = await this.service.create({
-                ...data,
-                scheduledAt: new Date(data.scheduledAt as string),
-                scheduledEndAt: data.scheduledEndAt ? new Date(data.scheduledEndAt) : undefined,
+                ...validated,
+                tenantId,
+                scheduledAt: new Date(validated.scheduledAt as string),
+                scheduledEndAt: validated.scheduledEndAt ? new Date(validated.scheduledEndAt) : undefined,
             } as CreateAccessRequestDTO);
 
             return res.status(201).json(accessRequest);
@@ -37,7 +40,7 @@ class AccessRequestController {
         try {
 
             const { id } = req.params as { id: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const accessRequest = await this.service.findById(tenantId, id);
 
             return res.status(200).json(accessRequest);
@@ -55,7 +58,7 @@ class AccessRequestController {
         try {
 
             const { residentId } = req.params as { residentId: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const accessRequests = await this.service.findByResidentId(tenantId, residentId);
 
             return res.status(200).json(accessRequests);
@@ -68,7 +71,8 @@ class AccessRequestController {
     findAll = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const { tenantId, status } = req.query as { tenantId: string; status?: AccessRequestStatus };
+            const { tenantId } = req as AuthenticatedRequest;
+            const { status } = req.query as { status?: AccessRequestStatus };
             const accessRequests = await this.service.findAll(tenantId, status);
 
             return res.status(200).json(accessRequests);
@@ -82,7 +86,7 @@ class AccessRequestController {
         try {
 
             const { id } = req.params as { id: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const data = await updateAccessRequestSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
 
             const accessRequest = await this.service.update(tenantId, id, {
@@ -110,7 +114,7 @@ class AccessRequestController {
         try {
 
             const { id } = req.params as { id: string };
-            const { tenantId } = req.query as { tenantId: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const accessRequest = await this.service.cancel(tenantId, id);
 
             return res.status(200).json(accessRequest);

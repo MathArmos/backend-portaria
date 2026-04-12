@@ -1,7 +1,6 @@
 import { object, string, boolean, number, mixed } from "yup";
 
 export const createCondominiumSchema = object({
-    tenantId: string().required(),
     name: string().required(),
     address: string().nullable().optional(),
     active: boolean().optional(),
