@@ -3,6 +3,8 @@ import { Request, Response } from 'express';
 import MetaWebhookService from '../services/MetaWebhookService';
 import { MetaWebhookPayload } from '../models/MetaDTOs';
 import { metaWebhookSchema } from './schemas/MetaWebhookSchema';
+import logger from '../../../lib/logger';
+import { ErrorHandler } from '../../../lib/errors/ErrorHandler';
 
 class MetaWebhookController {
 
@@ -37,10 +39,12 @@ class MetaWebhookController {
       const signature = req.headers['x-hub-signature-256'] as string | undefined;
 
       if (!rawBody || !signature) {
+        logger.warn({ event: 'hmac_failure', reason: 'missing_signature', ip: req.ip }, 'HMAC auth failure');
         return res.status(401).json({ error: 'Missing signature' });
       }
 
       if (!this.service.validateSignature(rawBody, signature)) {
+        logger.warn({ event: 'hmac_failure', reason: 'invalid_signature', ip: req.ip }, 'HMAC auth failure');
         return res.status(401).json({ error: 'Invalid signature' });
       }
 
@@ -55,14 +59,15 @@ class MetaWebhookController {
       res.status(200).json({ received: true });
 
       this.service.handleIncoming(payload).catch((err: unknown) => {
-        console.error('[MetaWebhook] handleIncoming failed', err);
+        logger.error({ err }, '[MetaWebhook] handleIncoming failed');
       });
 
       return res;
 
-    } catch (err: any) {
+    } catch (err: unknown) {
 
-      return res.status(500).json({ error: err.message });
+      ErrorHandler.handle(err, res);
+      return res;
     }
   }
 }

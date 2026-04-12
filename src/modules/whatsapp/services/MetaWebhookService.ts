@@ -3,6 +3,7 @@ import { Redis } from 'ioredis';
 import { Queue } from 'bullmq';
 import { MetaWebhookPayload } from '../models/MetaDTOs';
 import { WhatsAppJobData } from '../../../lib/queues/WhatsAppQueue';
+import logger from '../../../lib/logger';
 
 const RATE_LIMIT_MAX = 20;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -19,7 +20,7 @@ class MetaWebhookService {
     const secret = process.env.META_APP_SECRET;
 
     if (!secret) {
-      console.error('[MetaWebhook] META_APP_SECRET is not set');
+      logger.error('[MetaWebhook] META_APP_SECRET is not set');
       return false;
     }
 
@@ -49,7 +50,7 @@ class MetaWebhookService {
           const isNew = await this.redis.set(dedupKey, '1', 'EX', 86400, 'NX');
 
           if (!isNew) {
-            console.log(`[MetaWebhook] Duplicate wamid=${message.id} — skipping`);
+            logger.info({ wamid: message.id }, '[MetaWebhook] Duplicate wamid — skipping');
             continue;
           }
 
@@ -62,7 +63,7 @@ class MetaWebhookService {
           const count = await this.redis.zcard(rateLimitKey);
 
           if (count >= RATE_LIMIT_MAX) {
-            console.warn(`[MetaWebhook] Rate limit exceeded for phone=${message.from} — dropping message`);
+            logger.warn({ phone: message.from }, '[MetaWebhook] Rate limit exceeded — dropping message');
             continue;
           }
 
@@ -89,12 +90,12 @@ class MetaWebhookService {
 
           await this.whatsAppQueue.add(`msg:${message.id}`, jobData);
 
-          console.log(`[MetaWebhook] Enqueued wamid=${message.id} from=${message.from}`);
+          logger.info({ wamid: message.id, from: message.from }, '[MetaWebhook] Enqueued');
         }
 
         for (const status of statuses) {
           // TODO (Fase 3): update message delivery status in DB.
-          console.log(`[MetaWebhook] Status update id=${status.id}, status=${status.status}, recipient=${status.recipient_id}`);
+          logger.info({ id: status.id, status: status.status }, '[MetaWebhook] Status update');
         }
       }
     }

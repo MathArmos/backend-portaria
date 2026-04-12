@@ -1,4 +1,5 @@
 import { Redis } from 'ioredis';
+import logger from '../../../lib/logger';
 
 class MetaSenderService {
 
@@ -8,7 +9,7 @@ class MetaSenderService {
     const token = process.env.META_ACCESS_TOKEN;
 
     if (!phoneNumberId || !token) {
-      console.error('[MetaSender] META_PHONE_NUMBER_ID or META_ACCESS_TOKEN is not set');
+      logger.error('[MetaSender] META_PHONE_NUMBER_ID or META_ACCESS_TOKEN is not set');
       return;
     }
 
@@ -32,9 +33,7 @@ class MetaSenderService {
 
     if (!response.ok) {
 
-      const errorText = await response.text();
-
-      console.error(`[MetaSender] Failed to send message to ${to}: ${response.status} ${errorText}`);
+      logger.error({ to, status: response.status }, '[MetaSender] Failed to send message');
     }
   }
 
@@ -49,7 +48,7 @@ class MetaSenderService {
     const token = process.env.META_ACCESS_TOKEN;
 
     if (!phoneNumberId || !token) {
-      console.error('[MetaSender] META_PHONE_NUMBER_ID or META_ACCESS_TOKEN is not set');
+      logger.error('[MetaSender] META_PHONE_NUMBER_ID or META_ACCESS_TOKEN is not set');
       return;
     }
 
@@ -77,9 +76,7 @@ class MetaSenderService {
 
     if (!response.ok) {
 
-      const errorText = await response.text();
-
-      console.error(`[MetaSender] Failed to send template to ${to}: ${response.status} ${errorText}`);
+      logger.error({ to, templateName, status: response.status }, '[MetaSender] Failed to send template');
     }
   }
 
@@ -89,7 +86,7 @@ class MetaSenderService {
     const token = process.env.META_ACCESS_TOKEN;
 
     if (!phoneNumberId || !token) {
-      console.error('[MetaSender] META_PHONE_NUMBER_ID or META_ACCESS_TOKEN is not set');
+      logger.error('[MetaSender] META_PHONE_NUMBER_ID or META_ACCESS_TOKEN is not set');
       return;
     }
 
@@ -112,9 +109,7 @@ class MetaSenderService {
 
     if (!response.ok) {
 
-      const errorText = await response.text();
-
-      console.error(`[MetaSender] Failed to send read receipt for wamid=${wamid}: ${response.status} ${errorText}`);
+      logger.error({ wamid, status: response.status }, '[MetaSender] Failed to send read receipt');
     }
   }
 
@@ -135,7 +130,7 @@ class MetaSenderService {
 
     await this.sendTemplate(to, templateName, languageCode);
 
-    console.warn(`[MetaSender] Janela 24h fechada para ${to} — template de reativação enviado`);
+    logger.warn({ to }, '[MetaSender] 24h window closed — sending reactivation template');
   }
 }
 
