@@ -14,6 +14,7 @@ import { occurrenceController } from "../modules/occurrence/factories/Occurrence
 import { operatorController } from "../modules/operator/factories/OperatorFactory";
 import { authenticate } from "../middlewares/authenticate";
 import { requireAdminSecret } from "../middlewares/requireAdminSecret";
+import { loginRateLimiter } from "../middlewares/loginRateLimiter";
 
 const router = Router();
 
@@ -22,9 +23,9 @@ router.post('/situator/events', situatorWebhookController.receiveEvents);
 router.get('/webhook', metaWebhookController.verify);
 router.post('/webhook', metaWebhookController.receiveMessages);
 
-// Public — auth
-router.post('/auth/login', authController.login);
-router.post('/auth/operator/login', authController.loginOperator);
+// Public — auth (TM-003: rate limited)
+router.post('/auth/login', loginRateLimiter, authController.login);
+router.post('/auth/operator/login', loginRateLimiter, authController.loginOperator);
 
 // Admin-only — tenant provisioning (TM-001)
 router.post('/tenants', requireAdminSecret, tenantController.create);
