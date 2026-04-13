@@ -9,7 +9,7 @@ const KNOWN_EVENT_TYPES = [
 const situatorEventBaseSchema = yup.object({
   type: yup.string().oneOf(KNOWN_EVENT_TYPES).required(),
   accountId: yup.number().required(),
-});
+}).noUnknown(true, 'Unknown fields are not allowed');
 
 export const situatorWebhookSchema = yup.object({
   name: yup.string().required(),
@@ -19,4 +19,4 @@ export const situatorWebhookSchema = yup.object({
     .of(situatorEventBaseSchema)
     .max(500, 'Payload exceeds maximum of 500 events per request')
     .required(),
-});
+}).noUnknown(true, 'Unknown fields are not allowed');

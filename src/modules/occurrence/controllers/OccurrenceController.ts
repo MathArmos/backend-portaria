@@ -150,16 +150,13 @@ class OccurrenceController {
 
       const { id } = req.params as { id: string };
       const { tenantId } = req as AuthenticatedRequest;
-      const { situatorAccountId, situatorPersonId } = req.body as {
-        situatorAccountId: string;
-        situatorPersonId: number;
-      };
+      const { situatorPersonId } = req.body as { situatorPersonId: number };
 
-      if (typeof situatorAccountId !== 'string' || typeof situatorPersonId !== 'number') {
-        return res.status(400).json({ message: 'Required body parameters: situatorAccountId (string), situatorPersonId (number).' });
+      if (typeof situatorPersonId !== 'number') {
+        return res.status(400).json({ message: 'Required body parameter: situatorPersonId (number).' });
       }
 
-      const occurrence = await this.service.executeBlock(id, tenantId, situatorAccountId, situatorPersonId);
+      const occurrence = await this.service.executeBlock(id, tenantId, situatorPersonId);
 
       return res.status(200).json(occurrence);
     } catch (err: any) {

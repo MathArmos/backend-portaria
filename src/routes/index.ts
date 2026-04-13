@@ -15,11 +15,12 @@ import { operatorController } from "../modules/operator/factories/OperatorFactor
 import { authenticate } from "../middlewares/authenticate";
 import { requireAdminSecret } from "../middlewares/requireAdminSecret";
 import { loginRateLimiter } from "../middlewares/loginRateLimiter";
+import { situatorRateLimiter } from "../middlewares/situatorRateLimiter";
 
 const router = Router();
 
 // Public — webhook endpoints (auth handled internally via HMAC / hub verify)
-router.post('/situator/events', situatorWebhookController.receiveEvents);
+router.post('/situator/events', situatorRateLimiter, situatorWebhookController.receiveEvents);
 router.get('/webhook', metaWebhookController.verify);
 router.post('/webhook', metaWebhookController.receiveMessages);
 

@@ -7,6 +7,7 @@ import {
 } from '../models/Occurrence';
 import { IOccurrenceRepository } from '../repositories/IOccurrenceRepository';
 import { ISituatorRepository } from '../../situator/interfaces/ISituatorRepository';
+import { ICondominiumRepository } from '../../condominium/repositories/ICondominium';
 
 const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -15,6 +16,7 @@ class OccurrenceService {
   constructor(
     private repository: IOccurrenceRepository,
     private situatorRepository: ISituatorRepository,
+    private condominiumRepository: ICondominiumRepository,
   ) {}
 
   async create(data: CreateOccurrenceDTO): Promise<Occurrence> {
@@ -91,10 +93,10 @@ class OccurrenceService {
 
   // TM-002: executeBlock is an operator-only action, not exposed to the LLM pipeline.
   // Called exclusively via the protected REST endpoint PATCH /occurrences/:id/execute-block.
+  // SEC: situatorAccountId is resolved from the DB (condominium record) — never accepted from caller input.
   async executeBlock(
     occurrenceId: string,
     tenantId: string,
-    situatorAccountId: string,
     situatorPersonId: number,
   ): Promise<Occurrence> {
 
@@ -112,7 +114,13 @@ class OccurrenceService {
       throw new Error('Occurrence must be OPEN or IN_PROGRESS to execute block');
     }
 
-    await this.situatorRepository.deletePerson(tenantId, situatorAccountId, situatorPersonId);
+    const condominium = await this.condominiumRepository.findById(occurrence.condominiumId);
+
+    if (!condominium?.situatorAccountId) {
+      throw new Error('Condominium does not have a Situator account configured');
+    }
+
+    await this.situatorRepository.deletePerson(tenantId, condominium.situatorAccountId, situatorPersonId);
 
     return this.repository.update(occurrenceId, { status: 'RESOLVED', resolvedAt: new Date() });
   }

@@ -1,3 +1,6 @@
+import logger from '../../../lib/logger';
+import { config } from '../../../lib/config';
+
 class SituatorAuthService {
 
   private cookieHeader: string | null = null;
@@ -6,8 +9,8 @@ class SituatorAuthService {
 
   constructor() {
 
-    this.baseUrl = process.env.SITUATOR_BASE_URL!;
-    this.token = process.env.SITUATOR_TOKEN!;
+    this.baseUrl = config.situatorBaseUrl;
+    this.token = config.situatorToken;
   }
 
   async getCookieHeader(): Promise<string> {
@@ -35,6 +38,8 @@ class SituatorAuthService {
 
     if (!response.ok) {
 
+      logger.error({ status: response.status }, '[SituatorAuthService] Authentication failed');
+
       throw new Error(`Situator auth failed with status ${response.status}`);
     }
 
@@ -42,12 +47,16 @@ class SituatorAuthService {
 
     if (!setCookie) {
 
+      logger.error('[SituatorAuthService] No Set-Cookie header in response');
+
       throw new Error('Situator auth: no Set-Cookie header in response');
     }
 
     const match = setCookie.match(/Seventh\.Auth=[^;]+/);
 
     if (!match) {
+
+      logger.error('[SituatorAuthService] Seventh.Auth cookie not found');
 
       throw new Error('Situator auth: Seventh.Auth cookie not found in Set-Cookie header');
     }

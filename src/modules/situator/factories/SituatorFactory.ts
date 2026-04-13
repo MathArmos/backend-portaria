@@ -9,16 +9,14 @@ import situatorEventsQueue from "../../../lib/queues/SituatorEventsQueue";
 
 export function makeSituatorRepository(): ISituatorRepository {
 
-  if (process.env.SITUATOR_BASE_URL) {
+  if (process.env.NODE_ENV === 'test') {
 
-    const authService = new SituatorAuthService();
-
-    return new SituatorHttpRepository(authService);
+    return new SituatorMockRepository();
   }
 
-  console.warn('[SituatorFactory] SITUATOR_BASE_URL is not set — using SituatorMockRepository. No physical access events will be sent to Situator. Do not run in production without this variable.');
+  const authService = new SituatorAuthService();
 
-  return new SituatorMockRepository();
+  return new SituatorHttpRepository(authService);
 }
 
 export function makeSituatorService(): SituatorService {

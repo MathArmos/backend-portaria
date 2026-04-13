@@ -5,7 +5,9 @@ import {
   CreateSituatorPersonDTO,
   SituatorPersonResult,
 } from "../models/SituatorDTOs";
+import logger from '../../../lib/logger';
 import SituatorAuthService from "../services/SituatorAuthService";
+import { config } from '../../../lib/config';
 
 class SituatorHttpRepository implements ISituatorRepository {
 
@@ -15,7 +17,7 @@ class SituatorHttpRepository implements ISituatorRepository {
     private readonly authService: SituatorAuthService,
   ) {
 
-    this.baseUrl = process.env.SITUATOR_BASE_URL!;
+    this.baseUrl = config.situatorBaseUrl;
   }
 
   async registerAccess(
@@ -132,7 +134,7 @@ class SituatorHttpRepository implements ISituatorRepository {
       const raw = await response.text();
       const detail = raw.slice(0, 200);
 
-      console.error(`[SituatorHttpRepository] API error ${response.status} on ${method} ${path}: ${detail}`);
+      logger.error({ status: response.status, method, path, detail }, '[SituatorHttpRepository] API error');
 
       throw new Error(`Situator API error ${response.status} on ${method} ${path}`);
     }
@@ -162,7 +164,7 @@ class SituatorHttpRepository implements ISituatorRepository {
       const raw = await response.text();
       const detail = raw.slice(0, 200);
 
-      console.error(`[SituatorHttpRepository] API error ${response.status} on ${method} ${path} (after retry): ${detail}`);
+      logger.error({ status: response.status, method, path, detail }, '[SituatorHttpRepository] API error (after retry)');
 
       throw new Error(`Situator API error ${response.status} on ${method} ${path} (after retry)`);
     }

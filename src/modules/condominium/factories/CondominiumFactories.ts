@@ -14,4 +14,4 @@ const condominiumRulesRepository = new PrismaCondominiumRulesRepository(prisma);
 const condominiumRulesService = new CondominiumRulesService(condominiumRulesRepository);
 const condominiumRulesController = new CondominiumRulesController(condominiumRulesService);
 
-export { condominiumController, condominiumRulesController, condominiumService, condominiumRulesService, condominiumRulesRepository };
+export { condominiumController, condominiumRulesController, condominiumService, condominiumRulesService, condominiumRulesRepository, condominiumRepository };

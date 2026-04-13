@@ -5,6 +5,7 @@ import { situatorWebhookSchema } from './schemas/SituatorWebhookSchema';
 import { SituatorWebhookPayload } from '../models/SituatorDTOs';
 import { SituatorEventsJobData } from '../../../lib/queues/SituatorEventsQueue';
 import { config } from '../../../lib/config';
+import { ErrorHandler } from '../../../lib/errors/ErrorHandler';
 
 class SituatorWebhookController {
 
@@ -13,7 +14,7 @@ class SituatorWebhookController {
   receiveEvents = async (req: Request, res: Response): Promise<Response> => {
     try {
 
-      const data = await situatorWebhookSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as SituatorWebhookPayload;
+      const data = await situatorWebhookSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as SituatorWebhookPayload;
 
       const expected = Buffer.from(config.situatorWebhookToken);
       const received = Buffer.from(data.token);
@@ -27,13 +28,11 @@ class SituatorWebhookController {
 
       return res.status(200).json({ received: true });
 
-    } catch (err: any) {
+    } catch (err: unknown) {
 
-      if (err.name === 'ValidationError') {
-        return res.status(400).json({ error: err.message });
-      }
+      ErrorHandler.handle(err, res);
 
-      return res.status(500).json({ error: err.message });
+      return res;
     }
   }
 }

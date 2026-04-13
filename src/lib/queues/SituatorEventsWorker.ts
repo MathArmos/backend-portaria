@@ -1,5 +1,6 @@
 import { Worker, Job } from 'bullmq';
 import redisConnection from '../redis';
+import logger from '../logger';
 import SituatorWebhookService from '../../modules/situator/services/SituatorWebhookService';
 import { SITUATOR_EVENTS_QUEUE, SituatorEventsJobData } from './SituatorEventsQueue';
 
@@ -16,7 +17,7 @@ const situatorEventsWorker = new Worker<SituatorEventsJobData>(
 
 situatorEventsWorker.on('failed', (job, err) => {
 
-  console.error(`[SituatorEventsWorker] Job ${job?.id} failed: ${err.message}`);
+  logger.error({ jobId: job?.id, err: err.message }, '[SituatorEventsWorker] Job failed');
 });
 
 export default situatorEventsWorker;
