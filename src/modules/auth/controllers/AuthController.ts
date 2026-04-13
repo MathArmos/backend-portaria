@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { loginSchema, operatorLoginSchema } from './schemas/AuthSchema';
 import AuthService from '../services/AuthService';
 import { LoginDTO, OperatorLoginDTO } from '../models/Auth';
+import logger from '../../../lib/logger';
+import { ErrorHandler } from '../../../lib/errors/ErrorHandler';
 
 class AuthController {
 
@@ -10,7 +12,7 @@ class AuthController {
     login = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await loginSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as LoginDTO;
+            const data = await loginSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as LoginDTO;
             const result = await this.service.login(data);
 
             return res.status(200).json(result);
@@ -22,17 +24,19 @@ class AuthController {
             }
 
             if (err.message === 'Invalid credentials') {
+                logger.warn({ event: 'auth_failure', ip: req.ip, email: req.body?.email }, 'Authentication failure');
                 return res.status(401).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: 'Internal server error' });
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
     loginOperator = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await operatorLoginSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as OperatorLoginDTO;
+            const data = await operatorLoginSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as OperatorLoginDTO;
             const result = await this.service.loginOperator(data);
 
             return res.status(200).json(result);
@@ -44,10 +48,12 @@ class AuthController {
             }
 
             if (err.message === 'Invalid credentials') {
+                logger.warn({ event: 'auth_failure', ip: req.ip, email: req.body?.email }, 'Authentication failure');
                 return res.status(401).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: 'Internal server error' });
+            ErrorHandler.handle(err, res);
+            return res;
         }
     };
 }

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../lib/config';
+import logger from '../lib/logger';
 
 export interface AuthenticatedRequest extends Request {
     tenantId: string;
@@ -30,7 +31,9 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
         (req as AuthenticatedRequest).operatorId = payload.operatorId;
 
         next();
-    } catch {
+    } catch (err) {
+        logger.warn({ event: 'jwt_failure', ip: req.ip }, 'JWT validation failed');
         res.status(401).json({ message: 'Invalid or expired token' });
+        return;
     }
 };
