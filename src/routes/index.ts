@@ -12,7 +12,9 @@ import { escalationController } from "../modules/escalation/factories/Escalation
 import { deviceController } from "../modules/device/factories/DeviceFactory";
 import { occurrenceController } from "../modules/occurrence/factories/OccurrenceFactory";
 import { operatorController } from "../modules/operator/factories/OperatorFactory";
+import { metricsController } from "../modules/metrics/factories/MetricsFactory";
 import { authenticate } from "../middlewares/authenticate";
+import { requireRole } from "../middlewares/requireRole";
 import { requireAdminSecret } from "../middlewares/requireAdminSecret";
 import { loginRateLimiter } from "../middlewares/loginRateLimiter";
 import { situatorRateLimiter } from "../middlewares/situatorRateLimiter";
@@ -108,5 +110,7 @@ router.patch('/occurrences/:id/resolve', occurrenceController.resolve);
 router.patch('/occurrences/:id/progress', occurrenceController.startProgress);
 router.patch('/occurrences/:id/execute-block', occurrenceController.executeBlock);
 router.post('/occurrences/:id/attachments', multer({ storage: multer.memoryStorage() }).single('file'), occurrenceController.uploadAttachment);
+
+router.get('/metrics/summary', requireRole(['tenant', 'operator', 'quality']), metricsController.getSummary);
 
 export default router;
