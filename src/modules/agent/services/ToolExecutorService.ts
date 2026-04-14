@@ -2,7 +2,7 @@ import { LLMToolCall } from '../models/AgentDTOs';
 import { prisma } from '../../../database/prisma';
 import FrequentVisitorService from '../../frequent-visitor/services/FrequentVisitorService';
 import { ISituatorRepository } from '../../situator/interfaces/ISituatorRepository';
-import { SituatorCondominiumProcedures, SituatorPersonType } from '../../situator/models/SituatorDTOs';
+import { RegisterAccessResult, SituatorCondominiumProcedures, SituatorPersonType } from '../../situator/models/SituatorDTOs';
 import DeviceService from '../../device/services/DeviceService';
 import OccurrenceService from '../../occurrence/services/OccurrenceService';
 import TicketService from '../../ticket/services/TicketService';
@@ -119,12 +119,20 @@ class ToolExecutorService {
 
     const eventCode = EVENT_CODE_MAP[visitorType];
 
-    const result = await this.situatorRepository.registerAccess(tenantId, {
-      condominiumAccountId: context.situatorAccountId ?? condominiumId,
-      eventCode,
-      message: `Entry of ${visitorName} authorized by resident — unit ${unit}.`,
-      description: document ? `Document: ${document}` : undefined,
-    });
+    let result: RegisterAccessResult;
+
+    try {
+
+      result = await this.situatorRepository.registerAccess(tenantId, {
+        condominiumAccountId: context.situatorAccountId ?? condominiumId,
+        eventCode,
+        message: `Entry of ${visitorName} authorized by resident — unit ${unit}.`,
+        description: document ? `Document: ${document}` : undefined,
+      });
+    } catch (err: unknown) {
+
+      return { success: false, error: 'Serviço temporariamente indisponível. Tente novamente em instantes.' };
+    }
 
     await prisma.action.create({
       data: {
@@ -168,15 +176,21 @@ class ToolExecutorService {
       document: typeof document === 'string' ? document : undefined,
     });
 
-    await this.situatorRepository.createPerson(tenantId, context.situatorAccountId ?? condominiumId, {
-      name,
-      personType: SituatorPersonType.VISITOR,
-      integrationId: fv.id,
-      active: true,
-      accessPermission: true,
-      phone: typeof phone === 'string' ? phone : undefined,
-      cpf: typeof document === 'string' ? document : undefined,
-    });
+    try {
+
+      await this.situatorRepository.createPerson(tenantId, context.situatorAccountId ?? condominiumId, {
+        name,
+        personType: SituatorPersonType.VISITOR,
+        integrationId: fv.id,
+        active: true,
+        accessPermission: true,
+        phone: typeof phone === 'string' ? phone : undefined,
+        cpf: typeof document === 'string' ? document : undefined,
+      });
+    } catch (err: unknown) {
+
+      return { success: false, error: 'Serviço temporariamente indisponível. Tente novamente em instantes.' };
+    }
 
     return {
       success: true,

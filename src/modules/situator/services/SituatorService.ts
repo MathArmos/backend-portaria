@@ -1,7 +1,7 @@
 import { ICondominiumRulesRepository } from "../../condominium/repositories/ICondominiumRules";
 import { SituatorCondominiumProcedures } from "../models/SituatorDTOs";
 
-const DEFAULT_PROCEDURES: SituatorCondominiumProcedures = {
+export const DEFAULT_PROCEDURES: SituatorCondominiumProcedures = {
   requiresVisitorDocument: false,
   requiresProviderDocument: true,
   allowsRemoteAuthorization: true,

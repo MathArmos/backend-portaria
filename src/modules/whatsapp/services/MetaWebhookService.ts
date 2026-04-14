@@ -4,14 +4,16 @@ import { Queue } from 'bullmq';
 import { MetaWebhookPayload } from '../models/MetaDTOs';
 import { WhatsAppJobData } from '../../../lib/queues/WhatsAppQueue';
 import logger from '../../../lib/logger';
+import MetaSenderService from './MetaSenderService';
 
-const RATE_LIMIT_MAX = 20;
-const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX = parseInt(process.env.RATE_LIMIT_MAX_MESSAGES ?? '20', 10);
+const RATE_LIMIT_WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_SECONDS ?? '60', 10) * 1000;
 
 class MetaWebhookService {
 
   constructor(
     private redis: Redis,
+    private metaSenderService: MetaSenderService,
     private whatsAppQueue: Queue<WhatsAppJobData>,
   ) {}
 
@@ -63,7 +65,14 @@ class MetaWebhookService {
           const count = await this.redis.zcard(rateLimitKey);
 
           if (count >= RATE_LIMIT_MAX) {
-            logger.warn({ phone: message.from }, '[MetaWebhook] Rate limit exceeded — dropping message');
+
+            logger.warn({ phone: message.from }, '[MetaWebhook] Rate limit exceeded — notifying user');
+
+            await this.metaSenderService.sendText(
+              message.from,
+              'Você enviou muitas mensagens em pouco tempo. Aguarde um momento antes de continuar.',
+            );
+
             continue;
           }
 

@@ -5,7 +5,7 @@ import reviewQueue from '../../../lib/queues/ReviewQueue';
 import ResidentService from '../../resident/services/ResidentService';
 import CondominiumService from '../../condominium/services/CondomiumService';
 import CondominiumRulesService from '../../condominium/services/CondominiumRulesService';
-import SituatorService from '../../situator/services/SituatorService';
+import SituatorService, { DEFAULT_PROCEDURES } from '../../situator/services/SituatorService';
 import SessionService from '../../session/services/SessionService';
 import MessageService from '../../message/services/MessageService';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
@@ -16,11 +16,14 @@ import {
   LLMMessage,
   LLMAssistantMessage,
   LLMToolResultMessage,
+  LLMResponse,
   MessageSequence,
   PersonalityProfile,
   MESSAGE_SEQUENCE_JSON_SCHEMA,
   DEFAULT_FORMAL,
 } from '../models/AgentDTOs';
+import { SituatorCondominiumProcedures } from '../../situator/models/SituatorDTOs';
+import logger from '../../../lib/logger';
 import { Message } from '../../message/models/Message';
 import { CondominiumRules } from '../../condominium/models/CondominiumRules';
 import { Session } from '../../session/models/Session';
@@ -181,7 +184,17 @@ class ConversationService {
       // Rules not configured — proceed without them
     }
 
-    const procedures = await this.situatorService.getCondominiumProcedures(tenantId, resident.condominiumId);
+    let procedures: SituatorCondominiumProcedures;
+
+    try {
+
+      procedures = await this.situatorService.getCondominiumProcedures(tenantId, resident.condominiumId);
+    } catch (err: unknown) {
+
+      logger.warn({ err }, '[ConversationService] getCondominiumProcedures failed — using defaults');
+
+      procedures = DEFAULT_PROCEDURES;
+    }
 
     // Resolve personality from condominium.personalityJson (fallback: DEFAULT_FORMAL)
     const personality = this.resolvePersonality(condominium?.personalityJson ?? null);
@@ -200,7 +213,27 @@ class ConversationService {
 
     const currentMessages: LLMMessage[] = [...llmMessages];
 
-    let llmResponse = await this.llmService.chat(systemPrompt, currentMessages, AGENT_TOOLS);
+    let llmResponse: LLMResponse;
+
+    try {
+
+      llmResponse = await this.llmService.chat(systemPrompt, currentMessages, AGENT_TOOLS);
+    } catch (err: unknown) {
+
+      logger.error({ err }, '[ConversationService] LLM call failed');
+
+      await this.metaSenderService.sendText(job.from, FALLBACK_MESSAGE);
+
+      try {
+
+        await this.escalate(job.from, tenantId, session.id, resident.id, 'llm_error');
+      } catch (escalateErr: unknown) {
+
+        logger.error({ err: escalateErr }, '[ConversationService] escalate() also failed during LLM error');
+      }
+
+      return;
+    }
 
     let toolRound = 0;
     let toolFailed = false;
@@ -243,7 +276,25 @@ class ConversationService {
         currentMessages.push(toolResultMessage);
       }
 
-      llmResponse = await this.llmService.chat(systemPrompt, currentMessages, AGENT_TOOLS);
+      try {
+
+        llmResponse = await this.llmService.chat(systemPrompt, currentMessages, AGENT_TOOLS);
+      } catch (err: unknown) {
+
+        logger.error({ err }, '[ConversationService] LLM call failed');
+
+        await this.metaSenderService.sendText(job.from, FALLBACK_MESSAGE);
+
+        try {
+
+          await this.escalate(job.from, tenantId, session.id, resident.id, 'llm_error');
+        } catch (escalateErr: unknown) {
+
+          logger.error({ err: escalateErr }, '[ConversationService] escalate() also failed during LLM error');
+        }
+
+        return;
+      }
     }
 
     // 8. Guard: must have text after loop
@@ -260,12 +311,32 @@ class ConversationService {
     }
 
     // 9. Final LLM call with structured output (MessageSequence JSON)
-    const finalResponse = await this.llmService.chat(
-      systemPrompt,
-      currentMessages,
-      AGENT_TOOLS,
-      { responseFormat: MESSAGE_SEQUENCE_JSON_SCHEMA },
-    );
+    let finalResponse: LLMResponse;
+
+    try {
+
+      finalResponse = await this.llmService.chat(
+        systemPrompt,
+        currentMessages,
+        AGENT_TOOLS,
+        { responseFormat: MESSAGE_SEQUENCE_JSON_SCHEMA },
+      );
+    } catch (err: unknown) {
+
+      logger.error({ err }, '[ConversationService] LLM call failed');
+
+      await this.metaSenderService.sendText(job.from, FALLBACK_MESSAGE);
+
+      try {
+
+        await this.escalate(job.from, tenantId, session.id, resident.id, 'llm_error');
+      } catch (escalateErr: unknown) {
+
+        logger.error({ err: escalateErr }, '[ConversationService] escalate() also failed during LLM error');
+      }
+
+      return;
+    }
 
     const finalText = finalResponse.text;
 
@@ -342,6 +413,7 @@ class ConversationService {
       loop_limit: 'OUT_OF_FLOW',
       tool_error: 'OUT_OF_FLOW',
       keyword: 'OUT_OF_FLOW',
+      llm_error: 'OUT_OF_FLOW',
     };
 
     const escalation = await this.escalationService.create({

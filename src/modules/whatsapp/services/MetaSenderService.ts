@@ -3,6 +3,35 @@ import logger from '../../../lib/logger';
 
 class MetaSenderService {
 
+  private sleep(ms: number): Promise<void> {
+
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  private async fetchWithRetry(url: string, init: RequestInit, maxRetries = 3): Promise<Response> {
+
+    let lastResponse: Response | undefined;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+
+      const res = await fetch(url, init);
+
+      if (res.ok) {
+
+        return res;
+      }
+
+      lastResponse = res;
+
+      if (attempt < maxRetries) {
+
+        await this.sleep(1000 * Math.pow(2, attempt - 1));
+      }
+    }
+
+    return lastResponse!;
+  }
+
   async sendText(to: string, text: string): Promise<void> {
 
     const phoneNumberId = process.env.META_PHONE_NUMBER_ID;
@@ -22,7 +51,7 @@ class MetaSenderService {
       text: { body: text },
     };
 
-    const response = await fetch(url, {
+    const response = await this.fetchWithRetry(url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -65,7 +94,7 @@ class MetaSenderService {
       },
     };
 
-    const response = await fetch(url, {
+    const response = await this.fetchWithRetry(url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,

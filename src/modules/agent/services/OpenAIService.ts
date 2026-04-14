@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import { ILLMService } from '../interfaces/ILLMService';
 import { LLMMessage, LLMResponse, LLMToolCall, LLMToolDefinition } from '../models/AgentDTOs';
+import logger from '../../../lib/logger';
 
 const MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
 
@@ -77,12 +78,38 @@ class OpenAIService implements ILLMService {
       payload.response_format = options.responseFormat as unknown as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming['response_format'];
     }
 
-    const response = await this.client.chat.completions.create(payload);
+    const startMs = Date.now();
+
+    let response: OpenAI.Chat.ChatCompletion;
+
+    try {
+
+      response = await this.client.chat.completions.create(payload);
+    } catch (err: unknown) {
+
+      logger.error({ err }, '[OpenAI] chat failed');
+
+      throw err;
+    }
 
     const choice = response.choices[0];
 
     const stopReason: LLMResponse['stopReason'] =
       choice.finish_reason === 'tool_calls' ? 'tool_use' : 'end_turn';
+
+    logger.debug({
+      model: MODEL,
+      systemPromptLength: systemPrompt.length,
+      messageCount: messages.length,
+      toolNames: tools?.map((t) => t.name) ?? [],
+      stopReason,
+      usage: {
+        promptTokens: response.usage?.prompt_tokens ?? 0,
+        completionTokens: response.usage?.completion_tokens ?? 0,
+        totalTokens: response.usage?.total_tokens ?? 0,
+      },
+      latencyMs: Date.now() - startMs,
+    }, '[OpenAI] chat completed');
 
     const text = choice.message.content ?? null;
 
