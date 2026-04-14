@@ -1,4 +1,5 @@
 import { LLMToolCall } from '../models/AgentDTOs';
+import { prisma } from '../../../database/prisma';
 import FrequentVisitorService from '../../frequent-visitor/services/FrequentVisitorService';
 import { ISituatorRepository } from '../../situator/interfaces/ISituatorRepository';
 import { SituatorCondominiumProcedures, SituatorPersonType } from '../../situator/models/SituatorDTOs';
@@ -123,6 +124,17 @@ class ToolExecutorService {
       eventCode,
       message: `Entry of ${visitorName} authorized by resident — unit ${unit}.`,
       description: document ? `Document: ${document}` : undefined,
+    });
+
+    await prisma.action.create({
+      data: {
+        tenantId: context.tenantId,
+        sessionId: context.sessionId,
+        type: 'REGISTER_ACCESS',
+        payload: { visitorType, visitorName, unit, document: document ?? null },
+        status: 'EXECUTED',
+        executedAt: new Date(),
+      },
     });
 
     return {
