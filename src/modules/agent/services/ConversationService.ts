@@ -169,7 +169,7 @@ class ConversationService {
       .slice(-MAX_HISTORY_MESSAGES)
       .map((m: Message) => ({
         role: m.role === 'USER' ? ('user' as const) : ('assistant' as const),
-        content: m.content,
+        content: m.role === 'USER' ? `<user_message>\n${m.content}\n</user_message>` : m.content,
       }));
 
     // 6. Build system prompt
