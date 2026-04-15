@@ -1,7 +1,16 @@
 import { Redis } from 'ioredis';
 import logger from '../../../lib/logger';
+import { CircuitBreaker } from '../../../lib/CircuitBreaker';
+import { CircuitOpenError } from '../../../lib/errors/CircuitOpenError';
 
 class MetaSenderService {
+
+  private readonly breaker: CircuitBreaker;
+
+  constructor() {
+
+    this.breaker = new CircuitBreaker('Meta');
+  }
 
   private sleep(ms: number): Promise<void> {
 
@@ -51,18 +60,36 @@ class MetaSenderService {
       text: { body: text },
     };
 
-    const response = await this.fetchWithRetry(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
+    let responseStatus: number | undefined;
 
-    if (!response.ok) {
+    try {
 
-      logger.error({ to, status: response.status }, '[MetaSender] Failed to send message');
+      await this.breaker.fire(async () => {
+
+        const response = await this.fetchWithRetry(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        });
+
+        if (!response.ok) {
+
+          responseStatus = response.status;
+          throw new Error('[MetaSender] Failed to send message');
+        }
+      });
+    } catch (err: unknown) {
+
+      if (err instanceof CircuitOpenError) {
+
+        logger.warn({ to }, '[MetaSender] circuit open — message dropped');
+        return;
+      }
+
+      logger.error({ to, status: responseStatus }, '[MetaSender] Failed to send message');
     }
   }
 
@@ -94,18 +121,36 @@ class MetaSenderService {
       },
     };
 
-    const response = await this.fetchWithRetry(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
+    let responseStatus: number | undefined;
 
-    if (!response.ok) {
+    try {
 
-      logger.error({ to, templateName, status: response.status }, '[MetaSender] Failed to send template');
+      await this.breaker.fire(async () => {
+
+        const response = await this.fetchWithRetry(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        });
+
+        if (!response.ok) {
+
+          responseStatus = response.status;
+          throw new Error('[MetaSender] Failed to send template');
+        }
+      });
+    } catch (err: unknown) {
+
+      if (err instanceof CircuitOpenError) {
+
+        logger.warn({ to }, '[MetaSender] circuit open — template dropped');
+        return;
+      }
+
+      logger.error({ to, templateName, status: responseStatus }, '[MetaSender] Failed to send template');
     }
   }
 

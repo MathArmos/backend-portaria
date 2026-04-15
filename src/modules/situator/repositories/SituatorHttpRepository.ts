@@ -8,16 +8,19 @@ import {
 import logger from '../../../lib/logger';
 import SituatorAuthService from "../services/SituatorAuthService";
 import { config } from '../../../lib/config';
+import { CircuitBreaker } from '../../../lib/CircuitBreaker';
 
 class SituatorHttpRepository implements ISituatorRepository {
 
   private readonly baseUrl: string;
+  private readonly breaker: CircuitBreaker;
 
   constructor(
     private readonly authService: SituatorAuthService,
   ) {
 
     this.baseUrl = config.situatorBaseUrl;
+    this.breaker = new CircuitBreaker('Situator');
   }
 
   async registerAccess(
@@ -111,35 +114,38 @@ class SituatorHttpRepository implements ISituatorRepository {
     body?: unknown
   ): Promise<Response> {
 
-    const cookie = await this.authService.getCookieHeader();
+    return this.breaker.fire(async () => {
 
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        Cookie: cookie,
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      const cookie = await this.authService.getCookieHeader();
+
+      const response = await fetch(`${this.baseUrl}${path}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookie,
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+
+      if (response.status === 401) {
+
+        this.authService.invalidate();
+
+        return this.retryRequest(method, path, body);
+      }
+
+      if (!response.ok) {
+
+        const raw = await response.text();
+        const detail = raw.slice(0, 200);
+
+        logger.error({ status: response.status, method, path, detail }, '[SituatorHttpRepository] API error');
+
+        throw new Error(`Situator API error ${response.status} on ${method} ${path}`);
+      }
+
+      return response;
     });
-
-    if (response.status === 401) {
-
-      this.authService.invalidate();
-
-      return this.retryRequest(method, path, body);
-    }
-
-    if (!response.ok) {
-
-      const raw = await response.text();
-      const detail = raw.slice(0, 200);
-
-      logger.error({ status: response.status, method, path, detail }, '[SituatorHttpRepository] API error');
-
-      throw new Error(`Situator API error ${response.status} on ${method} ${path}`);
-    }
-
-    return response;
   }
 
   private async retryRequest(

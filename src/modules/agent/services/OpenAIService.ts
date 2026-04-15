@@ -2,16 +2,19 @@ import OpenAI from 'openai';
 import { ILLMService } from '../interfaces/ILLMService';
 import { LLMMessage, LLMResponse, LLMToolCall, LLMToolDefinition } from '../models/AgentDTOs';
 import logger from '../../../lib/logger';
+import { CircuitBreaker } from '../../../lib/CircuitBreaker';
 
 const MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
 
 class OpenAIService implements ILLMService {
 
   private client: OpenAI;
+  private readonly breaker: CircuitBreaker;
 
   constructor() {
 
     this.client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    this.breaker = new CircuitBreaker('OpenAI');
   }
 
   async chat(
@@ -80,17 +83,18 @@ class OpenAIService implements ILLMService {
 
     const startMs = Date.now();
 
-    let response: OpenAI.Chat.ChatCompletion;
+    const response = await this.breaker.fire(async () => {
 
-    try {
+      try {
 
-      response = await this.client.chat.completions.create(payload);
-    } catch (err: unknown) {
+        return await this.client.chat.completions.create(payload);
+      } catch (err: unknown) {
 
-      logger.error({ err }, '[OpenAI] chat failed');
+        logger.error({ err }, '[OpenAI] chat failed');
 
-      throw err;
-    }
+        throw err;
+      }
+    });
 
     const choice = response.choices[0];
 
