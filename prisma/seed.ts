@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import bcrypt from 'bcrypt';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
@@ -28,12 +29,16 @@ async function main() {
     // -------------------------------------------------------
     // OPERATOR
     // -------------------------------------------------------
+    const passwordHash = await bcrypt.hash('Operador@123', 10);
+
     const operator = await prisma.operator.upsert({
         where: { tenantId_phone: { tenantId: tenant.id, phone: '5511999990001' } },
-        update: {},
+        update: { email: 'carlos@portaria.example', passwordHash },
         create: {
             tenantId: tenant.id,
             name: 'Carlos Operador',
+            email: 'carlos@portaria.example',
+            passwordHash,
             phone: '5511999990001',
             active: true,
         },
