@@ -53,7 +53,7 @@ export class InMemorySessionRepository implements ISessionRepository {
         );
     }
 
-    async updateStatus(id: string, status: SessionStatus): Promise<Session> {
+    async updateStatus(id: string, tenantId: string, status: SessionStatus): Promise<Session> {
 
         const index = this.storage.findIndex((item) => item.id === id);
 
@@ -62,7 +62,7 @@ export class InMemorySessionRepository implements ISessionRepository {
         return this.storage[index];
     }
 
-    async updateLastWamid(id: string, wamid: string): Promise<Session> {
+    async updateLastWamid(id: string, tenantId: string, wamid: string): Promise<Session> {
 
         const index = this.storage.findIndex((item) => item.id === id);
 
@@ -71,7 +71,7 @@ export class InMemorySessionRepository implements ISessionRepository {
         return this.storage[index];
     }
 
-    async close(id: string, closedAt: Date): Promise<Session> {
+    async close(id: string, tenantId: string, closedAt: Date): Promise<Session> {
 
         const index = this.storage.findIndex((item) => item.id === id);
 

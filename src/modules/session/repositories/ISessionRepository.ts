@@ -6,8 +6,8 @@ export interface ISessionRepository {
     findActiveByPhone(tenantId: string, phone: string): Promise<Session | null>;
     findOpenByPhone(tenantId: string, phone: string): Promise<Session | null>;
     findByStatus(tenantId: string, status: SessionStatus): Promise<Session[]>;
-    updateStatus(id: string, status: SessionStatus): Promise<Session>;
-    updateLastWamid(id: string, wamid: string): Promise<Session>;
-    close(id: string, closedAt: Date): Promise<Session>;
+    updateStatus(id: string, tenantId: string, status: SessionStatus): Promise<Session>;
+    updateLastWamid(id: string, tenantId: string, wamid: string): Promise<Session>;
+    close(id: string, tenantId: string, closedAt: Date): Promise<Session>;
     findAll(tenantId: string): Promise<Session[]>;
 }

@@ -34,28 +34,25 @@ export class PrismaSessionRepository implements ISessionRepository {
         return this.prisma.session.findMany({ where: { tenantId, status } });
     }
 
-    async updateStatus(id: string, status: SessionStatus): Promise<Session> {
+    async updateStatus(id: string, tenantId: string, status: SessionStatus): Promise<Session> {
 
-        return this.prisma.session.update({
-            where: { id },
-            data: { status },
-        });
+        await this.prisma.session.updateMany({ where: { id, tenantId }, data: { status } });
+
+        return this.prisma.session.findFirst({ where: { id, tenantId } }) as Promise<Session>;
     }
 
-    async updateLastWamid(id: string, wamid: string): Promise<Session> {
+    async updateLastWamid(id: string, tenantId: string, wamid: string): Promise<Session> {
 
-        return this.prisma.session.update({
-            where: { id },
-            data: { lastWamid: wamid },
-        });
+        await this.prisma.session.updateMany({ where: { id, tenantId }, data: { lastWamid: wamid } });
+
+        return this.prisma.session.findFirst({ where: { id, tenantId } }) as Promise<Session>;
     }
 
-    async close(id: string, closedAt: Date): Promise<Session> {
+    async close(id: string, tenantId: string, closedAt: Date): Promise<Session> {
 
-        return this.prisma.session.update({
-            where: { id },
-            data: { status: 'CLOSED', closedAt },
-        });
+        await this.prisma.session.updateMany({ where: { id, tenantId }, data: { status: 'CLOSED', closedAt } });
+
+        return this.prisma.session.findFirst({ where: { id, tenantId } }) as Promise<Session>;
     }
 
     async findAll(tenantId: string): Promise<Session[]> {

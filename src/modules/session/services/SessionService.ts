@@ -1,5 +1,6 @@
 import { Session, CreateSessionDTO, CreateSessionRepositoryDTO, SessionStatus } from '../models/Session';
 import { ISessionRepository } from '../repositories/ISessionRepository';
+import logger from '../../../lib/logger';
 
 class SessionService {
 
@@ -10,6 +11,8 @@ class SessionService {
         const existing = await this.repository.findActiveByPhone(data.tenantId, data.phone);
 
         if (existing) {
+            logger.warn({ event: 'session_conflict', tenantId: data.tenantId, phone: data.phone }, '[SessionService] Active session already exists');
+
             throw new Error('Active session already exists for this phone.');
         }
 
@@ -23,6 +26,8 @@ class SessionService {
         const session = await this.repository.findById(id, tenantId);
 
         if (!session) {
+            logger.warn({ event: 'session_not_found', tenantId, sessionId: id }, '[SessionService] Session not found');
+
             throw new Error('Session not found.');
         }
 
@@ -52,7 +57,7 @@ class SessionService {
             throw new Error('Session not found.');
         }
 
-        return this.repository.updateStatus(id, status);
+        return this.repository.updateStatus(id, tenantId, status);
     }
 
     async updateLastWamid(id: string, tenantId: string, wamid: string): Promise<Session> {
@@ -63,7 +68,7 @@ class SessionService {
             throw new Error('Session not found.');
         }
 
-        return this.repository.updateLastWamid(id, wamid);
+        return this.repository.updateLastWamid(id, tenantId, wamid);
     }
 
     async close(id: string, tenantId: string): Promise<Session> {
@@ -74,7 +79,7 @@ class SessionService {
             throw new Error('Session not found.');
         }
 
-        return this.repository.close(id, new Date());
+        return this.repository.close(id, tenantId, new Date());
     }
 
     async findAll(tenantId: string): Promise<Session[]> {
