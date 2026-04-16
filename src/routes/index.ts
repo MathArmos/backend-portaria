@@ -13,11 +13,13 @@ import { deviceController } from "../modules/device/factories/DeviceFactory";
 import { occurrenceController } from "../modules/occurrence/factories/OccurrenceFactory";
 import { operatorController } from "../modules/operator/factories/OperatorFactory";
 import { metricsController } from "../modules/metrics/factories/MetricsFactory";
+import { sessionController } from "../modules/session/factories/SessionFactory";
 import { authenticate } from "../middlewares/authenticate";
 import { requireRole } from "../middlewares/requireRole";
 import { requireAdminSecret } from "../middlewares/requireAdminSecret";
 import { loginRateLimiter } from "../middlewares/loginRateLimiter";
 import { situatorRateLimiter } from "../middlewares/situatorRateLimiter";
+import { generalRateLimiter } from "../middlewares/generalRateLimiter";
 
 const router = Router();
 
@@ -31,14 +33,14 @@ router.post('/auth/login', loginRateLimiter, authController.login);
 router.post('/auth/operator/login', loginRateLimiter, authController.loginOperator);
 
 // Admin-only — tenant provisioning (TM-001)
-router.post('/tenants', requireAdminSecret, tenantController.create);
+router.post('/tenants', generalRateLimiter, requireAdminSecret, tenantController.create);
 
 // Protected CRUD routes (TM-002)
 router.use(authenticate);
 
-router.get('/tenants/:id', tenantController.findById);
-router.put('/tenants/:id', tenantController.update);
-router.delete('/tenants/:id', tenantController.delete);
+router.get('/tenants/:id',    generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.findById);
+router.put('/tenants/:id',    generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.update);
+router.delete('/tenants/:id', generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.delete);
 
 router.post('/condominiums', condominiumController.create);
 router.get('/condominiums/:id', condominiumController.findById);
@@ -112,5 +114,9 @@ router.patch('/occurrences/:id/execute-block', occurrenceController.executeBlock
 router.post('/occurrences/:id/attachments', multer({ storage: multer.memoryStorage() }).single('file'), occurrenceController.uploadAttachment);
 
 router.get('/metrics/summary', requireRole(['tenant', 'operator', 'quality']), metricsController.getSummary);
+
+router.get('/sessions', generalRateLimiter, requireRole(['operator', 'tenant']), sessionController.findAll);
+router.get('/sessions/:id', generalRateLimiter, requireRole(['operator', 'tenant']), sessionController.findById);
+router.patch('/sessions/:id/close', generalRateLimiter, requireRole(['operator']), sessionController.close);
 
 export default router;

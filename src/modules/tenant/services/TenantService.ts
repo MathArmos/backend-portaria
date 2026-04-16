@@ -1,5 +1,5 @@
 import bcrypt from 'bcrypt';
-import { Tenant, CreateTenantDTO, UpdateTenantDTO } from "../models/Tenant"
+import { Tenant, TenantPublicDTO, CreateTenantDTO, UpdateTenantDTO } from "../models/Tenant"
 import { ITenantRepository } from "../repositories/ITenantRepository";
 
 export type CreateTenantInput = Omit<CreateTenantDTO, 'passwordHash'> & { password: string };
@@ -10,7 +10,7 @@ class TenantService {
 
     }
 
-    async create(data: CreateTenantInput): Promise<Tenant> {
+    async create(data: CreateTenantInput): Promise<TenantPublicDTO> {
 
         await this.validateCreate(data);
 
@@ -18,7 +18,11 @@ class TenantService {
 
         const { password, ...rest } = data;
 
-        return this.repository.create({ ...rest, passwordHash });
+        const tenant = await this.repository.create({ ...rest, passwordHash });
+
+        const { passwordHash: _, ...safeData } = tenant;
+
+        return safeData;
     }
 
     private async validateCreate(data: CreateTenantInput) {
@@ -31,7 +35,7 @@ class TenantService {
         if (existingEmail) throw new Error('Email already exists.');
     }
 
-    async findById(id: string): Promise<Tenant> {
+    async findById(id: string): Promise<TenantPublicDTO> {
 
         const tenant = await this.repository.findById(id);
 
@@ -39,10 +43,12 @@ class TenantService {
             throw new Error('Tenant not found');
         }
 
-        return tenant;
+        const { passwordHash, ...safeData } = tenant;
+
+        return safeData;
     }
 
-    async update(id: string, data: UpdateTenantDTO): Promise<Tenant> {
+    async update(id: string, data: UpdateTenantDTO): Promise<TenantPublicDTO> {
 
         const existing = await this.repository.findById(id);
 
@@ -59,7 +65,11 @@ class TenantService {
             }
         }
 
-        return this.repository.update(id, data);
+        const tenant = await this.repository.update(id, data);
+
+        const { passwordHash, ...safeData } = tenant;
+
+        return safeData;
     }
 
     async delete(id: string): Promise<void> {

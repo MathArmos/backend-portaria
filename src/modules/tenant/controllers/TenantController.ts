@@ -3,6 +3,9 @@ import TenantService from "../services/TenantService";
 import { createTenantSchema, updateTenantSchema } from "./schemas/TenantSchema";
 import type { CreateTenantInput } from "../services/TenantService";
 import { UpdateTenantDTO } from "../models/Tenant";
+import { AuthenticatedRequest } from "../../../middlewares/authenticate";
+import logger from "../../../lib/logger";
+import { ErrorHandler } from "../../../lib/errors/ErrorHandler";
 
 
 class TenantController {
@@ -12,7 +15,7 @@ class TenantController {
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await createTenantSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateTenantInput;
+            const data = await createTenantSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as CreateTenantInput;
             const tenant = await this.service.create(data);
 
             return res.status(201).json(tenant);
@@ -23,7 +26,9 @@ class TenantController {
                 return res.status(400).json({ error: err.message });
             }
 
-            return res.status(500).json({ error: err.message });
+            logger.warn({ event: 'unexpected_error', message: err.message }, 'Unexpected error in TenantController');
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -31,6 +36,13 @@ class TenantController {
         try {
 
             const { id } = req.params as { id: string };
+            const authReq = req as AuthenticatedRequest;
+
+            if (authReq.role !== 'super_admin' && authReq.tenantId !== id) {
+                logger.warn({ event: 'idor_attempt', requesterId: authReq.tenantId, targetId: id }, 'IDOR attempt on tenant');
+                return res.status(404).json({ error: 'Tenant not found' });
+            }
+
             const tenant = await this.service.findById(id);
 
             return res.status(200).json(tenant);
@@ -41,7 +53,9 @@ class TenantController {
                 return res.status(404).json({ error: err.message });
             }
 
-            return res.status(500).json({ error: err.message });
+            logger.warn({ event: 'unexpected_error', message: err.message }, 'Unexpected error in TenantController');
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -49,7 +63,14 @@ class TenantController {
         try {
 
             const { id } = req.params as { id: string };
-            const data = await updateTenantSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateTenantDTO;
+            const authReq = req as AuthenticatedRequest;
+
+            if (authReq.role !== 'super_admin' && authReq.tenantId !== id) {
+                logger.warn({ event: 'idor_attempt', requesterId: authReq.tenantId, targetId: id }, 'IDOR attempt on tenant');
+                return res.status(404).json({ error: 'Tenant not found' });
+            }
+
+            const data = await updateTenantSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as UpdateTenantDTO;
             const tenant = await this.service.update(id, data);
 
             return res.status(200).json(tenant);
@@ -64,7 +85,9 @@ class TenantController {
                 return res.status(404).json({ error: err.message });
             }
 
-            return res.status(500).json({ error: err.message });
+            logger.warn({ event: 'unexpected_error', message: err.message }, 'Unexpected error in TenantController');
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -72,6 +95,12 @@ class TenantController {
         try {
 
             const { id } = req.params as { id: string };
+            const authReq = req as AuthenticatedRequest;
+
+            if (authReq.role !== 'super_admin' && authReq.tenantId !== id) {
+                logger.warn({ event: 'idor_attempt', requesterId: authReq.tenantId, targetId: id }, 'IDOR attempt on tenant');
+                return res.status(404).json({ error: 'Tenant not found' });
+            }
 
             await this.service.delete(id);
 
@@ -83,7 +112,9 @@ class TenantController {
                 return res.status(404).json({ error: err.message });
             }
 
-            return res.status(500).json({ error: err.message });
+            logger.warn({ event: 'unexpected_error', message: err.message }, 'Unexpected error in TenantController');
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 }

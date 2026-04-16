@@ -10,5 +10,6 @@ export interface Tenant {
     updatedAt: Date,
 }
 
+export type TenantPublicDTO = Omit<Tenant, 'passwordHash'>
 export type CreateTenantDTO = Omit<Tenant, 'id' | 'createdAt' | 'updatedAt'>
 export type UpdateTenantDTO = Partial<Pick<Tenant, 'name' | 'email' | 'slug' | 'active'>>
