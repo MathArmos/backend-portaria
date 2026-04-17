@@ -20,6 +20,13 @@ export const metaWebhookSchema = yup.object({
                 from: yup.string().required(),
                 type: yup.string().required(),
                 timestamp: yup.string().required(),
+                text: yup.object({
+                  body: yup.string().required(),
+                }).optional(),
+                button: yup.object({
+                  payload: yup.string().optional(),
+                  text: yup.string().optional(),
+                }).optional(),
               }).required()
             ).optional(),
             statuses: yup.array(yup.object()).optional(),
