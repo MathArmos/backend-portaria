@@ -21,7 +21,10 @@ const whatsAppQueue = new Queue<WhatsAppJobData>(WHATSAPP_QUEUE, {
     attempts: 3,
     backoff: { type: 'exponential', delay: 1000 },
     removeOnComplete: true,
-    removeOnFail: 100,
+    removeOnFail: {
+      count: 100,
+      age: parseInt(process.env.LGPD_RETENTION_SECONDS_FAILED_JOBS ?? '604800', 10),
+    },
   },
 });
 

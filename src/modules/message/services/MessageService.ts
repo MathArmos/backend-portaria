@@ -13,7 +13,10 @@ class MessageService {
             throw new Error('Message with this wamid already exists.');
         }
 
-        return this.repository.create(data);
+        const days = parseInt(process.env.LGPD_RETENTION_DAYS_MESSAGES ?? '90', 10);
+        const retainUntil = new Date(Date.now() + days * 86400 * 1000);
+
+        return this.repository.create({ ...data, retainUntil });
     }
 
     async findById(id: string): Promise<Message> {

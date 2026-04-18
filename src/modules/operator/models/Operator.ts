@@ -1,3 +1,5 @@
+export type OperatorRole = 'OPERATOR' | 'QUALITY';
+
 export interface Operator {
     id: string;
     tenantId: string;
@@ -5,6 +7,7 @@ export interface Operator {
     email: string;
     passwordHash: string;
     phone: string;
+    role: OperatorRole;
     active: boolean;
     createdAt: Date;
     updatedAt: Date;
@@ -16,10 +19,11 @@ export type CreateOperatorDTO = {
     email: string;
     password: string;
     phone: string;
+    role?: OperatorRole;
 };
 
 export type CreateOperatorRepositoryDTO = Omit<CreateOperatorDTO, 'password'> & {
     passwordHash: string;
 };
 
-export type UpdateOperatorDTO = Partial<Pick<Operator, 'name' | 'phone' | 'active'>>;
+export type UpdateOperatorDTO = Partial<Pick<Operator, 'name' | 'phone' | 'active' | 'role'>>;

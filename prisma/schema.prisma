@@ -161,9 +161,10 @@ model Message {
   wamid     String      @unique
   role      MessageRole
   content   String
-  timestamp BigInt
-  processed Boolean     @default(false)
-  createdAt DateTime    @default(now())
+  timestamp   BigInt
+  processed   Boolean   @default(false)
+  retainUntil DateTime?
+  createdAt   DateTime  @default(now())
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id])
   session Session @relation(fields: [sessionId], references: [id])

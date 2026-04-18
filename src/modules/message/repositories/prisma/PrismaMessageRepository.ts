@@ -40,4 +40,13 @@ export class PrismaMessageRepository implements IMessageRepository {
 
         return this.prisma.message.findMany({ where: { tenantId } }) as unknown as Message[];
     }
+
+    async deleteExpired(): Promise<number> {
+
+        const result = await this.prisma.message.deleteMany({
+            where: { retainUntil: { lt: new Date() } },
+        });
+
+        return result.count;
+    }
 }

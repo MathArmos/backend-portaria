@@ -3,17 +3,19 @@ import { Condominium } from '../../condominium/models/Condominium';
 import { CondominiumRules } from '../../condominium/models/CondominiumRules';
 import { SituatorCondominiumProcedures } from '../../situator/models/SituatorDTOs';
 import { PersonalityProfile } from '../models/AgentDTOs';
+import { SyndicRole } from '../../syndic/models/Syndic';
 
 const MAX_FAQ_CHARS = parseInt(process.env.LLM_MAX_FAQ_CHARS ?? '2000', 10);
 
 class SystemPromptBuilder {
 
   build(
-    resident: Resident,
-    condominium: Condominium,
+    resident: Resident | null,
+    condominium: Condominium | null,
     rules: CondominiumRules | null,
     procedures: SituatorCondominiumProcedures,
     personality?: PersonalityProfile,
+    callerRole?: SyndicRole | null,
   ): string {
 
     const lines: string[] = [];
@@ -22,11 +24,20 @@ class SystemPromptBuilder {
     lines.push('Atenda moradores via WhatsApp em português brasileiro, de forma cordial e objetiva.');
     lines.push('');
 
-    lines.push('## Morador');
-    lines.push(`- Nome: ${resident.name}`);
-    lines.push(`- Unidade: ${resident.unit}`);
-    lines.push(`- Condomínio: ${condominium.name}`);
-    lines.push('');
+    if (resident) {
+
+      lines.push('## Morador');
+      lines.push(`- Nome: ${resident.name}`);
+      lines.push(`- Unidade: ${resident.unit}`);
+      lines.push(`- Condomínio: ${condominium?.name ?? ''}`);
+      lines.push('');
+    } else if (callerRole) {
+
+      lines.push('## Interlocutor');
+      lines.push('Você está conversando com o síndico ou membro do conselho deste condomínio.');
+      lines.push('Mantenha tom formal e profissional. Trate-o com deferência.');
+      lines.push('');
+    }
 
     lines.push('## Regras do Condomínio');
 

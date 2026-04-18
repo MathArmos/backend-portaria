@@ -5,7 +5,7 @@ import logger from '../lib/logger';
 
 export interface AuthenticatedRequest extends Request {
     tenantId: string;
-    role: 'tenant' | 'operator' | 'super_admin';
+    role: 'tenant' | 'operator' | 'quality' | 'super_admin';
     operatorId?: string;
 }
 
@@ -22,7 +22,7 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     try {
         const payload = jwt.verify(token, config.jwtSecret) as {
             tenantId: string;
-            role: 'tenant' | 'operator' | 'super_admin';
+            role: 'tenant' | 'operator' | 'quality' | 'super_admin';
             operatorId?: string;
         };
 

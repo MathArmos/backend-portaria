@@ -16,6 +16,7 @@ class InMemoryOperatorRepository implements IOperatorRepository {
             email: data.email,
             passwordHash: data.passwordHash,
             phone: data.phone,
+            role: data.role ?? 'OPERATOR',
             active: true,
             createdAt: now,
             updatedAt: now,

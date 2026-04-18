@@ -7,4 +7,5 @@ export interface IMessageRepository {
     findBySessionId(sessionId: string): Promise<Message[]>;
     markAsProcessed(id: string): Promise<Message>;
     findAll(tenantId: string): Promise<Message[]>;
+    deleteExpired(): Promise<number>;
 }

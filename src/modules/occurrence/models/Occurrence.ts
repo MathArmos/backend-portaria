@@ -1,3 +1,5 @@
+import { ActorRole } from '../../../shared/types/ActorRole';
+
 export type OccurrenceType =
   | 'SOLICITACAO_TAG'
   | 'INCIDENTE_SEGURANCA'
@@ -5,8 +7,6 @@ export type OccurrenceType =
   | 'BLOQUEIO_EXCLUSAO';
 
 export type OccurrenceStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
-
-export type OccurrenceCreatedBy = 'AGENT' | 'OPERATOR' | 'QUALITY';
 
 export type AttachmentFileType = 'image' | 'video' | 'text';
 
@@ -27,7 +27,7 @@ export interface Occurrence {
   type: OccurrenceType;
   reason: string;
   status: OccurrenceStatus;
-  createdBy: OccurrenceCreatedBy;
+  createdBy: ActorRole;
   resolvedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -40,7 +40,7 @@ export type CreateOccurrenceDTO = {
   residentId: string;
   type: OccurrenceType;
   reason: string;
-  createdBy: OccurrenceCreatedBy;
+  createdBy: ActorRole;
 };
 
 export type CreateOccurrenceRepositoryDTO = CreateOccurrenceDTO & {

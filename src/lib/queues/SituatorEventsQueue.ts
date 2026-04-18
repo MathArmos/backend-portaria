@@ -14,7 +14,10 @@ const situatorEventsQueue = new Queue<SituatorEventsJobData>(SITUATOR_EVENTS_QUE
     attempts: 3,
     backoff: { type: 'exponential', delay: 2000 },
     removeOnComplete: true,
-    removeOnFail: 5,
+    removeOnFail: {
+      count: 5,
+      age: parseInt(process.env.LGPD_RETENTION_SECONDS_FAILED_JOBS ?? '604800', 10),
+    },
   },
 });
 

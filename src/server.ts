@@ -7,6 +7,7 @@ import routes from "./routes";
 import "./lib/queues/SituatorEventsWorker"; // Start Situator events worker
 import "./lib/queues/WhatsAppWorker";      // Start WhatsApp messages worker
 import "./lib/queues/ReviewWorker";        // Start Review dispatch worker
+import "./lib/queues/MessageRetentionWorker"; // Start LGPD message retention purge worker
 import { ErrorHandler } from "./lib/errors/ErrorHandler";
 
 const app = express();

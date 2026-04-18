@@ -48,4 +48,16 @@ export class InMemoryMessageRepository implements IMessageRepository {
 
         return this.storage.filter((item) => item.tenantId === tenantId);
     }
+
+    async deleteExpired(): Promise<number> {
+
+        const now = new Date();
+        const before = this.storage.length;
+
+        this.storage = this.storage.filter(
+            (item) => !item.retainUntil || item.retainUntil > now,
+        );
+
+        return before - this.storage.length;
+    }
 }

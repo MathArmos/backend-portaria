@@ -14,7 +14,7 @@ class TenantService {
 
         await this.validateCreate(data);
 
-        const passwordHash = await bcrypt.hash(data.password, 10);
+        const passwordHash = await bcrypt.hash(data.password, parseInt(process.env.BCRYPT_ROUNDS ?? '12', 10));
 
         const { password, ...rest } = data;
 

@@ -9,7 +9,8 @@ export interface Message {
     content: string;
     timestamp: bigint;
     processed: boolean;
+    retainUntil?: Date;
     createdAt: Date;
 }
 
-export type CreateMessageDTO = Pick<Message, 'tenantId' | 'sessionId' | 'wamid' | 'role' | 'content' | 'timestamp'>;
+export type CreateMessageDTO = Pick<Message, 'tenantId' | 'sessionId' | 'wamid' | 'role' | 'content' | 'timestamp' | 'retainUntil'>;

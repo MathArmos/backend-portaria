@@ -1,5 +1,6 @@
 import { mixed, object, string } from 'yup';
-import { OccurrenceCreatedBy, OccurrenceStatus, OccurrenceType } from '../../models/Occurrence';
+import { OccurrenceStatus, OccurrenceType } from '../../models/Occurrence';
+import { ActorRole } from '../../../../shared/types/ActorRole';
 
 export const createOccurrenceSchema = object({
   condominiumId: string().uuid().required(),
@@ -8,7 +9,7 @@ export const createOccurrenceSchema = object({
     .oneOf(['SOLICITACAO_TAG', 'INCIDENTE_SEGURANCA', 'SOLICITACAO_IMAGEM', 'BLOQUEIO_EXCLUSAO'])
     .required(),
   reason: string().min(5).required(),
-  createdBy: mixed<OccurrenceCreatedBy>()
+  createdBy: mixed<ActorRole>()
     .oneOf(['AGENT', 'OPERATOR', 'QUALITY'])
     .required(),
 });

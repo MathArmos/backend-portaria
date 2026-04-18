@@ -8,6 +8,7 @@ import { escalationService } from '../../escalation/factories/EscalationFactory'
 import { deviceService } from '../../device/factories/DeviceFactory';
 import { occurrenceService } from '../../occurrence/factories/OccurrenceFactory';
 import { ticketService } from '../../ticket/factories/TicketFactory';
+import { syndicService } from '../../syndic/factories/SyndicFactory';
 import redisConnection from '../../../lib/redis';
 import whatsAppQueue from '../../../lib/queues/WhatsAppQueue';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
@@ -44,6 +45,7 @@ const conversationService = new ConversationService(
   toolExecutorService,
   escalationService,
   messageDispatcherService,
+  syndicService,
   redisConnection,
   whatsAppQueue,
 );

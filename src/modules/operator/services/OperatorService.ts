@@ -8,7 +8,7 @@ class OperatorService {
 
     async create(data: CreateOperatorDTO): Promise<Operator> {
 
-        const passwordHash = await bcrypt.hash(data.password, 10);
+        const passwordHash = await bcrypt.hash(data.password, parseInt(process.env.BCRYPT_ROUNDS ?? '12', 10));
 
         const { password, ...rest } = data;
 

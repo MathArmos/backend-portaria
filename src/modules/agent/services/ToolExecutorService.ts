@@ -6,6 +6,7 @@ import { RegisterAccessResult, SituatorCondominiumProcedures, SituatorPersonType
 import DeviceService from '../../device/services/DeviceService';
 import OccurrenceService from '../../occurrence/services/OccurrenceService';
 import TicketService from '../../ticket/services/TicketService';
+import { SyndicRole } from '../../syndic/models/Syndic';
 
 export interface ToolExecutionContext {
   tenantId: string;
@@ -14,12 +15,33 @@ export interface ToolExecutionContext {
   situatorAccountId: string | null;
   sessionId: string;
   procedures: SituatorCondominiumProcedures;
+  callerRole: SyndicRole | null;
 }
 
 export interface ToolResult {
   success: boolean;
   data?: Record<string, unknown>;
   error?: string;
+}
+
+const PII_FIELDS = new Set(['cpf', 'email', 'phone', 'document']);
+
+export function sanitizeToolResult(value: unknown): unknown {
+
+  if (Array.isArray(value)) {
+    return value.map(sanitizeToolResult);
+  }
+
+  if (value !== null && typeof value === 'object') {
+
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([key]) => !PII_FIELDS.has(key))
+        .map(([key, val]) => [key, sanitizeToolResult(val)]),
+    );
+  }
+
+  return value;
 }
 
 const EVENT_CODE_MAP: Record<string, string> = {

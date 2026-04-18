@@ -16,7 +16,10 @@ const reviewQueue = new Queue<ReviewJobData>(REVIEW_QUEUE, {
     attempts: 3,
     backoff: { type: 'exponential', delay: 2000 },
     removeOnComplete: true,
-    removeOnFail: 50,
+    removeOnFail: {
+      count: 50,
+      age: parseInt(process.env.LGPD_RETENTION_SECONDS_FAILED_JOBS ?? '604800', 10),
+    },
   },
 });
 

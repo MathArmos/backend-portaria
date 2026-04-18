@@ -5,4 +5,4 @@ import MessageService from '../services/MessageService';
 const messageRepository = new PrismaMessageRepository(prisma);
 const messageService = new MessageService(messageRepository);
 
-export { messageService };
+export { messageRepository, messageService };

@@ -46,7 +46,7 @@ class AuthService {
         }
 
         const secret = process.env.JWT_SECRET!;
-        const token = jwt.sign({ tenantId: operator.tenantId, operatorId: operator.id, role: 'operator' }, secret, { expiresIn: '7d' });
+        const token = jwt.sign({ tenantId: operator.tenantId, operatorId: operator.id, role: operator.role.toLowerCase() }, secret, { expiresIn: '7d' });
 
         return { token };
     }

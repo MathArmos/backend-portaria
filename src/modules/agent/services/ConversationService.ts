@@ -27,10 +27,11 @@ import logger from '../../../lib/logger';
 import { Message } from '../../message/models/Message';
 import { CondominiumRules } from '../../condominium/models/CondominiumRules';
 import { Session } from '../../session/models/Session';
-import ToolExecutorService, { ToolExecutionContext } from './ToolExecutorService';
+import ToolExecutorService, { ToolExecutionContext, sanitizeToolResult } from './ToolExecutorService';
 import { AGENT_TOOLS } from '../tools/ToolDefinitions';
 import EscalationService from '../../escalation/services/EscalationService';
 import { EscalationReason } from '../../escalation/models/Escalation';
+import SyndicService from '../../syndic/services/SyndicService';
 
 const MAX_TOOL_ROUNDS = 5;
 const MAX_HISTORY_MESSAGES = parseInt(process.env.LLM_MAX_HISTORY_MESSAGES ?? '10', 10);
@@ -52,6 +53,7 @@ class ConversationService {
     private toolExecutorService: ToolExecutorService,
     private escalationService: EscalationService,
     private messageDispatcherService: MessageDispatcherService,
+    private syndicService: SyndicService,
     private redis: Redis,
     private whatsAppQueue: Queue<WhatsAppJobData>,
   ) {}
@@ -86,20 +88,25 @@ class ConversationService {
     const tenantId = process.env.TENANT_ID ?? '';
 
     if (!tenantId) {
-      console.error('[ConversationService] TENANT_ID is not set');
+      logger.error('[ConversationService] TENANT_ID is not set');
       return;
     }
 
     if (job.type !== 'text' || !job.text) {
-      console.log(`[ConversationService] Ignoring non-text message type=${job.type} wamid=${job.wamid}`);
+      logger.info({ type: job.type, wamid: job.wamid }, '[ConversationService] Ignoring non-text message');
       return;
     }
+
+    // 1a. Syndic lookup — must run before resident guard
+    const activeSyndics = await this.syndicService.findActiveByPhone(job.from, tenantId);
+
+    const callerRole = activeSyndics.length > 0 ? activeSyndics[0].role : null;
 
     // 1. Resolve resident
     const resident = await this.residentService.findByPhone(tenantId, job.from);
 
-    if (!resident) {
-      console.warn(`[ConversationService] Unknown resident phone=${job.from}`);
+    if (!resident && !callerRole) {
+      logger.warn({ phone: `****${job.from.slice(-4)}` }, '[ConversationService] Unknown resident');
       await this.metaSenderService.sendText(
         job.from,
         'Olá! Não encontrei seu cadastro. Por favor, entre em contato com a administração do condomínio.',
@@ -108,13 +115,15 @@ class ConversationService {
     }
 
     // 2. Resolve condominium
-    const condominium = await this.condominiumService.findById(resident.condominiumId);
+    const resolvedCondominiumId = resident?.condominiumId ?? activeSyndics[0]?.condominiumId ?? '';
+
+    const condominium = await this.condominiumService.findById(resolvedCondominiumId);
 
     // 3. Find or create session (any non-CLOSED status)
     let session = await this.sessionService.findOpenByPhone(tenantId, job.from);
 
     if (!session) {
-      session = await this.sessionService.create({ tenantId, phone: job.from, residentId: resident.id });
+      session = await this.sessionService.create({ tenantId, phone: job.from, residentId: resident?.id ?? '' });
     }
 
     // Guard: session is under human operator control
@@ -135,7 +144,7 @@ class ConversationService {
 
     if (isKeywordEscalation) {
       await this.metaSenderService.sendText(job.from, 'Entendido! Um atendente irá atender você em breve.');
-      await this.escalate(job.from, tenantId, session.id, resident.id, 'keyword');
+      await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'keyword');
       return;
     }
 
@@ -154,7 +163,7 @@ class ConversationService {
     } catch (err: unknown) {
 
       if (err instanceof Error && err.message === 'Message with this wamid already exists.') {
-        console.log(`[ConversationService] Duplicate wamid=${job.wamid} — skipping`);
+        logger.info({ wamid: job.wamid }, '[ConversationService] Duplicate message — skipping');
         return;
       }
 
@@ -179,7 +188,7 @@ class ConversationService {
     let rules: CondominiumRules | null = null;
 
     try {
-      rules = await this.condominiumRulesService.findByCondominiumId(resident.condominiumId);
+      rules = await this.condominiumRulesService.findByCondominiumId(resolvedCondominiumId);
     } catch {
       // Rules not configured — proceed without them
     }
@@ -188,7 +197,7 @@ class ConversationService {
 
     try {
 
-      procedures = await this.situatorService.getCondominiumProcedures(tenantId, resident.condominiumId);
+      procedures = await this.situatorService.getCondominiumProcedures(tenantId, resolvedCondominiumId);
     } catch (err: unknown) {
 
       logger.warn({ err }, '[ConversationService] getCondominiumProcedures failed — using defaults');
@@ -199,16 +208,17 @@ class ConversationService {
     // Resolve personality from condominium.personalityJson (fallback: DEFAULT_FORMAL)
     const personality = this.resolvePersonality(condominium?.personalityJson ?? null);
 
-    const systemPrompt = this.systemPromptBuilder.build(resident, condominium, rules, procedures, personality);
+    const systemPrompt = this.systemPromptBuilder.build(resident, condominium, rules, procedures, personality, callerRole);
 
     // 7. Tool use loop
     const toolContext: ToolExecutionContext = {
       tenantId,
-      residentId: resident.id,
-      condominiumId: resident.condominiumId,
+      residentId: resident?.id ?? '',
+      condominiumId: resolvedCondominiumId,
       situatorAccountId: condominium?.situatorAccountId ?? null,
       sessionId: session.id,
       procedures,
+      callerRole,
     };
 
     const currentMessages: LLMMessage[] = [...llmMessages];
@@ -226,7 +236,7 @@ class ConversationService {
 
       try {
 
-        await this.escalate(job.from, tenantId, session.id, resident.id, 'llm_error');
+        await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'llm_error');
       } catch (escalateErr: unknown) {
 
         logger.error({ err: escalateErr }, '[ConversationService] escalate() also failed during LLM error');
@@ -245,7 +255,7 @@ class ConversationService {
       if (toolRound > MAX_TOOL_ROUNDS) {
 
         await this.metaSenderService.sendText(job.from, FALLBACK_MESSAGE);
-        await this.escalate(job.from, tenantId, session.id, resident.id, 'loop_limit');
+        await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'loop_limit');
 
         return;
       }
@@ -270,7 +280,7 @@ class ConversationService {
         const toolResultMessage: LLMMessage = {
           role: 'tool',
           toolCallId: toolCall.id,
-          content: JSON.stringify(result),
+          content: JSON.stringify(sanitizeToolResult(result)),
         } as LLMToolResultMessage;
 
         currentMessages.push(toolResultMessage);
@@ -287,7 +297,7 @@ class ConversationService {
 
         try {
 
-          await this.escalate(job.from, tenantId, session.id, resident.id, 'llm_error');
+          await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'llm_error');
         } catch (escalateErr: unknown) {
 
           logger.error({ err: escalateErr }, '[ConversationService] escalate() also failed during LLM error');
@@ -307,7 +317,7 @@ class ConversationService {
 
     if (toolFailed) {
 
-      await this.escalate(job.from, tenantId, session.id, resident.id, 'tool_error');
+      await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'tool_error');
     }
 
     // 9. Final LLM call with structured output (MessageSequence JSON)
@@ -329,7 +339,7 @@ class ConversationService {
 
       try {
 
-        await this.escalate(job.from, tenantId, session.id, resident.id, 'llm_error');
+        await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'llm_error');
       } catch (escalateErr: unknown) {
 
         logger.error({ err: escalateErr }, '[ConversationService] escalate() also failed during LLM error');
@@ -357,7 +367,7 @@ class ConversationService {
 
       sequence = { messages: [{ text: FALLBACK_MESSAGE }], awaitingConfirmation: false };
 
-      await this.escalate(job.from, tenantId, session.id, resident.id, 'parse_error');
+      await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'parse_error');
     }
 
     // 11. Persist concatenated assistant message
