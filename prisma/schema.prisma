@@ -28,6 +28,7 @@ model Tenant {
   escalations      Escalation[]
   operators        Operator[]
   occurrences      Occurrence[]
+  syndics          Syndic[]
 }
 
 model Condominium {
@@ -46,6 +47,7 @@ model Condominium {
   residents      Resident[]
   accessRequests AccessRequest[]
   tickets        Ticket[]
+  syndics        Syndic[]
 
   @@index([tenantId])
 }
@@ -90,6 +92,7 @@ model Resident {
   tickets          Ticket[]
   escalations      Escalation[]
   occurrences      Occurrence[]
+  syndics          Syndic[]
 
   @@unique([tenantId, phone])
   @@index([tenantId])
@@ -333,16 +336,22 @@ model Escalation {
   @@index([residentId])
 }
 
+enum OperatorRole {
+  OPERATOR
+  QUALITY
+}
+
 model Operator {
-  id           String   @id @default(uuid())
+  id           String       @id @default(uuid())
   tenantId     String
   name         String
   email        String
   passwordHash String
   phone        String
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role         OperatorRole @default(OPERATOR)
+  active       Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id])
   escalations Escalation[]
@@ -375,7 +384,7 @@ enum OccurrenceStatus {
   RESOLVED
 }
 
-enum OccurrenceCreatedBy {
+enum ActorRole {
   AGENT
   OPERATOR
   QUALITY
@@ -389,7 +398,7 @@ model Occurrence {
   type          OccurrenceType
   reason        String
   status        OccurrenceStatus    @default(OPEN)
-  createdBy     OccurrenceCreatedBy
+  createdBy     ActorRole
   resolvedAt    DateTime?
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
@@ -459,4 +468,31 @@ model Device {
   @@index([tenantId])
   @@index([residentId, tenantId])
   @@index([condominiumId, tenantId])
+}
+
+enum SyndicRole {
+  SYNDIC
+  SUBSYNDIC
+  COUNCIL_MEMBER
+}
+
+model Syndic {
+  id            String     @id @default(uuid())
+  tenantId      String
+  condominiumId String
+  residentId    String?
+  phoneNumber   String
+  role          SyndicRole
+  mandateStart  DateTime
+  mandateEnd    DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  resident    Resident?   @relation(fields: [residentId], references: [id])
+
+  @@unique([tenantId, condominiumId, phoneNumber])
+  @@index([tenantId])
+  @@index([tenantId, phoneNumber])
 }
