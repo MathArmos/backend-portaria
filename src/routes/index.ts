@@ -13,6 +13,7 @@ import { deviceController } from "../modules/device/factories/DeviceFactory";
 import { occurrenceController } from "../modules/occurrence/factories/OccurrenceFactory";
 import { operatorController } from "../modules/operator/factories/OperatorFactory";
 import { metricsController } from "../modules/metrics/factories/MetricsFactory";
+import { syndicController } from "../modules/syndic/factories/SyndicFactory";
 import { sessionController } from "../modules/session/factories/SessionFactory";
 import { authenticate } from "../middlewares/authenticate";
 import { requireRole } from "../middlewares/requireRole";
@@ -96,11 +97,17 @@ router.patch('/devices/:id/block', deviceController.block);
 router.patch('/devices/:id/lost', deviceController.markLost);
 router.patch('/devices/:id/returned', deviceController.markReturned);
 
-router.post('/operators', operatorController.create);
+router.post('/operators', requireRole(['tenant']), operatorController.create);
 router.get('/operators', operatorController.findAll);
 router.get('/operators/:id', operatorController.findById);
-router.put('/operators/:id', operatorController.update);
+router.put('/operators/:id', requireRole(['tenant']), operatorController.update);
 router.delete('/operators/:id', operatorController.delete);
+
+router.post('/syndics',       requireRole(['quality']), syndicController.create);
+router.get('/syndics',        requireRole(['quality']), syndicController.findAll);
+router.get('/syndics/:id',    requireRole(['quality']), syndicController.findById);
+router.put('/syndics/:id',    requireRole(['quality']), syndicController.update);
+router.delete('/syndics/:id', requireRole(['quality']), syndicController.delete);
 
 router.post('/occurrences', occurrenceController.create);
 router.get('/occurrences', occurrenceController.findAll);
@@ -115,8 +122,8 @@ router.post('/occurrences/:id/attachments', multer({ storage: multer.memoryStora
 
 router.get('/metrics/summary', requireRole(['tenant', 'operator', 'quality']), metricsController.getSummary);
 
-router.get('/sessions', generalRateLimiter, requireRole(['operator', 'tenant']), sessionController.findAll);
-router.get('/sessions/:id', generalRateLimiter, requireRole(['operator', 'tenant']), sessionController.findById);
-router.patch('/sessions/:id/close', generalRateLimiter, requireRole(['operator']), sessionController.close);
+router.get('/sessions', generalRateLimiter, requireRole(['operator', 'quality', 'tenant']), sessionController.findAll);
+router.get('/sessions/:id', generalRateLimiter, requireRole(['operator', 'quality', 'tenant']), sessionController.findById);
+router.patch('/sessions/:id/close', generalRateLimiter, requireRole(['operator', 'quality']), sessionController.close);
 
 export default router;
