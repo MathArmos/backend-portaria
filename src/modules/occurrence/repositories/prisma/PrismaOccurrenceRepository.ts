@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import {
   Occurrence,
   OccurrenceAttachment,
@@ -16,7 +16,20 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
   async create(data: CreateOccurrenceRepositoryDTO): Promise<Occurrence> {
 
     const result = await this.prisma.occurrence.create({
-      data,
+      data: {
+        tenantId: data.tenantId,
+        condominiumId: data.condominiumId,
+        residentId: data.residentId,
+        type: data.type,
+        reason: data.reason ?? null,
+        metadata: data.metadata !== undefined && data.metadata !== null
+          ? (data.metadata as Prisma.InputJsonValue)
+          : data.metadata === null
+          ? Prisma.JsonNull
+          : undefined,
+        status: data.status,
+        createdBy: data.createdBy,
+      },
       include: { attachments: true },
     });
 
@@ -88,10 +101,10 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
     return result as unknown as Occurrence | null;
   }
 
-  async update(id: string, data: UpdateOccurrenceDTO): Promise<Occurrence> {
+  async update(id: string, tenantId: string, data: UpdateOccurrenceDTO): Promise<Occurrence> {
 
     const result = await this.prisma.occurrence.update({
-      where: { id },
+      where: { id, tenantId },
       data,
       include: { attachments: true },
     });

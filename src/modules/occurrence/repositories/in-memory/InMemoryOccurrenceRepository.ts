@@ -23,7 +23,8 @@ class InMemoryOccurrenceRepository implements IOccurrenceRepository {
       condominiumId: data.condominiumId,
       residentId: data.residentId,
       type: data.type,
-      reason: data.reason,
+      reason: data.reason ?? null,
+      metadata: data.metadata ?? null,
       status: data.status,
       createdBy: data.createdBy,
       resolvedAt: null,
@@ -77,9 +78,9 @@ class InMemoryOccurrenceRepository implements IOccurrenceRepository {
     return occurrence ?? null;
   }
 
-  async update(id: string, data: UpdateOccurrenceDTO): Promise<Occurrence> {
+  async update(id: string, tenantId: string, data: UpdateOccurrenceDTO): Promise<Occurrence> {
 
-    const index = this.storage.findIndex((o) => o.id === id);
+    const index = this.storage.findIndex((o) => o.id === id && o.tenantId === tenantId);
 
     const updated: Occurrence = {
       ...this.storage[index],

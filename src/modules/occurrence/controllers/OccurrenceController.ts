@@ -1,9 +1,11 @@
 import { Request, Response } from 'express';
-import { createOccurrenceSchema, updateOccurrenceSchema } from './schemas/OccurrenceSchema';
+import { createOccurrenceSchema, executeBlockSchema, updateOccurrenceSchema } from './schemas/OccurrenceSchema';
 import OccurrenceService from '../services/OccurrenceService';
 import SpacesService from '../../../lib/spaces/SpacesService';
 import { AttachmentFileType, CreateOccurrenceDTO, UpdateOccurrenceDTO } from '../models/Occurrence';
 import { AuthenticatedRequest } from '../../../middlewares/authenticate';
+import logger from '../../../lib/logger';
+import { ErrorHandler } from '../../../lib/errors/ErrorHandler';
 
 const MIME_TO_FILE_TYPE: Record<string, AttachmentFileType> = {
   'image/jpeg': 'image',
@@ -27,7 +29,7 @@ class OccurrenceController {
     try {
 
       const { tenantId } = req as AuthenticatedRequest;
-      const validated = await createOccurrenceSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+      const validated = await createOccurrenceSchema.validate(req.body, { abortEarly: false });
       const occurrence = await this.service.create({ ...validated, tenantId } as CreateOccurrenceDTO);
 
       return res.status(201).json(occurrence);
@@ -37,7 +39,11 @@ class OccurrenceController {
         return res.status(400).json({ message: err.message });
       }
 
-      return res.status(500).json({ message: err.message });
+      logger.warn({ event: 'occurrence_unexpected_error', message: err.message }, 'Unexpected error in OccurrenceController');
+
+      ErrorHandler.handle(err, res);
+
+      return res;
     }
   }
 
@@ -52,10 +58,16 @@ class OccurrenceController {
     } catch (err: any) {
 
       if (err.message === 'Occurrence not found') {
+        logger.warn({ event: 'occurrence_idor_miss', occurrenceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Occurrence not found for tenant');
+
         return res.status(404).json({ message: err.message });
       }
 
-      return res.status(500).json({ message: err.message });
+      logger.warn({ event: 'occurrence_unexpected_error', message: err.message }, 'Unexpected error in OccurrenceController');
+
+      ErrorHandler.handle(err, res);
+
+      return res;
     }
   }
 
@@ -68,7 +80,11 @@ class OccurrenceController {
       return res.status(200).json(occurrences);
     } catch (err: any) {
 
-      return res.status(500).json({ message: err.message });
+      logger.warn({ event: 'occurrence_unexpected_error', message: err.message }, 'Unexpected error in OccurrenceController');
+
+      ErrorHandler.handle(err, res);
+
+      return res;
     }
   }
 
@@ -82,7 +98,11 @@ class OccurrenceController {
       return res.status(200).json(occurrences);
     } catch (err: any) {
 
-      return res.status(500).json({ message: err.message });
+      logger.warn({ event: 'occurrence_unexpected_error', message: err.message }, 'Unexpected error in OccurrenceController');
+
+      ErrorHandler.handle(err, res);
+
+      return res;
     }
   }
 
@@ -96,7 +116,11 @@ class OccurrenceController {
       return res.status(200).json(occurrences);
     } catch (err: any) {
 
-      return res.status(500).json({ message: err.message });
+      logger.warn({ event: 'occurrence_unexpected_error', message: err.message }, 'Unexpected error in OccurrenceController');
+
+      ErrorHandler.handle(err, res);
+
+      return res;
     }
   }
 
@@ -105,7 +129,7 @@ class OccurrenceController {
 
       const { id } = req.params as { id: string };
       const { tenantId } = req as AuthenticatedRequest;
-      const data = await updateOccurrenceSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateOccurrenceDTO;
+      const data = await updateOccurrenceSchema.validate(req.body, { abortEarly: false }) as UpdateOccurrenceDTO;
       const occurrence = await this.service.update(id, tenantId, data);
 
       return res.status(200).json(occurrence);
@@ -116,10 +140,16 @@ class OccurrenceController {
       }
 
       if (err.message === 'Occurrence not found') {
+        logger.warn({ event: 'occurrence_idor_miss', occurrenceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Occurrence not found for tenant');
+
         return res.status(404).json({ message: err.message });
       }
 
-      return res.status(500).json({ message: err.message });
+      logger.warn({ event: 'occurrence_unexpected_error', message: err.message }, 'Unexpected error in OccurrenceController');
+
+      ErrorHandler.handle(err, res);
+
+      return res;
     }
   }
 
@@ -134,6 +164,8 @@ class OccurrenceController {
     } catch (err: any) {
 
       if (err.message === 'Occurrence not found') {
+        logger.warn({ event: 'occurrence_idor_miss', occurrenceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Occurrence not found for tenant');
+
         return res.status(404).json({ message: err.message });
       }
 
@@ -141,7 +173,11 @@ class OccurrenceController {
         return res.status(409).json({ message: err.message });
       }
 
-      return res.status(500).json({ message: err.message });
+      logger.warn({ event: 'occurrence_unexpected_error', message: err.message }, 'Unexpected error in OccurrenceController');
+
+      ErrorHandler.handle(err, res);
+
+      return res;
     }
   }
 
@@ -150,18 +186,20 @@ class OccurrenceController {
 
       const { id } = req.params as { id: string };
       const { tenantId } = req as AuthenticatedRequest;
-      const { situatorPersonId } = req.body as { situatorPersonId: number };
+      const { situatorPersonId } = await executeBlockSchema.validate(req.body, { abortEarly: false });
 
-      if (typeof situatorPersonId !== 'number') {
-        return res.status(400).json({ message: 'Required body parameter: situatorPersonId (number).' });
-      }
-
-      const occurrence = await this.service.executeBlock(id, tenantId, situatorPersonId);
+      const occurrence = await this.service.executeBlock(id, tenantId, situatorPersonId as number);
 
       return res.status(200).json(occurrence);
     } catch (err: any) {
 
+      if (err.name === 'ValidationError') {
+        return res.status(400).json({ message: err.message });
+      }
+
       if (err.message === 'Occurrence not found') {
+        logger.warn({ event: 'occurrence_idor_miss', occurrenceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Occurrence not found for tenant');
+
         return res.status(404).json({ message: err.message });
       }
 
@@ -172,7 +210,11 @@ class OccurrenceController {
         return res.status(409).json({ message: err.message });
       }
 
-      return res.status(500).json({ message: err.message });
+      logger.warn({ event: 'occurrence_unexpected_error', message: err.message }, 'Unexpected error in OccurrenceController');
+
+      ErrorHandler.handle(err, res);
+
+      return res;
     }
   }
 
@@ -187,6 +229,8 @@ class OccurrenceController {
     } catch (err: any) {
 
       if (err.message === 'Occurrence not found') {
+        logger.warn({ event: 'occurrence_idor_miss', occurrenceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Occurrence not found for tenant');
+
         return res.status(404).json({ message: err.message });
       }
 
@@ -194,7 +238,11 @@ class OccurrenceController {
         return res.status(409).json({ message: err.message });
       }
 
-      return res.status(500).json({ message: err.message });
+      logger.warn({ event: 'occurrence_unexpected_error', message: err.message }, 'Unexpected error in OccurrenceController');
+
+      ErrorHandler.handle(err, res);
+
+      return res;
     }
   }
 
@@ -221,6 +269,8 @@ class OccurrenceController {
     } catch (err: any) {
 
       if (err.message === 'Occurrence not found') {
+        logger.warn({ event: 'occurrence_idor_miss', occurrenceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Occurrence not found for tenant');
+
         return res.status(404).json({ message: err.message });
       }
 
@@ -228,7 +278,11 @@ class OccurrenceController {
         return res.status(413).json({ message: err.message });
       }
 
-      return res.status(500).json({ message: err.message });
+      logger.warn({ event: 'occurrence_unexpected_error', message: err.message }, 'Unexpected error in OccurrenceController');
+
+      ErrorHandler.handle(err, res);
+
+      return res;
     }
   }
 }

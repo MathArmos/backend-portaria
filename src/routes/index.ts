@@ -109,16 +109,16 @@ router.get('/syndics/:id',    requireRole(['quality']), syndicController.findByI
 router.put('/syndics/:id',    requireRole(['quality']), syndicController.update);
 router.delete('/syndics/:id', requireRole(['quality']), syndicController.delete);
 
-router.post('/occurrences', occurrenceController.create);
-router.get('/occurrences', occurrenceController.findAll);
-router.get('/occurrences/resident/:residentId', occurrenceController.findByResidentId);
-router.get('/occurrences/condominium/:condominiumId', occurrenceController.findByCondominiumId);
-router.get('/occurrences/:id', occurrenceController.findById);
-router.patch('/occurrences/:id', occurrenceController.update);
-router.patch('/occurrences/:id/resolve', occurrenceController.resolve);
-router.patch('/occurrences/:id/progress', occurrenceController.startProgress);
-router.patch('/occurrences/:id/execute-block', occurrenceController.executeBlock);
-router.post('/occurrences/:id/attachments', multer({ storage: multer.memoryStorage() }).single('file'), occurrenceController.uploadAttachment);
+router.post('/occurrences', generalRateLimiter, occurrenceController.create);
+router.get('/occurrences', generalRateLimiter, occurrenceController.findAll);
+router.get('/occurrences/resident/:residentId', generalRateLimiter, occurrenceController.findByResidentId);
+router.get('/occurrences/condominium/:condominiumId', generalRateLimiter, occurrenceController.findByCondominiumId);
+router.get('/occurrences/:id', generalRateLimiter, occurrenceController.findById);
+router.patch('/occurrences/:id', generalRateLimiter, occurrenceController.update);
+router.patch('/occurrences/:id/resolve', generalRateLimiter, occurrenceController.resolve);
+router.patch('/occurrences/:id/progress', generalRateLimiter, occurrenceController.startProgress);
+router.patch('/occurrences/:id/execute-block', generalRateLimiter, requireRole(['operator', 'quality']), occurrenceController.executeBlock);
+router.post('/occurrences/:id/attachments', generalRateLimiter, multer({ storage: multer.memoryStorage() }).single('file'), occurrenceController.uploadAttachment);
 
 router.get('/metrics/summary', requireRole(['tenant', 'operator', 'quality']), metricsController.getSummary);
 

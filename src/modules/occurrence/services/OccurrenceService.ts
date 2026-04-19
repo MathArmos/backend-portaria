@@ -21,7 +21,7 @@ class OccurrenceService {
 
   async create(data: CreateOccurrenceDTO): Promise<Occurrence> {
 
-    return this.repository.create({ ...data, status: 'OPEN' });
+    return this.repository.create({ ...data, status: 'OPEN', metadata: data.metadata ?? null });
   }
 
   async findById(id: string, tenantId: string): Promise<Occurrence> {
@@ -58,7 +58,7 @@ class OccurrenceService {
       throw new Error('Occurrence not found');
     }
 
-    return this.repository.update(id, data);
+    return this.repository.update(id, tenantId, data);
   }
 
   async resolve(id: string, tenantId: string): Promise<Occurrence> {
@@ -73,7 +73,7 @@ class OccurrenceService {
       throw new Error('Only OPEN or IN_PROGRESS occurrences can be resolved');
     }
 
-    return this.repository.update(id, { status: 'RESOLVED', resolvedAt: new Date() });
+    return this.repository.update(id, tenantId, { status: 'RESOLVED', resolvedAt: new Date() });
   }
 
   async startProgress(id: string, tenantId: string): Promise<Occurrence> {
@@ -88,7 +88,7 @@ class OccurrenceService {
       throw new Error('Only OPEN occurrences can be moved to IN_PROGRESS');
     }
 
-    return this.repository.update(id, { status: 'IN_PROGRESS' });
+    return this.repository.update(id, tenantId, { status: 'IN_PROGRESS' });
   }
 
   // TM-002: executeBlock is an operator-only action, not exposed to the LLM pipeline.
@@ -122,7 +122,7 @@ class OccurrenceService {
 
     await this.situatorRepository.deletePerson(tenantId, condominium.situatorAccountId, situatorPersonId);
 
-    return this.repository.update(occurrenceId, { status: 'RESOLVED', resolvedAt: new Date() });
+    return this.repository.update(occurrenceId, tenantId, { status: 'RESOLVED', resolvedAt: new Date() });
   }
 
   async addAttachment(occurrenceId: string, tenantId: string, data: Omit<CreateAttachmentDTO, 'occurrenceId'>): Promise<OccurrenceAttachment> {

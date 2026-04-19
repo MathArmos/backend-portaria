@@ -1,10 +1,33 @@
 import { ActorRole } from '../../../shared/types/ActorRole';
 
 export type OccurrenceType =
-  | 'SOLICITACAO_TAG'
-  | 'INCIDENTE_SEGURANCA'
+  | 'SOLICITACAO_CONTROLE'
+  | 'SOLICITACAO_TAG_PEDESTRE'
+  | 'PROBLEMA_CONTROLE'
+  | 'PROBLEMA_TAG_VEICULAR'
+  | 'SOLICITACAO_SINDICO'
+  | 'ADMINISTRATIVO_INTERNO'
+  | 'ADMINISTRATIVO_EXTERNO'
+  | 'CHAMADO_TECNICO'
+  | 'RECLAMACAO_BARULHO'
   | 'SOLICITACAO_IMAGEM'
   | 'BLOQUEIO_EXCLUSAO';
+
+export interface ControlRequestMetadata {
+  beneficiaryName: string;
+  hasExistingDevice: boolean;
+  blockExisting: boolean;
+  vehicleModel: string;
+  vehicleBrand: string;
+  vehiclePlate: string;
+  vehicleColor: string;
+}
+
+export interface PedestrianTagMetadata {
+  beneficiaryName: string;
+  hasExistingTag: boolean;
+  blockExisting: boolean;
+}
 
 export type OccurrenceStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
 
@@ -25,7 +48,8 @@ export interface Occurrence {
   condominiumId: string;
   residentId: string;
   type: OccurrenceType;
-  reason: string;
+  reason: string | null;
+  metadata: Record<string, unknown> | null;
   status: OccurrenceStatus;
   createdBy: ActorRole;
   resolvedAt?: Date | null;
@@ -39,7 +63,8 @@ export type CreateOccurrenceDTO = {
   condominiumId: string;
   residentId: string;
   type: OccurrenceType;
-  reason: string;
+  reason?: string | null;
+  metadata?: Record<string, unknown> | null;
   createdBy: ActorRole;
 };
 
