@@ -1,68 +1,111 @@
 import { sanitizeToolResult } from '../ToolExecutorService';
+import ToolExecutorService from '../ToolExecutorService';
+
+jest.mock('../../../../lib/logger', () => ({
+  __esModule: true,
+  default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock('../../../../lib/errors/ErrorHandler', () => ({
+  ErrorHandler: { handle: jest.fn() },
+}));
+
+jest.mock('../../../../database/prisma', () => ({
+  prisma: { action: { create: jest.fn().mockResolvedValue({}) } },
+}));
 
 describe('sanitizeToolResult', () => {
 
-  it('removes cpf, email, phone and document from a flat object', () => {
+  it('[C02-a] remove campos PII do nível raiz (cpf, email, phone)', () => {
 
-    const input = {
-      name: 'João Silva',
-      cpf: '123.456.789-00',
-      email: 'joao@email.com',
-      phone: '5511999990000',
-      document: '123456789',
-      id: 'abc-123',
-    };
+    const input = { success: true, data: { cpf: '123', email: 'a@b.com', phone: '119', name: 'Ana' } };
 
-    const result = sanitizeToolResult(input) as Record<string, unknown>;
+    const result = sanitizeToolResult(input) as any;
 
-    expect(result.name).toBe('João Silva');
-    expect(result.id).toBe('abc-123');
-    expect(result).not.toHaveProperty('cpf');
-    expect(result).not.toHaveProperty('email');
-    expect(result).not.toHaveProperty('phone');
-    expect(result).not.toHaveProperty('document');
+    expect(result.data.cpf).toBeUndefined();
+    expect(result.data.email).toBeUndefined();
+    expect(result.data.phone).toBeUndefined();
+    expect(result.data.name).toBe('Ana');
   });
 
-  it('removes PII fields from nested objects while preserving safe fields', () => {
+  it('[C02-b] remove campo "document"', () => {
 
-    const input = {
-      success: true,
-      data: {
-        resident: {
-          name: 'Maria Souza',
-          cpf: '987.654.321-00',
-          unit: '42B',
-        },
-        email: 'contact@condo.com',
-      },
-    };
+    const input = { document: 'RG123', id: 'abc' };
 
-    const result = sanitizeToolResult(input) as Record<string, unknown>;
-    const data = result.data as Record<string, unknown>;
-    const resident = data.resident as Record<string, unknown>;
+    const result = sanitizeToolResult(input) as any;
 
-    expect(resident.name).toBe('Maria Souza');
-    expect(resident.unit).toBe('42B');
-    expect(resident).not.toHaveProperty('cpf');
-    expect(data).not.toHaveProperty('email');
-    expect(result.success).toBe(true);
+    expect(result.document).toBeUndefined();
+    expect(result.id).toBe('abc');
   });
 
-  it('sanitizes each item in an array of objects', () => {
+  it('[C02-c] sanitiza recursivamente objetos aninhados', () => {
 
-    const input = [
-      { name: 'Carlos', phone: '5511888880000', alias: 'Carlão' },
-      { name: 'Ana', document: '111222333', alias: null },
-    ];
+    const input = { outer: { inner: { cpf: 'secret', value: 42 } } };
 
-    const result = sanitizeToolResult(input) as Record<string, unknown>[];
+    const result = sanitizeToolResult(input) as any;
 
-    expect(result[0].name).toBe('Carlos');
-    expect(result[0].alias).toBe('Carlão');
-    expect(result[0]).not.toHaveProperty('phone');
+    expect(result.outer.inner.cpf).toBeUndefined();
+    expect(result.outer.inner.value).toBe(42);
+  });
 
-    expect(result[1].name).toBe('Ana');
-    expect(result[1].alias).toBeNull();
-    expect(result[1]).not.toHaveProperty('document');
+  it('[C02-d] sanitiza arrays de objetos', () => {
+
+    const input = [{ cpf: '123', id: '1' }, { email: 'x@y.com', id: '2' }];
+
+    const result = sanitizeToolResult(input) as any[];
+
+    expect(result[0].cpf).toBeUndefined();
+    expect(result[0].id).toBe('1');
+    expect(result[1].email).toBeUndefined();
+    expect(result[1].id).toBe('2');
+  });
+
+  it('[C02-e] retorna primitivos sem alteração', () => {
+
+    expect(sanitizeToolResult('hello')).toBe('hello');
+    expect(sanitizeToolResult(42)).toBe(42);
+    expect(sanitizeToolResult(null)).toBeNull();
+  });
+});
+
+describe('ToolExecutorService — LGPD', () => {
+
+  let service: ToolExecutorService;
+
+  const ctx = {
+    tenantId: 't1',
+    residentId: 'r1',
+    condominiumId: 'c1',
+    situatorAccountId: null,
+    sessionId: 's1',
+    procedures: { serviceProviderAllowedHours: null, realEstateAgentAllowedHours: null },
+    callerRole: null,
+  };
+
+  beforeEach(() => {
+
+    const mockFrequentVisitor = { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() };
+    const mockSituator = { registerAccess: jest.fn(), getCondominiumProcedures: jest.fn() };
+    const mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
+    const mockOccurrence = { create: jest.fn() };
+    const mockTicket = { findByResidentId: jest.fn().mockResolvedValue([]) };
+
+    service = new ToolExecutorService(
+      mockFrequentVisitor as any,
+      mockSituator as any,
+      mockDevice as any,
+      mockOccurrence as any,
+      mockTicket as any,
+    );
+  });
+
+  it('[TM-005] execute() com input vazio — retorna ToolResult de erro sem lançar exceção', async () => {
+
+    const toolCall = { id: 'tc1', name: 'registerAccess', input: {} };
+
+    const result = await service.execute(toolCall as any, ctx as any);
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('Missing required parameters');
   });
 });

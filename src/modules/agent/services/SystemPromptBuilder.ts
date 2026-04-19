@@ -113,7 +113,7 @@ class SystemPromptBuilder {
         casual: 'Seu tom é descontraído e informal, como uma conversa entre amigos.',
       };
 
-      const safeAgentName = personality.agentName.trim().replace(/[^a-zA-Z0-9\s]/g, '').slice(0, 50) || 'Guardian';
+      const safeAgentName = personality.agentName.trim().replace(/[^a-zA-Z0-9 ]/g, '').slice(0, 50) || 'Guardian';
 
       lines.push('');
       lines.push('## Personalidade');

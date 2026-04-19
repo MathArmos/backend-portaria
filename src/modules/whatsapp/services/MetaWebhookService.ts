@@ -6,9 +6,6 @@ import { WhatsAppJobData } from '../../../lib/queues/WhatsAppQueue';
 import logger from '../../../lib/logger';
 import MetaSenderService from './MetaSenderService';
 
-const RATE_LIMIT_MAX = parseInt(process.env.RATE_LIMIT_MAX_MESSAGES ?? '20', 10);
-const RATE_LIMIT_WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_SECONDS ?? '60', 10) * 1000;
-
 class MetaWebhookService {
 
   constructor(
@@ -56,28 +53,43 @@ class MetaWebhookService {
             continue;
           }
 
-          // Rate limiting: sliding window per phone (20 msg/min)
-          const rateLimitKey = `rate:phone:${message.from}`;
-          const now = Date.now();
-          const windowStart = now - RATE_LIMIT_WINDOW_MS;
+          // Rate limiting: sliding window per phone — read env lazily so tests can override
+          const RATE_LIMIT_MAX = parseInt(process.env.RATE_LIMIT_MAX_MESSAGES ?? '20', 10);
+          const RATE_LIMIT_WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_SECONDS ?? '60', 10) * 1000;
 
-          await this.redis.zremrangebyscore(rateLimitKey, 0, windowStart);
-          const count = await this.redis.zcard(rateLimitKey);
+          let rateLimited = false;
 
-          if (count >= RATE_LIMIT_MAX) {
+          try {
 
-            logger.warn({ phone: message.from }, '[MetaWebhook] Rate limit exceeded — notifying user');
+            const rateLimitKey = `rate:phone:${message.from}`;
+            const now = Date.now();
+            const windowStart = now - RATE_LIMIT_WINDOW_MS;
 
-            await this.metaSenderService.sendText(
-              message.from,
-              'Você enviou muitas mensagens em pouco tempo. Aguarde um momento antes de continuar.',
-            );
+            await this.redis.zremrangebyscore(rateLimitKey, 0, windowStart);
+            const count = await this.redis.zcard(rateLimitKey);
 
-            continue;
+            if (count >= RATE_LIMIT_MAX) {
+
+              logger.warn({ phone: message.from }, '[MetaWebhook] Rate limit exceeded — notifying user');
+
+              await this.metaSenderService.sendText(
+                message.from,
+                'Você enviou muitas mensagens em pouco tempo. Aguarde um momento antes de continuar.',
+              );
+
+              rateLimited = true;
+
+            } else {
+
+              await this.redis.zadd(rateLimitKey, now, message.id);
+              await this.redis.expire(rateLimitKey, Math.ceil(RATE_LIMIT_WINDOW_MS / 1000) + 1);
+            }
+
+          } catch (err) {
+            logger.warn({ err, phone: message.from }, '[MetaWebhook] Rate-limit Redis error — failing open');
           }
 
-          await this.redis.zadd(rateLimitKey, now, String(now));
-          await this.redis.expire(rateLimitKey, Math.ceil(RATE_LIMIT_WINDOW_MS / 1000) + 1);
+          if (rateLimited) continue;
 
           // Extract text content
           const text = message.type === 'text' ? message.text?.body : undefined;
