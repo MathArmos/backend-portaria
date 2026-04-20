@@ -31,10 +31,10 @@ export class PrismaDeviceRepository implements IDeviceRepository {
         return this.prisma.device.findFirst({ where: { serial, tenantId } }) as unknown as Device | null;
     }
 
-    async update(id: string, data: UpdateDeviceDTO): Promise<Device> {
+    async update(id: string, tenantId: string, data: UpdateDeviceDTO): Promise<Device> {
 
         return this.prisma.device.update({
-            where: { id },
+            where: { id, tenantId },
             data,
         }) as unknown as Device;
     }

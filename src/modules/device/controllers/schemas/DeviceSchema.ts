@@ -10,7 +10,7 @@ export const createDeviceSchema = object({
         .oneOf(['TAG', 'TAG_VEHICLE', 'GATE_CONTROL'])
         .required(),
     deliverySLADays: number().integer().min(1).required(),
-});
+}).noUnknown(true).strict();
 
 export const updateDeviceSchema = object({
     status: mixed()
@@ -20,4 +20,4 @@ export const updateDeviceSchema = object({
     estimatedDeliveryAt: string().optional(),
     residentId: string().uuid().optional(),
     apartmentId: string().uuid().optional(),
-});
+}).noUnknown(true).strict();

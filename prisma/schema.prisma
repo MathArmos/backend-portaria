@@ -373,8 +373,15 @@ model Review {
 }
 
 enum OccurrenceType {
-  SOLICITACAO_TAG
-  INCIDENTE_SEGURANCA
+  SOLICITACAO_CONTROLE
+  SOLICITACAO_TAG_PEDESTRE
+  PROBLEMA_CONTROLE
+  PROBLEMA_TAG_VEICULAR
+  SOLICITACAO_SINDICO
+  ADMINISTRATIVO_INTERNO
+  ADMINISTRATIVO_EXTERNO
+  CHAMADO_TECNICO
+  RECLAMACAO_BARULHO
   SOLICITACAO_IMAGEM
   BLOQUEIO_EXCLUSAO
 }
@@ -397,7 +404,8 @@ model Occurrence {
   condominiumId String
   residentId    String
   type          OccurrenceType
-  reason        String
+  reason        String?
+  metadata      Json?
   status        OccurrenceStatus    @default(OPEN)
   createdBy     ActorRole
   resolvedAt    DateTime?
@@ -462,6 +470,11 @@ model Device {
   deliverySLADays     Int
   requestedAt         DateTime
   estimatedDeliveryAt DateTime
+  beneficiaryName     String?
+  vehiclePlate        String?
+  vehicleBrand        String?
+  vehicleModel        String?
+  vehicleColor        String?
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
 

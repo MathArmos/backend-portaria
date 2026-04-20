@@ -59,7 +59,7 @@ class DeviceService {
             throw new Error('Device not found');
         }
 
-        return this.repository.update(id, data);
+        return this.repository.update(id, tenantId,data);
     }
 
     async activate(id: string, tenantId: string): Promise<Device> {
@@ -74,7 +74,7 @@ class DeviceService {
             throw new Error('Only DELIVERED devices can be activated');
         }
 
-        return this.repository.update(id, { status: 'ACTIVE' });
+        return this.repository.update(id, tenantId,{ status: 'ACTIVE' });
     }
 
     async block(id: string, tenantId: string): Promise<Device> {
@@ -89,7 +89,7 @@ class DeviceService {
             throw new Error('Only ACTIVE devices can be blocked');
         }
 
-        return this.repository.update(id, { status: 'BLOCKED' });
+        return this.repository.update(id, tenantId,{ status: 'BLOCKED' });
     }
 
     async markLost(id: string, tenantId: string): Promise<Device> {
@@ -104,7 +104,7 @@ class DeviceService {
             throw new Error('Only ACTIVE or BLOCKED devices can be marked as lost');
         }
 
-        return this.repository.update(id, { status: 'LOST' });
+        return this.repository.update(id, tenantId,{ status: 'LOST' });
     }
 
     async markReturned(id: string, tenantId: string): Promise<Device> {
@@ -121,7 +121,7 @@ class DeviceService {
             throw new Error('Only ACTIVE, BLOCKED or LOST devices can be marked as returned');
         }
 
-        return this.repository.update(id, { status: 'RETURNED' });
+        return this.repository.update(id, tenantId,{ status: 'RETURNED' });
     }
 
     async advanceStatus(id: string, tenantId: string): Promise<Device> {
@@ -144,7 +144,7 @@ class DeviceService {
             throw new Error(`Cannot advance status from ${existing.status}`);
         }
 
-        return this.repository.update(id, { status: next });
+        return this.repository.update(id, tenantId,{ status: next });
     }
 }
 

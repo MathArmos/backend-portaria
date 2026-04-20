@@ -38,9 +38,9 @@ class InMemoryDeviceRepository implements IDeviceRepository {
         return this.storage.find((item) => item.serial === serial && item.tenantId === tenantId) ?? null;
     }
 
-    async update(id: string, data: UpdateDeviceDTO): Promise<Device> {
+    async update(id: string, tenantId: string, data: UpdateDeviceDTO): Promise<Device> {
 
-        const index = this.storage.findIndex((item) => item.id === id);
+        const index = this.storage.findIndex((item) => item.id === id && item.tenantId === tenantId);
 
         this.storage[index] = { ...this.storage[index], ...data, updatedAt: new Date() };
 

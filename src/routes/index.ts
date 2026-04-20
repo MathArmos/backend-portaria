@@ -85,17 +85,17 @@ router.patch('/escalations/:id/expire', escalationController.expire);
 router.post('/escalations/:id/review', escalationController.addReview);
 router.get('/escalations/:id/review', escalationController.findReviewByEscalationId);
 
-router.post('/devices', deviceController.create);
-router.get('/devices', deviceController.findAll);
-router.get('/devices/resident/:residentId', deviceController.findByResidentId);
-router.get('/devices/apartment/:apartmentId', deviceController.findByApartmentId);
-router.get('/devices/:id', deviceController.findById);
-router.patch('/devices/:id', deviceController.update);
-router.patch('/devices/:id/advance', deviceController.advanceStatus);
-router.patch('/devices/:id/activate', deviceController.activate);
-router.patch('/devices/:id/block', deviceController.block);
-router.patch('/devices/:id/lost', deviceController.markLost);
-router.patch('/devices/:id/returned', deviceController.markReturned);
+router.post('/devices',                          generalRateLimiter, requireRole(['quality', 'tenant']),                    deviceController.create);
+router.get('/devices',                           generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.findAll);
+router.get('/devices/resident/:residentId',      generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.findByResidentId);
+router.get('/devices/apartment/:apartmentId',    generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.findByApartmentId);
+router.get('/devices/:id',                       generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.findById);
+router.patch('/devices/:id',                     generalRateLimiter, requireRole(['quality', 'tenant']),                    deviceController.update);
+router.patch('/devices/:id/advance',             generalRateLimiter, requireRole(['quality', 'tenant']),                    deviceController.advanceStatus);
+router.patch('/devices/:id/activate',            generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.activate);
+router.patch('/devices/:id/block',               generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.block);
+router.patch('/devices/:id/lost',                generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.markLost);
+router.patch('/devices/:id/returned',            generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.markReturned);
 
 router.post('/operators', requireRole(['tenant']), operatorController.create);
 router.get('/operators', operatorController.findAll);

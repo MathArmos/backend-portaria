@@ -22,6 +22,11 @@ export interface Device {
     deliverySLADays: number;
     requestedAt: Date;
     estimatedDeliveryAt: Date;
+    beneficiaryName?: string | null;
+    vehiclePlate?: string | null;
+    vehicleBrand?: string | null;
+    vehicleModel?: string | null;
+    vehicleColor?: string | null;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -39,5 +44,14 @@ export type CreateDeviceRepositoryDTO = CreateDeviceDTO & {
 
 export type UpdateDeviceDTO = Partial<Pick<
     Device,
-    'status' | 'deliverySLADays' | 'estimatedDeliveryAt' | 'residentId' | 'apartmentId'
+    | 'status'
+    | 'deliverySLADays'
+    | 'estimatedDeliveryAt'
+    | 'residentId'
+    | 'apartmentId'
+    | 'beneficiaryName'
+    | 'vehiclePlate'
+    | 'vehicleBrand'
+    | 'vehicleModel'
+    | 'vehicleColor'
 >>;

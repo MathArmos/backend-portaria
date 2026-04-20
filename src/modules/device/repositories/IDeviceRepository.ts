@@ -6,6 +6,6 @@ export interface IDeviceRepository {
     findByResidentId(residentId: string, tenantId: string): Promise<Device[]>;
     findByApartmentId(apartmentId: string, tenantId: string): Promise<Device[]>;
     findBySerial(serial: string, tenantId: string): Promise<Device | null>;
-    update(id: string, data: UpdateDeviceDTO): Promise<Device>;
+    update(id: string, tenantId: string, data: UpdateDeviceDTO): Promise<Device>;
     findAll(tenantId: string): Promise<Device[]>;
 }

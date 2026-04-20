@@ -3,6 +3,8 @@ import { createDeviceSchema, updateDeviceSchema } from './schemas/DeviceSchema';
 import DeviceService from '../services/DeviceService';
 import { CreateDeviceDTO, UpdateDeviceDTO } from '../models/Device';
 import { AuthenticatedRequest } from '../../../middlewares/authenticate';
+import { ErrorHandler } from '../../../lib/errors/ErrorHandler';
+import logger from '../../../lib/logger';
 
 class DeviceController {
 
@@ -12,7 +14,7 @@ class DeviceController {
         try {
 
             const { tenantId } = req as AuthenticatedRequest;
-            const validated = await createDeviceSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const validated = await createDeviceSchema.validate(req.body, { abortEarly: false });
             const data = { ...validated, tenantId } as CreateDeviceDTO;
             const device = await this.service.create(data);
 
@@ -27,7 +29,11 @@ class DeviceController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'device_unexpected_error', message: err.message }, 'Unexpected error in DeviceController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -42,10 +48,16 @@ class DeviceController {
         } catch (err: any) {
 
             if (err.message === 'Device not found') {
+                logger.warn({ event: 'device_idor_miss', deviceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Device not found for tenant');
+
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'device_unexpected_error', message: err.message }, 'Unexpected error in DeviceController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -58,7 +70,11 @@ class DeviceController {
             return res.status(200).json(devices);
         } catch (err: any) {
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'device_unexpected_error', message: err.message }, 'Unexpected error in DeviceController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -72,7 +88,11 @@ class DeviceController {
             return res.status(200).json(devices);
         } catch (err: any) {
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'device_unexpected_error', message: err.message }, 'Unexpected error in DeviceController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -86,7 +106,11 @@ class DeviceController {
             return res.status(200).json(devices);
         } catch (err: any) {
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'device_unexpected_error', message: err.message }, 'Unexpected error in DeviceController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -95,7 +119,7 @@ class DeviceController {
 
             const { id } = req.params as { id: string };
             const { tenantId } = req as AuthenticatedRequest;
-            const data = await updateDeviceSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateDeviceDTO;
+            const data = await updateDeviceSchema.validate(req.body, { abortEarly: false }) as UpdateDeviceDTO;
             const device = await this.service.update(id, tenantId, data);
 
             return res.status(200).json(device);
@@ -106,10 +130,16 @@ class DeviceController {
             }
 
             if (err.message === 'Device not found') {
+                logger.warn({ event: 'device_idor_miss', deviceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Device not found for tenant');
+
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'device_unexpected_error', message: err.message }, 'Unexpected error in DeviceController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -124,6 +154,8 @@ class DeviceController {
         } catch (err: any) {
 
             if (err.message === 'Device not found') {
+                logger.warn({ event: 'device_idor_miss', deviceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Device not found for tenant');
+
                 return res.status(404).json({ message: err.message });
             }
 
@@ -131,7 +163,11 @@ class DeviceController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'device_unexpected_error', message: err.message }, 'Unexpected error in DeviceController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -146,6 +182,8 @@ class DeviceController {
         } catch (err: any) {
 
             if (err.message === 'Device not found') {
+                logger.warn({ event: 'device_idor_miss', deviceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Device not found for tenant');
+
                 return res.status(404).json({ message: err.message });
             }
 
@@ -153,7 +191,11 @@ class DeviceController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'device_unexpected_error', message: err.message }, 'Unexpected error in DeviceController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -168,6 +210,8 @@ class DeviceController {
         } catch (err: any) {
 
             if (err.message === 'Device not found') {
+                logger.warn({ event: 'device_idor_miss', deviceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Device not found for tenant');
+
                 return res.status(404).json({ message: err.message });
             }
 
@@ -175,7 +219,11 @@ class DeviceController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'device_unexpected_error', message: err.message }, 'Unexpected error in DeviceController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -190,6 +238,8 @@ class DeviceController {
         } catch (err: any) {
 
             if (err.message === 'Device not found') {
+                logger.warn({ event: 'device_idor_miss', deviceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Device not found for tenant');
+
                 return res.status(404).json({ message: err.message });
             }
 
@@ -197,7 +247,11 @@ class DeviceController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'device_unexpected_error', message: err.message }, 'Unexpected error in DeviceController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -212,6 +266,8 @@ class DeviceController {
         } catch (err: any) {
 
             if (err.message === 'Device not found') {
+                logger.warn({ event: 'device_idor_miss', deviceId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Device not found for tenant');
+
                 return res.status(404).json({ message: err.message });
             }
 
@@ -219,7 +275,11 @@ class DeviceController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'device_unexpected_error', message: err.message }, 'Unexpected error in DeviceController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 }
