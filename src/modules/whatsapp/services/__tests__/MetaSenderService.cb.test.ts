@@ -88,6 +88,7 @@ describe('MetaSenderService — circuit breaker [PROD-CB-06]', () => {
 
   afterAll(() => {
 
+    jest.clearAllTimers();
     jest.useRealTimers();
   });
 

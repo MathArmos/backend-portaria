@@ -68,11 +68,12 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
   let queueStub: { add: jest.Mock };
   let service: MetaWebhookService;
   let controller: MetaWebhookController;
+  let redis: InstanceType<typeof Redis>;
 
   beforeAll(() => {
     process.env.META_APP_SECRET = SECRET;
 
-    const redis = new Redis() as any;
+    redis = new Redis() as any;
 
     // MetaSenderService is only used for rate-limit notifications; stub it out
     const metaSenderStub = {
@@ -85,6 +86,10 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
     service = new MetaWebhookService(redis, metaSenderStub, queueStub as any);
     controller = new MetaWebhookController(service);
     app = buildTestApp({ controller });
+  });
+
+  afterAll(() => {
+    redis.disconnect();
   });
 
   beforeEach(() => {
@@ -183,8 +188,8 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ received: true });
-    // handleIncoming is async-fired after 200; wait briefly for it to settle
-    await new Promise((r) => setTimeout(r, 50));
+    // handleIncoming is async-fired after 200; wait for the promise chain to settle
+    await new Promise<void>((r) => setTimeout(r, 50).unref());
     expect(queueStub.add).toHaveBeenCalledTimes(1);
   });
 
@@ -213,7 +218,7 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
       .send(bodyStr);
 
     // Allow both handleIncoming calls to settle
-    await new Promise((r) => setTimeout(r, 100));
+    await new Promise<void>((r) => setTimeout(r, 100).unref());
 
     // Redis NX should have blocked the second enqueue
     expect(queueStub.add).toHaveBeenCalledTimes(1);

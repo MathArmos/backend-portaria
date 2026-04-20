@@ -96,11 +96,20 @@ function makeService(redis: InstanceType<typeof IORedisMock>) {
 
 const FAKE_NOW = 1_700_000_000_000;
 
+let sharedRedis: InstanceType<typeof IORedisMock>;
+
+beforeAll(async () => {
+  sharedRedis = new IORedisMock();
+});
+
+afterAll(async () => {
+  sharedRedis.disconnect();
+});
+
 beforeEach(async () => {
   jest.useFakeTimers({ now: FAKE_NOW });
   msgCounter = 0;
-  // ioredis-mock instances share global state — flush before each test
-  await new IORedisMock().flushall();
+  await sharedRedis.flushall();
 });
 
 afterEach(() => {
