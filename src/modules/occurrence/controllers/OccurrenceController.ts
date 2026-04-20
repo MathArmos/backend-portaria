@@ -129,7 +129,7 @@ class OccurrenceController {
 
       const { id } = req.params as { id: string };
       const { tenantId } = req as AuthenticatedRequest;
-      const data = await updateOccurrenceSchema.validate(req.body, { abortEarly: false }) as UpdateOccurrenceDTO;
+      const data = await updateOccurrenceSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as UpdateOccurrenceDTO;
       const occurrence = await this.service.update(id, tenantId, data);
 
       return res.status(200).json(occurrence);
