@@ -73,20 +73,70 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
     },
   },
   {
-    name: 'openTagRequestOccurrence',
+    name: 'openControlRequest',
     description:
-      'Opens an occurrence of type SOLICITACAO_TAG when the resident reports a problem with their ' +
-      'access tag or remote control (not working, lost, damaged, etc.). ' +
-      'Use only for access device issues — do not use for other occurrence types.',
+      'Opens a SOLICITACAO_CONTROLE occurrence when the resident requests a new vehicle ' +
+      'remote control or tag. Collect all required fields conversationally before calling. ' +
+      'Confirm the plate number with the resident before submitting. ' +
+      'Do NOT ask for unit or block — already on the resident profile.',
     parameters: {
       type: 'object',
       properties: {
-        reason: {
+        beneficiaryName: {
           type: 'string',
-          description: 'Description of the problem reported by the resident (minimum 5 characters).',
+          description: 'Nome de quem vai usar o controle.',
+        },
+        hasExistingDevice: {
+          type: 'boolean',
+          description: 'Morador já possui controle/tag?',
+        },
+        blockExisting: {
+          type: 'boolean',
+          description: 'Bloquear o dispositivo anterior? false if hasExistingDevice=false.',
+        },
+        vehicleModel: {
+          type: 'string',
+          description: 'Modelo do veículo (ex: Civic, Gol).',
+        },
+        vehicleBrand: {
+          type: 'string',
+          description: 'Marca do veículo (ex: Honda, Volkswagen).',
+        },
+        vehiclePlate: {
+          type: 'string',
+          description: 'Placa do veículo.',
+        },
+        vehicleColor: {
+          type: 'string',
+          description: 'Cor do veículo.',
         },
       },
-      required: ['reason'],
+      required: ['beneficiaryName', 'hasExistingDevice', 'blockExisting', 'vehicleModel', 'vehicleBrand', 'vehiclePlate', 'vehicleColor'],
+    },
+  },
+  {
+    name: 'openPedestrianTagRequest',
+    description:
+      'Opens a SOLICITACAO_TAG_PEDESTRE occurrence when the resident requests a new pedestrian ' +
+      'access tag. Collect all required fields conversationally before calling. ' +
+      'Do NOT ask for unit or block.',
+    parameters: {
+      type: 'object',
+      properties: {
+        beneficiaryName: {
+          type: 'string',
+          description: 'Nome de quem vai usar a tag.',
+        },
+        hasExistingTag: {
+          type: 'boolean',
+          description: 'Morador já possui tag pedestre?',
+        },
+        blockExisting: {
+          type: 'boolean',
+          description: 'Bloquear a tag anterior? false if hasExistingTag=false.',
+        },
+      },
+      required: ['beneficiaryName', 'hasExistingTag', 'blockExisting'],
     },
   },
   {

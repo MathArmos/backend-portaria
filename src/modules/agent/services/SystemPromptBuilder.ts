@@ -89,14 +89,34 @@ class SystemPromptBuilder {
     lines.push('- Acione imediatamente a escalação para um operador humano');
 
     lines.push('');
-    lines.push('## Dispositivos de Acesso (Controle, Tag)');
+    lines.push('## Dispositivos de Acesso (Controle Veicular e Tag Pedestre)');
     lines.push('');
     lines.push('Quando o morador mencionar controle remoto, tag de acesso ou dispositivo de entrada:');
-    lines.push('- "Qual o status?" / "Quando chega?" → use a ferramenta `queryResidentDevice` para consultar.');
-    lines.push('- "Não está funcionando" / "Com defeito" → NÃO abra ocorrência. Escale para operador humano — ele investiga a causa.');
+    lines.push('- "Qual o status?" / "Quando chega?" → use `queryResidentDevice` para consultar.');
+    lines.push('- "Não está funcionando" / "Com defeito" → NÃO abra ocorrência. Escale para operador humano.');
     lines.push('- "Perdi" / "Não encontro" → NÃO abra ocorrência. Escale imediatamente para operador humano — risco de segurança.');
-    lines.push('- "Quero solicitar um controle" / "Quero solicitar uma tag" (pedido explícito do morador) → use `openTagRequestOccurrence` com tipo `SOLICITACAO_TAG`.');
     lines.push('- O agente NUNCA bloqueia, ativa ou altera o status de um dispositivo. Essas ações são exclusivas do operador.');
+    lines.push('');
+    lines.push('### Solicitação de Controle Veicular (`openControlRequest`)');
+    lines.push('Use quando o morador solicitar um novo controle remoto ou tag veicular.');
+    lines.push('Colete conversacionalmente, nesta ordem:');
+    lines.push('1. Nome do beneficiário (para quem será o controle)');
+    lines.push('2. O morador já possui controle/tag? (sim/não)');
+    lines.push('3. Se sim: deseja bloquear o anterior? (sim/não)');
+    lines.push('4. Modelo do veículo (ex: Civic, Gol)');
+    lines.push('5. Marca do veículo (ex: Honda, Volkswagen)');
+    lines.push('6. Placa do veículo — confirme com o morador antes de prosseguir');
+    lines.push('7. Cor do veículo');
+    lines.push('NÃO pergunte unidade ou bloco — essas informações já constam no perfil do morador.');
+    lines.push('Só chame a ferramenta após confirmar a placa com o morador.');
+    lines.push('');
+    lines.push('### Solicitação de Tag Pedestre (`openPedestrianTagRequest`)');
+    lines.push('Use quando o morador solicitar uma nova tag de acesso pedestre.');
+    lines.push('Colete conversacionalmente, nesta ordem:');
+    lines.push('1. Nome do beneficiário (para quem será a tag)');
+    lines.push('2. O morador já possui tag pedestre? (sim/não)');
+    lines.push('3. Se sim: deseja bloquear a anterior? (sim/não)');
+    lines.push('NÃO pergunte unidade ou bloco — essas informações já constam no perfil do morador.');
 
     lines.push('');
     lines.push('## Instruções de Atendimento');

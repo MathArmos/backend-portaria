@@ -75,8 +75,12 @@ class ToolExecutorService {
       return this.queryResidentDevice(context);
     }
 
-    if (toolCall.name === 'openTagRequestOccurrence') {
-      return this.openTagRequestOccurrence(toolCall.input, context);
+    if (toolCall.name === 'openControlRequest') {
+      return this.openControlRequest(toolCall.input, context);
+    }
+
+    if (toolCall.name === 'openPedestrianTagRequest') {
+      return this.openPedestrianTagRequest(toolCall.input, context);
     }
 
     if (toolCall.name === 'queryPendingRequests') {
@@ -279,16 +283,55 @@ class ToolExecutorService {
     };
   }
 
-  private async openTagRequestOccurrence(
+  private async openControlRequest(
     input: Record<string, unknown>,
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
 
-    const { reason } = input;
+    const {
+      beneficiaryName,
+      hasExistingDevice,
+      blockExisting,
+      vehicleModel,
+      vehicleBrand,
+      vehiclePlate,
+      vehicleColor,
+    } = input;
 
-    if (typeof reason !== 'string' || reason.trim().length < 5) {
-      return { success: false, error: 'Required parameter missing or too short: reason (minimum 5 characters).' };
+    // V1 — typeof + maxLength
+    if (typeof beneficiaryName !== 'string' || beneficiaryName.trim().length === 0 || beneficiaryName.length > 100) {
+      return { success: false, error: 'Invalid beneficiaryName: must be a non-empty string up to 100 characters.' };
     }
+
+    if (typeof vehicleModel !== 'string' || vehicleModel.trim().length === 0 || vehicleModel.length > 60) {
+      return { success: false, error: 'Invalid vehicleModel: must be a non-empty string up to 60 characters.' };
+    }
+
+    if (typeof vehicleBrand !== 'string' || vehicleBrand.trim().length === 0 || vehicleBrand.length > 60) {
+      return { success: false, error: 'Invalid vehicleBrand: must be a non-empty string up to 60 characters.' };
+    }
+
+    if (typeof vehicleColor !== 'string' || vehicleColor.trim().length === 0 || vehicleColor.length > 30) {
+      return { success: false, error: 'Invalid vehicleColor: must be a non-empty string up to 30 characters.' };
+    }
+
+    if (typeof hasExistingDevice !== 'boolean' || typeof blockExisting !== 'boolean') {
+      return { success: false, error: 'Missing or invalid required parameters for openControlRequest.' };
+    }
+
+    // V2 — vehiclePlate format (old ABC-1234 or Mercosul ABC1D23)
+    if (typeof vehiclePlate !== 'string' || vehiclePlate.length > 10) {
+      return { success: false, error: 'Invalid vehiclePlate: must be a string up to 10 characters.' };
+    }
+
+    const PLATE_REGEX = /^[A-Z]{3}-?\d{4}$|^[A-Z]{3}\d[A-Z\d]\d{2}$/i;
+
+    if (!PLATE_REGEX.test(vehiclePlate.trim())) {
+      return { success: false, error: 'Invalid vehiclePlate: must match Brazilian plate format (ABC-1234 or ABC1D23).' };
+    }
+
+    // V3 — blockExisting invariant: cannot block a device that doesn't exist
+    const safeBlockExisting = hasExistingDevice ? blockExisting : false;
 
     const { tenantId, condominiumId, residentId } = context;
 
@@ -296,8 +339,8 @@ class ToolExecutorService {
       tenantId,
       condominiumId,
       residentId,
-      type: 'SOLICITACAO_TAG',
-      reason,
+      type: 'SOLICITACAO_CONTROLE',
+      metadata: { beneficiaryName, hasExistingDevice, blockExisting: safeBlockExisting, vehicleModel, vehicleBrand, vehiclePlate: vehiclePlate.trim().toUpperCase(), vehicleColor },
       createdBy: 'AGENT',
     });
 
@@ -305,7 +348,46 @@ class ToolExecutorService {
       success: true,
       data: {
         occurrenceId: occurrence.id,
-        message: 'Occurrence registered. An operator will handle it shortly.',
+        message: 'Solicitação de controle registrada. Um operador irá processar em breve.',
+      },
+    };
+  }
+
+  private async openPedestrianTagRequest(
+    input: Record<string, unknown>,
+    context: ToolExecutionContext,
+  ): Promise<ToolResult> {
+
+    const { beneficiaryName, hasExistingTag, blockExisting } = input;
+
+    // V1 — typeof + maxLength
+    if (typeof beneficiaryName !== 'string' || beneficiaryName.trim().length === 0 || beneficiaryName.length > 100) {
+      return { success: false, error: 'Invalid beneficiaryName: must be a non-empty string up to 100 characters.' };
+    }
+
+    if (typeof hasExistingTag !== 'boolean' || typeof blockExisting !== 'boolean') {
+      return { success: false, error: 'Missing or invalid required parameters for openPedestrianTagRequest.' };
+    }
+
+    // V3 — blockExisting invariant
+    const safeBlockExisting = hasExistingTag ? blockExisting : false;
+
+    const { tenantId, condominiumId, residentId } = context;
+
+    const occurrence = await this.occurrenceService.create({
+      tenantId,
+      condominiumId,
+      residentId,
+      type: 'SOLICITACAO_TAG_PEDESTRE',
+      metadata: { beneficiaryName, hasExistingTag, blockExisting: safeBlockExisting },
+      createdBy: 'AGENT',
+    });
+
+    return {
+      success: true,
+      data: {
+        occurrenceId: occurrence.id,
+        message: 'Solicitação de tag pedestre registrada. Um operador irá processar em breve.',
       },
     };
   }
