@@ -14,7 +14,7 @@ class SituatorWebhookController {
   receiveEvents = async (req: Request, res: Response): Promise<Response> => {
     try {
 
-      const data = await situatorWebhookSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as SituatorWebhookPayload;
+      const data = await situatorWebhookSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as SituatorWebhookPayload;
 
       const expected = Buffer.from(config.situatorWebhookToken);
       const received = Buffer.from(data.token);

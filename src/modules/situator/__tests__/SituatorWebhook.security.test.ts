@@ -10,11 +10,19 @@ jest.mock('../../../lib/logger', () => ({
   },
 }));
 
-jest.mock('../../../lib/errors/ErrorHandler', () => ({
-  ErrorHandler: {
-    handle: jest.fn(),
-  },
-}));
+jest.mock('../../../lib/errors/ErrorHandler', () => {
+  const { ValidationError } = require('yup');
+  const { AppError } = require('../../../lib/errors/AppError');
+  return {
+    ErrorHandler: {
+      handle: jest.fn((err: any, res: any) => {
+        if (err instanceof ValidationError) return res.status(400).json({ error: err.message });
+        if (err instanceof AppError) return res.status(err.statusCode).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
+      }),
+    },
+  };
+});
 
 const mockResponse = () => {
   const res: any = {};
