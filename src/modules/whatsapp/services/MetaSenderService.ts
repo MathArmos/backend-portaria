@@ -78,6 +78,8 @@ class MetaSenderService {
         if (!response.ok) {
 
           responseStatus = response.status;
+          const errorBody = await response.text();
+          logger.error({ to, status: responseStatus, errorBody }, '[MetaSender] Meta API error body');
           throw new Error('[MetaSender] Failed to send message');
         }
       });
