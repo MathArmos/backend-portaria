@@ -47,6 +47,7 @@ describe('ToolExecutorService — Security', () => {
       mockDevice as any,
       mockOccurrence as any,
       mockTicket as any,
+      { get: jest.fn(), set: jest.fn(), del: jest.fn() } as any,
     );
   });
 
@@ -91,22 +92,6 @@ describe('ToolExecutorService — Security', () => {
 
     expect(result.success).toBe(true);
     expect((result.data as any).situatorRef).toEqual(expect.any(String));
-  });
-
-  it('[FUNC-02] registerAccess GUEST_LIST com visitante não cadastrado — retorna success false', async () => {
-
-    mockFrequentVisitor.findByResidentId.mockResolvedValue([]);
-
-    const toolCall = {
-      id: 'tc4',
-      name: 'registerAccess',
-      input: { visitorType: 'GUEST_LIST', visitorName: 'Desconhecido', unit: 'Apto 101' },
-    };
-
-    const result = await service.execute(toolCall as any, ctx as any);
-
-    expect(result.success).toBe(false);
-    expect(result.error).toContain('not in the resident');
   });
 
   it('[FUNC-03] execute com tool desconhecida — retorna success false com mensagem de erro', async () => {

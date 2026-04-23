@@ -95,4 +95,21 @@ describe('SystemPromptBuilder — Security', () => {
 
     expect(prompt).toContain('Guardian');
   });
+
+  it('[CTRL-001] build() — prompt descreve fluxo de initiation com initiateControlRequest', () => {
+
+    const prompt = builder.build(resident as any, condominium as any, null, procedures as any);
+
+    expect(prompt).toContain('initiateControlRequest');
+    expect(prompt).toContain('openControlRequest');
+    expect(prompt).toContain('complete: false');
+    expect(prompt).not.toContain('Placa:');
+  });
+
+  it('[CTRL-002] build() — prompt NÃO contém instrução de coleta sequencial antiga', () => {
+
+    const prompt = builder.build(resident as any, condominium as any, null, procedures as any);
+
+    expect(prompt).not.toContain('Colete conversacionalmente, nesta ordem');
+  });
 });

@@ -96,6 +96,7 @@ describe('ToolExecutorService — LGPD', () => {
       mockDevice as any,
       mockOccurrence as any,
       mockTicket as any,
+      { get: jest.fn(), set: jest.fn(), del: jest.fn() } as any,
     );
   });
 

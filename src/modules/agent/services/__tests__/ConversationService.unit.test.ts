@@ -1,4 +1,5 @@
 import ConversationService from '../ConversationService';
+import { MessageSequence } from '../../models/AgentDTOs';
 
 jest.mock('../../../../lib/logger', () => ({
   __esModule: true,
@@ -67,6 +68,7 @@ function makeService(overrides: Record<string, any> = {}) {
     },
     redis: {
       set: jest.fn().mockResolvedValue('OK'),
+      get: jest.fn().mockResolvedValue(null),
       del: jest.fn().mockResolvedValue(1),
       incr: jest.fn().mockResolvedValue(1),
       expire: jest.fn().mockResolvedValue(1),
@@ -106,6 +108,66 @@ const baseJob = {
   timestamp: Date.now(),
   phoneNumberId: 'phone-123',
 };
+
+describe('ConversationService — Dispatch', () => {
+
+  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
+  afterAll(() => { delete process.env.TENANT_ID; });
+
+  it('[DISP-001] MessageSequence com múltiplas mensagens é despachada sem colapso', async () => {
+
+    const splitJson = JSON.stringify({
+      messages: [
+        { text: 'Olá, Matheus! Vamos solicitar seu controle.' },
+        { text: 'Preencha os campos abaixo:' },
+        { text: '1. Já possui controle/tag? ...' },
+      ],
+      awaitingConfirmation: true,
+    });
+
+    const { service, mocks } = makeService({
+      llmService: {
+        chat: jest.fn()
+          .mockResolvedValueOnce({ stopReason: 'end_turn', text: 'preview', toolCalls: [] })
+          .mockResolvedValue({ stopReason: 'end_turn', text: splitJson, toolCalls: [] }),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    const dispatchArg = (mocks.messageDispatcherService.dispatch as jest.Mock).mock.calls[0][0];
+    const sequence = dispatchArg.sequence as MessageSequence;
+
+    expect(sequence.messages).toHaveLength(3);
+    expect(sequence.awaitingConfirmation).toBe(true);
+  });
+
+  it('[DISP-002] MessageSequence normal com múltiplas mensagens é preservada intacta', async () => {
+
+    const normalJson = JSON.stringify({
+      messages: [
+        { text: 'Olá, Matheus!' },
+        { text: 'Como posso ajudá-lo hoje?' },
+      ],
+      awaitingConfirmation: false,
+    });
+
+    const { service, mocks } = makeService({
+      llmService: {
+        chat: jest.fn()
+          .mockResolvedValueOnce({ stopReason: 'end_turn', text: 'hello', toolCalls: [] })
+          .mockResolvedValue({ stopReason: 'end_turn', text: normalJson, toolCalls: [] }),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    const dispatchArg = (mocks.messageDispatcherService.dispatch as jest.Mock).mock.calls[0][0];
+    const sequence = dispatchArg.sequence as MessageSequence;
+
+    expect(sequence.messages).toHaveLength(2);
+  });
+});
 
 describe('ConversationService — Guards', () => {
 
