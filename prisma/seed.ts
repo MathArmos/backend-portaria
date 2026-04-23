@@ -130,7 +130,7 @@ async function main() {
             condominiumId: condFlores.id,
             name: 'Matheus Ramos',
             unit: '101',
-            phone: '5511999990000',
+            phone: '5544990000001',
         },
         {
             tenantId: tenant.id,
