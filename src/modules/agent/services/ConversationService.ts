@@ -137,6 +137,25 @@ class ConversationService {
       return;
     }
 
+    // Guard: cancellation of active collection flow
+    const CANCEL_KEYWORDS = ['cancela', 'cancelar', 'desiste', 'desistir', 'não quero mais', 'deixa pra lá'];
+    const isCancelIntent = CANCEL_KEYWORDS.some(kw => job.text!.toLowerCase().includes(kw));
+
+    if (isCancelIntent) {
+
+      const ctrlKey = `collection:control:${session.id}`;
+      const tagKey = `collection:tag:${session.id}`;
+      const [ctrlState, tagState] = await Promise.all([this.redis.get(ctrlKey), this.redis.get(tagKey)]);
+
+      if (ctrlState || tagState) {
+
+        await Promise.all([this.redis.del(ctrlKey), this.redis.del(tagKey)]);
+        await this.metaSenderService.sendText(job.from, 'Tudo bem! Solicitação cancelada. Posso ajudar em mais alguma coisa?');
+
+        return;
+      }
+    }
+
     // Keyword escalation — intercept before LLM
     const isKeywordEscalation = ESCALATION_KEYWORDS.some(kw =>
       job.text!.toLowerCase().includes(kw),
@@ -157,7 +176,7 @@ class ConversationService {
         wamid: job.wamid,
         role: 'USER',
         content: job.text,
-        timestamp: BigInt(job.timestamp),
+        timestamp: BigInt(job.timestamp) * 1000n,
       });
 
     } catch (err: unknown) {
@@ -247,6 +266,8 @@ class ConversationService {
 
     let toolRound = 0;
     let toolFailed = false;
+    let bypassLLM = false;
+    let templateSent: 'control' | 'tag' | null = null;
 
     while (llmResponse.stopReason === 'tool_use') {
 
@@ -284,7 +305,14 @@ class ConversationService {
         } as LLMToolResultMessage;
 
         currentMessages.push(toolResultMessage);
+
+        if (result.data?.bypassLLM === true) {
+          bypassLLM = true;
+          templateSent = result.data.sent === 'control_template' ? 'control' : 'tag';
+        }
       }
+
+      if (bypassLLM) break;
 
       try {
 
@@ -305,6 +333,26 @@ class ConversationService {
 
         return;
       }
+    }
+
+    if (bypassLLM && templateSent) {
+
+      const templateText = templateSent === 'control'
+        ? this.buildControlTemplate(resident?.unit ?? '', resident?.name ?? '')
+        : this.buildTagTemplate(resident?.unit ?? '', resident?.name ?? '');
+
+      await this.metaSenderService.sendText(job.from, templateText);
+
+      await this.messageService.create({
+        tenantId,
+        sessionId: session.id,
+        wamid: `assistant-${crypto.randomUUID()}`,
+        role: 'ASSISTANT',
+        content: templateText,
+        timestamp: BigInt(Date.now()),
+      });
+
+      return;
     }
 
     // 8. Guard: must have text after loop
@@ -390,6 +438,38 @@ class ConversationService {
       personality,
       redis: this.redis,
     });
+  }
+
+  private buildControlTemplate(unit: string, name: string): string {
+
+    return [
+      '*Dados identificados:*',
+      `• Apartamento: ${unit}`,
+      `• Solicitante: ${name}`,
+      '',
+      '*Preencha os campos abaixo:*',
+      '1. Já possui controle/tag? (sim/não)',
+      '   Se sim: bloquear o anterior ou manter?',
+      '2. Nome de quem usará o controle/tag:',
+      '3. Modelo do veículo (ex: Civic, Gol):',
+      '4. Marca (ex: Honda, Volkswagen):',
+      '5. Placa:',
+      '6. Cor do veículo:',
+    ].join('\n');
+  }
+
+  private buildTagTemplate(unit: string, name: string): string {
+
+    return [
+      '*Dados identificados:*',
+      `• Apartamento: ${unit}`,
+      `• Solicitante: ${name}`,
+      '',
+      '*Preencha os campos abaixo:*',
+      '1. Já possui tag pedestre? (sim/não)',
+      '   Se sim: bloquear a anterior ou manter?',
+      '2. Nome de quem usará a tag:',
+    ].join('\n');
   }
 
   private resolvePersonality(json: unknown): PersonalityProfile {

@@ -30,6 +30,7 @@ const toolExecutorService = new ToolExecutorService(
   deviceService,
   occurrenceService,
   ticketService,
+  redisConnection,
 );
 
 const conversationService = new ConversationService(

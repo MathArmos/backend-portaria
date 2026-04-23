@@ -1,8 +1,9 @@
+import { Redis } from 'ioredis';
 import { LLMToolCall } from '../models/AgentDTOs';
 import { prisma } from '../../../database/prisma';
 import FrequentVisitorService from '../../frequent-visitor/services/FrequentVisitorService';
 import { ISituatorRepository } from '../../situator/interfaces/ISituatorRepository';
-import { RegisterAccessResult, SituatorCondominiumProcedures, SituatorPersonType } from '../../situator/models/SituatorDTOs';
+import { RegisterAccessResult, SituatorCondominiumProcedures } from '../../situator/models/SituatorDTOs';
 import DeviceService from '../../device/services/DeviceService';
 import OccurrenceService from '../../occurrence/services/OccurrenceService';
 import TicketService from '../../ticket/services/TicketService';
@@ -47,7 +48,6 @@ export function sanitizeToolResult(value: unknown): unknown {
 const EVENT_CODE_MAP: Record<string, string> = {
   VISITOR: 'VISITOR_ENTRY',
   SERVICE_PROVIDER: 'SERVICE_PROVIDER_ENTRY',
-  GUEST_LIST: 'FREQUENT_VISITOR_ENTRY',
   REAL_ESTATE_AGENT: 'REAL_ESTATE_AGENT_ENTRY',
 };
 
@@ -59,16 +59,13 @@ class ToolExecutorService {
     private deviceService: DeviceService,
     private occurrenceService: OccurrenceService,
     private ticketService: TicketService,
+    private redis: Redis,
   ) {}
 
   async execute(toolCall: LLMToolCall, context: ToolExecutionContext): Promise<ToolResult> {
 
     if (toolCall.name === 'registerAccess') {
       return this.registerAccess(toolCall.input, context);
-    }
-
-    if (toolCall.name === 'registerFrequentVisitor') {
-      return this.registerFrequentVisitor(toolCall.input, context);
     }
 
     if (toolCall.name === 'queryResidentDevice') {
@@ -89,6 +86,14 @@ class ToolExecutorService {
 
     if (toolCall.name === 'queryFrequentVisitors') {
       return this.queryFrequentVisitors(context);
+    }
+
+    if (toolCall.name === 'initiateControlRequest') {
+      return this.initiateControlRequest(context);
+    }
+
+    if (toolCall.name === 'initiatePedestrianTagRequest') {
+      return this.initiatePedestrianTagRequest(context);
     }
 
     return { success: false, error: `Unknown tool: ${toolCall.name}` };
@@ -122,24 +127,6 @@ class ToolExecutorService {
       const hourError = this.checkAllowedHours(procedures.realEstateAgentAllowedHours, 'Real estate agents');
       if (hourError) {
         return { success: false, error: hourError };
-      }
-    }
-
-    if (visitorType === 'GUEST_LIST') {
-
-      const visitors = await this.frequentVisitorService.findByResidentId(residentId, tenantId);
-      const normalized = visitorName.toLowerCase();
-      const found = visitors.some(
-        (fv) =>
-          fv.name.toLowerCase() === normalized ||
-          (fv.alias !== null && fv.alias !== undefined && fv.alias.toLowerCase() === normalized),
-      );
-
-      if (!found) {
-        return {
-          success: false,
-          error: `"${visitorName}" is not in the resident's frequent visitor list.`,
-        };
       }
     }
 
@@ -177,50 +164,6 @@ class ToolExecutorService {
         situatorRef: result.situatorRef,
         message: `Access for ${visitorName} registered successfully.`,
       },
-    };
-  }
-
-  private async registerFrequentVisitor(
-    input: Record<string, unknown>,
-    context: ToolExecutionContext,
-  ): Promise<ToolResult> {
-
-    const { name, alias, phone, document } = input;
-
-    if (typeof name !== 'string') {
-      return { success: false, error: 'Missing required parameter: name.' };
-    }
-
-    const { tenantId, residentId, condominiumId } = context;
-
-    const fv = await this.frequentVisitorService.upsertByName({
-      tenantId,
-      residentId,
-      name,
-      alias: typeof alias === 'string' ? alias : undefined,
-      phone: typeof phone === 'string' ? phone : undefined,
-      document: typeof document === 'string' ? document : undefined,
-    });
-
-    try {
-
-      await this.situatorRepository.createPerson(tenantId, context.situatorAccountId ?? condominiumId, {
-        name,
-        personType: SituatorPersonType.VISITOR,
-        integrationId: fv.id,
-        active: true,
-        accessPermission: true,
-        phone: typeof phone === 'string' ? phone : undefined,
-        cpf: typeof document === 'string' ? document : undefined,
-      });
-    } catch (err: unknown) {
-
-      return { success: false, error: 'Serviço temporariamente indisponível. Tente novamente em instantes.' };
-    }
-
-    return {
-      success: true,
-      data: { message: `${name} registered as frequent visitor successfully.` },
     };
   }
 
@@ -288,6 +231,41 @@ class ToolExecutorService {
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
 
+    const REQUIRED = [
+      'beneficiaryName', 'hasExistingDevice', 'blockExisting',
+      'vehicleModel', 'vehicleBrand', 'vehiclePlate', 'vehicleColor',
+    ] as const;
+
+    const key = `collection:control:${context.sessionId}`;
+    const ttl = parseInt(process.env.COLLECTION_TTL_SECONDS ?? '14400', 10);
+    const raw = await this.redis.get(key);
+    const existing: Record<string, unknown> = raw ? JSON.parse(raw) : {};
+
+    const merged: Record<string, unknown> = { ...existing };
+
+    for (const field of REQUIRED) {
+
+      if (input[field] !== undefined) {
+        merged[field] = input[field];
+      }
+    }
+
+    if (merged.hasExistingDevice === false && merged.blockExisting === undefined) {
+      merged.blockExisting = false;
+    }
+
+    await this.redis.set(key, JSON.stringify(merged), 'EX', ttl);
+
+    const missing = REQUIRED.filter((f) => merged[f] === undefined);
+
+    if (missing.length > 0) {
+
+      return {
+        success: true,
+        data: { complete: false, missing, collected: Object.keys(merged) },
+      };
+    }
+
     const {
       beneficiaryName,
       hasExistingDevice,
@@ -296,7 +274,7 @@ class ToolExecutorService {
       vehicleBrand,
       vehiclePlate,
       vehicleColor,
-    } = input;
+    } = merged;
 
     // V1 — typeof + maxLength
     if (typeof beneficiaryName !== 'string' || beneficiaryName.trim().length === 0 || beneficiaryName.length > 100) {
@@ -344,6 +322,8 @@ class ToolExecutorService {
       createdBy: 'AGENT',
     });
 
+    await this.redis.del(key);
+
     return {
       success: true,
       data: {
@@ -358,7 +338,39 @@ class ToolExecutorService {
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
 
-    const { beneficiaryName, hasExistingTag, blockExisting } = input;
+    const REQUIRED = ['beneficiaryName', 'hasExistingTag', 'blockExisting'] as const;
+
+    const key = `collection:tag:${context.sessionId}`;
+    const ttl = parseInt(process.env.COLLECTION_TTL_SECONDS ?? '14400', 10);
+    const raw = await this.redis.get(key);
+    const existing: Record<string, unknown> = raw ? JSON.parse(raw) : {};
+
+    const merged: Record<string, unknown> = { ...existing };
+
+    for (const field of REQUIRED) {
+
+      if (input[field] !== undefined) {
+        merged[field] = input[field];
+      }
+    }
+
+    if (merged.hasExistingTag === false && merged.blockExisting === undefined) {
+      merged.blockExisting = false;
+    }
+
+    await this.redis.set(key, JSON.stringify(merged), 'EX', ttl);
+
+    const missing = REQUIRED.filter((f) => merged[f] === undefined);
+
+    if (missing.length > 0) {
+
+      return {
+        success: true,
+        data: { complete: false, missing, collected: Object.keys(merged) },
+      };
+    }
+
+    const { beneficiaryName, hasExistingTag, blockExisting } = merged;
 
     // V1 — typeof + maxLength
     if (typeof beneficiaryName !== 'string' || beneficiaryName.trim().length === 0 || beneficiaryName.length > 100) {
@@ -382,6 +394,8 @@ class ToolExecutorService {
       metadata: { beneficiaryName, hasExistingTag, blockExisting: safeBlockExisting },
       createdBy: 'AGENT',
     });
+
+    await this.redis.del(key);
 
     return {
       success: true,
@@ -421,6 +435,26 @@ class ToolExecutorService {
       success: true,
       data: { visitors },
     };
+  }
+
+  private async initiateControlRequest(context: ToolExecutionContext): Promise<ToolResult> {
+
+    const key = `collection:control:${context.sessionId}`;
+    const ttl = parseInt(process.env.COLLECTION_TTL_SECONDS ?? '14400', 10);
+
+    await this.redis.set(key, JSON.stringify({}), 'EX', ttl);
+
+    return { success: true, data: { sent: 'control_template', bypassLLM: true } };
+  }
+
+  private async initiatePedestrianTagRequest(context: ToolExecutionContext): Promise<ToolResult> {
+
+    const key = `collection:tag:${context.sessionId}`;
+    const ttl = parseInt(process.env.COLLECTION_TTL_SECONDS ?? '14400', 10);
+
+    await this.redis.set(key, JSON.stringify({}), 'EX', ttl);
+
+    return { success: true, data: { sent: 'tag_template', bypassLLM: true } };
   }
 
   private checkAllowedHours(

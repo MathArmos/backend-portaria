@@ -12,10 +12,10 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
       properties: {
         visitorType: {
           type: 'string',
-          enum: ['VISITOR', 'SERVICE_PROVIDER', 'GUEST_LIST', 'REAL_ESTATE_AGENT'],
+          enum: ['VISITOR', 'SERVICE_PROVIDER', 'REAL_ESTATE_AGENT'],
           description:
             'Tipo do visitante: VISITOR (visita comum), SERVICE_PROVIDER (prestador de serviço), ' +
-            'GUEST_LIST (visitante fixo cadastrado), REAL_ESTATE_AGENT (corretor de imóveis).',
+            'REAL_ESTATE_AGENT (corretor de imóveis).',
         },
         visitorName: {
           type: 'string',
@@ -45,40 +45,37 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
     },
   },
   {
-    name: 'registerFrequentVisitor',
+    name: 'initiateControlRequest',
     description:
-      'Cadastra ou atualiza uma pessoa como visitante frequente do morador (familiar, diarista, ' +
-      'cuidador, etc.). Use quando o morador quiser registrar alguém para visitas recorrentes.',
+      'Inicia o fluxo de solicitação de controle veicular. Chame quando o morador ' +
+      'solicitar um novo controle remoto ou tag veicular. NÃO chame `openControlRequest` diretamente — ' +
+      'chame esta ferramenta primeiro. Ela enviará o formulário ao morador automaticamente.',
     parameters: {
       type: 'object',
-      properties: {
-        name: {
-          type: 'string',
-          description: 'Nome completo do visitante frequente.',
-        },
-        alias: {
-          type: 'string',
-          description: 'Apelido ou forma como o morador se refere à pessoa (ex: "minha mãe", "faxineira").',
-        },
-        phone: {
-          type: 'string',
-          description: 'Número de telefone do visitante. Opcional.',
-        },
-        document: {
-          type: 'string',
-          description: 'CPF ou RG do visitante. Opcional.',
-        },
-      },
-      required: ['name'],
+      properties: {},
+      required: [],
+    },
+  },
+  {
+    name: 'initiatePedestrianTagRequest',
+    description:
+      'Inicia o fluxo de solicitação de tag pedestre. Chame quando o morador solicitar ' +
+      'uma nova tag de acesso pedestre. NÃO chame `openPedestrianTagRequest` diretamente — chame ' +
+      'esta ferramenta primeiro.',
+    parameters: {
+      type: 'object',
+      properties: {},
+      required: [],
     },
   },
   {
     name: 'openControlRequest',
     description:
-      'Opens a SOLICITACAO_CONTROLE occurrence when the resident requests a new vehicle ' +
-      'remote control or tag. Collect all required fields conversationally before calling. ' +
-      'Confirm the plate number with the resident before submitting. ' +
-      'Do NOT ask for unit or block — already on the resident profile.',
+      'Submete campos coletados para a solicitação de controle veicular. Chame com TODOS os campos que ' +
+      'você conseguir extrair da resposta do morador. O sistema mergeia os campos entre turnos e retorna ' +
+      '`complete: false` com `missing: [...]` se ainda faltam campos, ou `complete: true` com ' +
+      '`occurrenceId` quando concluído. Continue chamando a cada nova mensagem com novos campos. ' +
+      'NUNCA informe ao morador que a solicitação foi registrada até receber `occurrenceId` na resposta.',
     parameters: {
       type: 'object',
       properties: {
@@ -117,9 +114,11 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
   {
     name: 'openPedestrianTagRequest',
     description:
-      'Opens a SOLICITACAO_TAG_PEDESTRE occurrence when the resident requests a new pedestrian ' +
-      'access tag. Collect all required fields conversationally before calling. ' +
-      'Do NOT ask for unit or block.',
+      'Submete campos coletados para a solicitação de tag pedestre. Chame com TODOS os campos que ' +
+      'você conseguir extrair da resposta do morador. O sistema mergeia os campos entre turnos e retorna ' +
+      '`complete: false` com `missing: [...]` se ainda faltam campos, ou `complete: true` com ' +
+      '`occurrenceId` quando concluído. Continue chamando a cada nova mensagem com novos campos. ' +
+      'NUNCA informe ao morador que a solicitação foi registrada até receber `occurrenceId` na resposta.',
     parameters: {
       type: 'object',
       properties: {
@@ -156,7 +155,7 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
     name: 'queryFrequentVisitors',
     description:
       'Retorna a lista de visitantes frequentes cadastrados pelo morador atual (familiares, diaristas, cuidadores, etc.). ' +
-      'Use quando o morador mencionar um visitante fixo e for necessário confirmar o cadastro antes de registrar acesso.',
+      'Use quando o morador perguntar sobre seus visitantes cadastrados ou quiser saber quem está na lista.',
     parameters: {
       type: 'object',
       properties: {},
