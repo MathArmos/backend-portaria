@@ -18,8 +18,7 @@ export const WHATSAPP_QUEUE = 'whatsapp-messages';
 const whatsAppQueue = new Queue<WhatsAppJobData>(WHATSAPP_QUEUE, {
   connection: redisConnection,
   defaultJobOptions: {
-    attempts: 3,
-    backoff: { type: 'exponential', delay: 1000 },
+    attempts: 1,
     removeOnComplete: true,
     removeOnFail: {
       count: 100,

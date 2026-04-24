@@ -27,8 +27,10 @@ class MessageDispatcherService {
       console.error('[MessageDispatcher] Failed to send read receipt:', err);
     });
 
-    // Apply maxMessagesPerResponse cap
-    const capped = sequence.messages.slice(0, personality.maxMessagesPerResponse);
+    // Apply maxMessagesPerResponse cap + filter empty texts (defensive guard)
+    const capped = sequence.messages
+      .filter(m => m.text.trim().length > 0)
+      .slice(0, personality.maxMessagesPerResponse);
 
     // Apply total sequence time guard (drop excess if sum > 20s)
     const messages: Array<{ text: string }> = [];
