@@ -69,6 +69,7 @@ function makeService(overrides: Record<string, any> = {}) {
     redis: {
       set: jest.fn().mockResolvedValue('OK'),
       del: jest.fn().mockResolvedValue(1),
+      exists: jest.fn().mockResolvedValue(0),
       incr: jest.fn().mockResolvedValue(1),
       expire: jest.fn().mockResolvedValue(1),
     },
@@ -324,6 +325,7 @@ describe('handleReviewResponse', () => {
       redis: {
         set: jest.fn().mockResolvedValue('OK'),
         del: jest.fn().mockResolvedValue(1),
+        exists: jest.fn().mockResolvedValue(0),
         incr: jest.fn().mockResolvedValue(2),
         expire: jest.fn().mockResolvedValue(1),
       },
@@ -345,6 +347,7 @@ describe('handleReviewResponse', () => {
       redis: {
         set: jest.fn().mockResolvedValue('OK'),
         del: jest.fn().mockResolvedValue(1),
+        exists: jest.fn().mockResolvedValue(0),
         incr: jest.fn().mockResolvedValue(2),
         expire: jest.fn().mockResolvedValue(1),
       },

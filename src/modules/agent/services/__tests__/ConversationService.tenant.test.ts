@@ -106,6 +106,7 @@ function buildConversationService(overrides: Record<string, any> = {}) {
     redis: {
       set: jest.fn().mockResolvedValue('OK'),
       del: jest.fn().mockResolvedValue(1),
+      exists: jest.fn().mockResolvedValue(0),
       incr: jest.fn().mockResolvedValue(1),
       expire: jest.fn().mockResolvedValue(1),
     },
@@ -304,7 +305,7 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
       escalationService: { create: jest.fn().mockResolvedValue({ id: 'esc-1' }), findBySessionId: jest.fn().mockResolvedValue([]), addReview: jest.fn().mockResolvedValue(undefined) },
       messageDispatcherService: { dispatch: jest.fn().mockResolvedValue(undefined) },
       syndicService: { findActiveByPhone: jest.fn().mockResolvedValue([]) },
-      redis: { set: jest.fn().mockResolvedValue('OK'), del: jest.fn().mockResolvedValue(1), incr: jest.fn().mockResolvedValue(1), expire: jest.fn().mockResolvedValue(1) },
+      redis: { set: jest.fn().mockResolvedValue('OK'), del: jest.fn().mockResolvedValue(1), exists: jest.fn().mockResolvedValue(0), incr: jest.fn().mockResolvedValue(1), expire: jest.fn().mockResolvedValue(1) },
       whatsAppQueue: { add: jest.fn().mockResolvedValue(undefined) },
     };
 

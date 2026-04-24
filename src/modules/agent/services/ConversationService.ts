@@ -61,13 +61,26 @@ class ConversationService {
   async processMessage(job: WhatsAppJobData): Promise<void> {
 
     const lockKey = `lock:phone:${job.from}`;
-    const lockTTL = 30;
+    const lockTTL = 120;
 
     const acquired = await this.redis.set(lockKey, job.wamid, 'EX', lockTTL, 'NX');
 
     if (!acquired) {
 
       await this.whatsAppQueue.add(`msg:${job.wamid}`, job, { delay: 1000 });
+
+      return;
+    }
+
+    // Guard: job já processado com sucesso anteriormente
+    const processedKey = `processed:${job.wamid}`;
+    const alreadyProcessed = await this.redis.exists(processedKey);
+
+    if (alreadyProcessed) {
+
+      logger.info({ wamid: job.wamid }, '[ConversationService] Job already processed — skipping');
+
+      await this.redis.del(lockKey);
 
       return;
     }
@@ -242,6 +255,55 @@ class ConversationService {
 
     const currentMessages: LLMMessage[] = [...llmMessages];
 
+    // 6b. Detectar coleta pendente e injetar hint SOMENTE se o template ainda não foi enviado.
+    // Se o último ASSISTANT message contém "Preencha os campos abaixo", o residente já
+    // está ativamente respondendo ao formulário — não interromper o fluxo com o hint.
+    const pendingControlKey = `collection:control:${session.id}`;
+    const pendingTagKey = `collection:tag:${session.id}`;
+    const [hasPendingControl, hasPendingTag, hasDoneControl, hasDoneTag] = await Promise.all([
+      this.redis.exists(pendingControlKey),
+      this.redis.exists(pendingTagKey),
+      this.redis.exists(`${pendingControlKey}:done`),
+      this.redis.exists(`${pendingTagKey}:done`),
+    ]);
+
+    if (hasPendingControl || hasPendingTag) {
+
+      const lastAssistantMsg = [...llmMessages].reverse().find(m => m.role === 'assistant');
+      const templateAlreadySent = lastAssistantMsg?.content?.includes('Preencha os campos abaixo');
+
+      if (!templateAlreadySent) {
+
+        const type = hasPendingControl ? 'controle remoto' : 'tag pedestre';
+
+        currentMessages.push({
+          role: 'user' as const,
+          content: `[SYSTEM_HINT] Há uma solicitação de ${type} em andamento mas o formulário ainda não foi enviado. Cumprimente o morador e pergunte diretamente se deseja continuar a solicitação ou cancelar.`,
+        });
+
+      } else {
+
+        const toolName = hasPendingControl ? 'openControlRequest' : 'openPedestrianTagRequest';
+        const initiatorName = hasPendingControl ? 'initiateControlRequest' : 'initiatePedestrianTagRequest';
+        const type = hasPendingControl ? 'controle veicular' : 'tag pedestre';
+
+        currentMessages.push({
+          role: 'user' as const,
+          content: `[SYSTEM_HINT] O formulário de ${type} já foi enviado. A mensagem do morador contém os dados. Extraia os campos e chame \`${toolName}\` agora. NÃO chame \`${initiatorName}\` — reenviaria o formulário.`,
+        });
+      }
+    }
+
+    if (hasDoneControl || hasDoneTag) {
+
+      const type = hasDoneControl ? 'controle veicular' : 'tag pedestre';
+
+      currentMessages.push({
+        role: 'user' as const,
+        content: `[SYSTEM_HINT] A solicitação de ${type} já foi concluída nesta sessão. Responda com uma despedida curta. NÃO repita protocolo, prazo, taxa ou detalhes da solicitação.`,
+      });
+    }
+
     let llmResponse: LLMResponse;
 
     try {
@@ -341,16 +403,26 @@ class ConversationService {
         ? this.buildControlTemplate(resident?.unit ?? '', resident?.name ?? '')
         : this.buildTagTemplate(resident?.unit ?? '', resident?.name ?? '');
 
+      // Send LLM text first (greeting/context the model generated alongside the tool call)
+      const llmPreamble = llmResponse.text?.trim();
+      if (llmPreamble) {
+        await this.metaSenderService.sendText(job.from, llmPreamble);
+      }
+
       await this.metaSenderService.sendText(job.from, templateText);
+
+      const persistedContent = llmPreamble ? `${llmPreamble}\n\n${templateText}` : templateText;
 
       await this.messageService.create({
         tenantId,
         sessionId: session.id,
         wamid: `assistant-${crypto.randomUUID()}`,
         role: 'ASSISTANT',
-        content: templateText,
+        content: persistedContent,
         timestamp: BigInt(Date.now()),
       });
+
+      await this.redis.set(`processed:${job.wamid}`, '1', 'EX', 86400);
 
       return;
     }
@@ -369,6 +441,7 @@ class ConversationService {
     }
 
     // 9. Final LLM call with structured output (MessageSequence JSON)
+    // Tools are NOT passed here: this call must return JSON, not trigger more tool calls.
     let finalResponse: LLMResponse;
 
     try {
@@ -376,7 +449,7 @@ class ConversationService {
       finalResponse = await this.llmService.chat(
         systemPrompt,
         currentMessages,
-        AGENT_TOOLS,
+        undefined,
         { responseFormat: MESSAGE_SEQUENCE_JSON_SCHEMA },
       );
     } catch (err: unknown) {
@@ -409,6 +482,13 @@ class ConversationService {
         throw new Error('empty sequence');
       }
 
+      // Filter out empty/whitespace-only messages (LLM may emit padding entries)
+      parsed.messages = parsed.messages.filter(m => m.text.trim().length > 0);
+
+      if (!parsed.messages.length) {
+        throw new Error('all messages empty after filtering');
+      }
+
       sequence = parsed;
 
     } catch {
@@ -438,6 +518,8 @@ class ConversationService {
       personality,
       redis: this.redis,
     });
+
+    await this.redis.set(`processed:${job.wamid}`, '1', 'EX', 86400);
   }
 
   private buildControlTemplate(unit: string, name: string): string {

@@ -70,6 +70,7 @@ function makeService(overrides: Record<string, any> = {}) {
       set: jest.fn().mockResolvedValue('OK'),
       get: jest.fn().mockResolvedValue(null),
       del: jest.fn().mockResolvedValue(1),
+      exists: jest.fn().mockResolvedValue(0),
       incr: jest.fn().mockResolvedValue(1),
       expire: jest.fn().mockResolvedValue(1),
     },
@@ -221,7 +222,7 @@ describe('ConversationService — Guards', () => {
 
     await service.processMessage(baseJob as any);
 
-    expect(mocks.redis.set).toHaveBeenCalledWith('lock:phone:5511999', 'wamid-1', 'EX', 30, 'NX');
+    expect(mocks.redis.set).toHaveBeenCalledWith('lock:phone:5511999', 'wamid-1', 'EX', 120, 'NX');
   });
 
   it('[GUARD-05] redis.del chamado no finally mesmo quando sessionService lança erro', async () => {

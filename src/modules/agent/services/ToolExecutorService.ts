@@ -323,6 +323,7 @@ class ToolExecutorService {
     });
 
     await this.redis.del(key);
+    await this.redis.set(`${key}:done`, '1', 'EX', 1800);
 
     return {
       success: true,
@@ -396,6 +397,7 @@ class ToolExecutorService {
     });
 
     await this.redis.del(key);
+    await this.redis.set(`${key}:done`, '1', 'EX', 1800);
 
     return {
       success: true,
