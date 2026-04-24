@@ -49,7 +49,9 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
     description:
       'Inicia o fluxo de solicitação de controle veicular. Chame quando o morador ' +
       'solicitar um novo controle remoto ou tag veicular. NÃO chame `openControlRequest` diretamente — ' +
-      'chame esta ferramenta primeiro. Ela enviará o formulário ao morador automaticamente.',
+      'chame esta ferramenta primeiro. Ela enviará o formulário ao morador automaticamente. ' +
+      'NÃO chame se o morador apenas perguntar sobre dispositivo existente (status, prazo, defeito) — ' +
+      'use queryResidentDevice nesses casos. NÃO chame mais de uma vez por solicitação.',
     parameters: {
       type: 'object',
       properties: {},
@@ -61,7 +63,9 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
     description:
       'Inicia o fluxo de solicitação de tag pedestre. Chame quando o morador solicitar ' +
       'uma nova tag de acesso pedestre. NÃO chame `openPedestrianTagRequest` diretamente — chame ' +
-      'esta ferramenta primeiro.',
+      'esta ferramenta primeiro. ' +
+      'NÃO chame se o morador apenas perguntar sobre tag existente (status, prazo, defeito). ' +
+      'NÃO chame mais de uma vez por solicitação.',
     parameters: {
       type: 'object',
       properties: {},
@@ -75,7 +79,8 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
       'você conseguir extrair da resposta do morador. O sistema mergeia os campos entre turnos e retorna ' +
       '`complete: false` com `missing: [...]` se ainda faltam campos, ou `complete: true` com ' +
       '`occurrenceId` quando concluído. Continue chamando a cada nova mensagem com novos campos. ' +
-      'NUNCA informe ao morador que a solicitação foi registrada até receber `occurrenceId` na resposta.',
+      'NUNCA informe ao morador que a solicitação foi registrada até receber `occurrenceId` na resposta. ' +
+      'NÃO chame se `initiateControlRequest` ainda não foi chamada nesta sessão.',
     parameters: {
       type: 'object',
       properties: {
@@ -108,7 +113,7 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
           description: 'Cor do veículo.',
         },
       },
-      required: ['beneficiaryName', 'hasExistingDevice', 'blockExisting', 'vehicleModel', 'vehicleBrand', 'vehiclePlate', 'vehicleColor'],
+      required: [],
     },
   },
   {
@@ -118,7 +123,8 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
       'você conseguir extrair da resposta do morador. O sistema mergeia os campos entre turnos e retorna ' +
       '`complete: false` com `missing: [...]` se ainda faltam campos, ou `complete: true` com ' +
       '`occurrenceId` quando concluído. Continue chamando a cada nova mensagem com novos campos. ' +
-      'NUNCA informe ao morador que a solicitação foi registrada até receber `occurrenceId` na resposta.',
+      'NUNCA informe ao morador que a solicitação foi registrada até receber `occurrenceId` na resposta. ' +
+      'NÃO chame se `initiatePedestrianTagRequest` ainda não foi chamada nesta sessão.',
     parameters: {
       type: 'object',
       properties: {
@@ -135,7 +141,7 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
           description: 'Bloquear a tag anterior? false if hasExistingTag=false.',
         },
       },
-      required: ['beneficiaryName', 'hasExistingTag', 'blockExisting'],
+      required: [],
     },
   },
   {

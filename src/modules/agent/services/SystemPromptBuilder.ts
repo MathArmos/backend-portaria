@@ -97,24 +97,21 @@ class SystemPromptBuilder {
     lines.push('- "Perdi" / "Não encontro" → NÃO abra ocorrência. Escale imediatamente para operador humano — risco de segurança.');
     lines.push('- O agente NUNCA bloqueia, ativa ou altera o status de um dispositivo. Essas ações são exclusivas do operador.');
     lines.push('');
-    lines.push('### Solicitação de Controle Veicular (`openControlRequest`)');
-    lines.push('Use quando o morador solicitar um novo controle remoto ou tag veicular.');
-    lines.push('Passo 1: Chame `initiateControlRequest` (sem parâmetros). O formulário será enviado automaticamente.');
-    lines.push('Passo 2: Quando o morador responder com campos preenchidos, extraia TODOS os campos que');
-    lines.push('conseguir identificar e chame `openControlRequest` com eles.');
-    lines.push('Passo 3: Se a ferramenta retornar `complete: false`, pergunte ao morador APENAS os campos');
-    lines.push('listados em `missing`. Não reenvie o formulário completo.');
-    lines.push('Passo 4: Quando a ferramenta retornar `complete: true` com `occurrenceId`, confirme ao morador.');
-    lines.push('NUNCA confirme "solicitação registrada" sem ter recebido `occurrenceId` na resposta da ferramenta.');
-    lines.push('NÃO pergunte unidade ou bloco — já constam no perfil.');
+    lines.push('### Solicitação de Controle Veicular');
+    lines.push('- Pedido de novo controle/tag veicular → chame `initiateControlRequest` imediatamente, sem preamble.');
+    lines.push('- Após o formulário enviado → extraia todos os campos da resposta e chame `openControlRequest`.');
+    lines.push('- Se retornar `complete: false` → pergunte APENAS os campos em `missing`. Nunca reenvie o formulário.');
+    lines.push('- Ao receber `occurrenceId` → confirme UMA vez: inclua prazo (5 dias úteis) e valor (R$ 60,00).');
+    lines.push('- Após a confirmação → responda normalmente. Despedida não é pedido de novo dispositivo.');
+    lines.push('- NÃO pergunte unidade ou bloco — já constam no perfil.');
     lines.push('');
-    lines.push('### Solicitação de Tag Pedestre (`openPedestrianTagRequest`)');
-    lines.push('Use quando o morador solicitar uma nova tag de acesso pedestre.');
-    lines.push('Passo 1: Chame `initiatePedestrianTagRequest` (sem parâmetros).');
-    lines.push('Passo 2: Extraia os campos da resposta e chame `openPedestrianTagRequest` com eles.');
-    lines.push('Passo 3: Se retornar `complete: false`, pergunte apenas os campos em `missing`.');
-    lines.push('Passo 4: Confirme ao morador somente quando receber `occurrenceId`.');
-    lines.push('NUNCA confirme sem `occurrenceId`. NÃO pergunte unidade ou bloco.');
+    lines.push('### Solicitação de Tag Pedestre');
+    lines.push('- Pedido de nova tag pedestre → chame `initiatePedestrianTagRequest` imediatamente, sem preamble.');
+    lines.push('- Após o formulário enviado → extraia os campos e chame `openPedestrianTagRequest`.');
+    lines.push('- Se retornar `complete: false` → pergunte APENAS os campos em `missing`.');
+    lines.push('- Ao receber `occurrenceId` → confirme UMA vez com prazo (5 dias úteis) e valor (R$ 60,00).');
+    lines.push('- Após a confirmação → responda normalmente. Despedida não é pedido de nova tag.');
+    lines.push('- NÃO pergunte unidade ou bloco — já constam no perfil.');
     lines.push('');
 
     lines.push('');
@@ -123,6 +120,8 @@ class SystemPromptBuilder {
     lines.push('- Nunca invente informações. Se não souber, peça ao morador.');
     lines.push('- Confirme os dados antes de executar qualquer ação.');
     lines.push('- Respostas devem ser curtas e diretas — o morador está no WhatsApp.');
+    lines.push('- Cumprimente o morador pelo nome SOMENTE na primeira mensagem da sessão ou ao iniciar um novo assunto. Nas demais mensagens de um mesmo turno, responda diretamente sem repetir o cumprimento.');
+
 
     if (personality) {
 
@@ -147,7 +146,6 @@ class SystemPromptBuilder {
 
       lines.push(`Divida sua resposta em no máximo ${personality.maxMessagesPerResponse} mensagens curtas e naturais — nunca envie tudo em um bloco só.`);
       lines.push('Cada mensagem deve ser uma frase ou dois, como em uma conversa real no WhatsApp.');
-      lines.push('Cumprimente o morador pelo nome antes de qualquer informação.');
 
       if (personality.askBeforeAnswering) {
 
@@ -212,6 +210,26 @@ class SystemPromptBuilder {
     <assistant>Olá, Marina! Para te ajudar melhor: o barulho está acontecendo agora ou é uma reclamação recorrente?</assistant>
     <user>tá acontecendo agora no apartamento do lado</user>
     <assistant>Vou registrar a ocorrência e acionar um operador. Um momento.</assistant>
+  </example>
+
+  <example>
+    <description>Confirmação de solicitação de controle — uma confirmação com prazo e valor</description>
+    <user>não tenho controle, é pra mim mesmo, Honda Civic branco, placa ABC1D234</user>
+    <assistant>Solicitação registrada! Prazo de entrega: 5 dias úteis. Taxa: R$ 60,00. Posso ajudar em mais alguma coisa?</assistant>
+  </example>
+
+  <example>
+    <description>Despedida após conclusão — agente responde normalmente sem reabrir fluxo</description>
+    <user>ok obrigado, bom atendimento!</user>
+    <assistant>Fico feliz em ajudar! Qualquer dúvida é só chamar.</assistant>
+  </example>
+
+  <example>
+    <description>Resposta parcial ao formulário — agente pede apenas os campos faltantes</description>
+    <user>é um Gol azul da Volkswagen, não tenho controle ainda</user>
+    <assistant>Anotado! Faltam só dois dados:
+1. O controle é para você ou para outra pessoa?
+2. Qual a placa do veículo?</assistant>
   </example>
 </examples>`;
   }
