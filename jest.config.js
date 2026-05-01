@@ -6,6 +6,7 @@ module.exports = {
   moduleFileExtensions: ['ts', 'js'],
   setupFiles: ['<rootDir>/src/__tests__/env.ts'],
   setupFilesAfterEnv: ['<rootDir>/src/__tests__/setup.ts'],
+  forceExit: true,
   transform: {
     '^.+\.ts$': ['ts-jest', {
       tsconfig: {

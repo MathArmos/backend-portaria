@@ -1,11 +1,10 @@
 import { Resident } from '../../resident/models/Resident';
 import { Condominium } from '../../condominium/models/Condominium';
 import { CondominiumRules } from '../../condominium/models/CondominiumRules';
-import { SituatorCondominiumProcedures } from '../../situator/models/SituatorDTOs';
+import { SituatorCondominiumProcedures } from '../../condominium/models/CondominiumProcedures';
 import { PersonalityProfile } from '../models/AgentDTOs';
 import { SyndicRole } from '../../syndic/models/Syndic';
-
-const MAX_FAQ_CHARS = parseInt(process.env.LLM_MAX_FAQ_CHARS ?? '2000', 10);
+import logger from '../../../lib/logger';
 
 class SystemPromptBuilder {
 
@@ -51,6 +50,7 @@ class SystemPromptBuilder {
         lines.push(`- Máximo de visitantes simultâneos: ${rules.maxSimultaneousVisitors}`);
       }
 
+      // customProcedures: imperative rules the agent MUST obey; faqContent: Q&A the agent cites
       if (rules.customProcedures) {
         lines.push('- Procedimentos especiais:');
         lines.push('<procedures>');
@@ -59,12 +59,27 @@ class SystemPromptBuilder {
       }
     }
 
+    lines.push('');
+    lines.push('## FAQ da Plataforma');
+    lines.push('<faq>');
+    lines.push(this.buildPlatformFaq());
+    lines.push('</faq>');
+
     if (rules?.faqContent) {
+
+      const maxFaqChars = parseInt(process.env.LLM_MAX_FAQ_CHARS ?? '2000', 10);
+
+      if (rules.faqContent.length > maxFaqChars) {
+        logger.warn(
+          { condominiumId: rules.condominiumId, originalChars: rules.faqContent.length, capChars: maxFaqChars },
+          '[SystemPromptBuilder] faqContent truncated',
+        );
+      }
 
       lines.push('');
       lines.push('## Conhecimento do Condomínio');
       lines.push('<faq>');
-      lines.push(rules.faqContent.slice(0, MAX_FAQ_CHARS));
+      lines.push(rules.faqContent.slice(0, maxFaqChars));
       lines.push('</faq>');
     }
 
@@ -232,6 +247,40 @@ class SystemPromptBuilder {
 2. Qual a placa do veículo?</assistant>
   </example>
 </examples>`;
+  }
+
+  private buildPlatformFaq(): string {
+    return [
+      'P1 — Como faço para autorizar a entrada de uma visita?',
+      'O morador pode autorizar a entrada pelo app da portaria, informando o nome completo do visitante e o período de liberação. Também pode encaminhar pelo WhatsApp o nome completo do visitante e o período de liberação desejado.',
+      '',
+      'P2 — Esqueci minha senha do app / Não consigo acessar o app. O que devo fazer?',
+      'Entre em contato com o WhatsApp da portaria detalhando o problema. Se possível, encaminhe um print da tela com o erro e confirme o número de telefone e o e-mail utilizados no cadastro. O operador irá orientar os passos para a recuperação do acesso.',
+      '',
+      'P3 — Como recebo encomendas e correspondências?',
+      'Nos condomínios com armário inteligente, a entrega é direcionada ao armário e o morador é notificado pelo WhatsApp com o número da porta. Em casos que exijam código de retirada, informar a portaria com antecedência via WhatsApp. Correspondências são recebidas pelo zelador e depositadas no escaninho do morador para retirada.',
+      '',
+      'P4 — Posso autorizar entrada de prestador de serviço (diarista, técnico, prestador)?',
+      'Sim. Informe: nome completo do prestador, documento (CPF ou RG), telefone para contato e período de liberação. Pode cadastrar pelo app da portaria ou encaminhar os dados via WhatsApp.',
+      '',
+      'P5 — Como reservo o salão de festas / área de lazer?',
+      'A reserva é feita diretamente com a administradora do condomínio. Com a reserva confirmada, o morador pode cadastrar os convidados pelo app da portaria (nome completo e período de liberação) ou encaminhar a lista via WhatsApp, informando nomes, horário de início e local do evento.',
+      '',
+      'P6 — Por onde é feito o pagamento dos controles / Tags veiculares / Tags pedestres?',
+      'Na maioria dos condomínios, a cobrança é feita pelo boleto do condomínio. Há casos em que o pagamento é via Pix. O operador confirma o meio de pagamento correto durante o atendimento.',
+      '',
+      'P7 — Há barulho / perturbação no condomínio. O que devo fazer?',
+      'Relate à portaria via WhatsApp ou interfone, informando o local e o tipo de perturbação. Informe também o síndico. A portaria tomará as providências conforme o regulamento interno, podendo incluir advertência verbal e registro de ocorrência.',
+      '',
+      'P8 — Como aciono manutenção para áreas comuns (elevador, portão, iluminação)?',
+      'Informe o problema à portaria via WhatsApp com descrição clara e, se possível, um vídeo do defeito e local. A portaria registrará e encaminhará ao responsável pela manutenção. Formalize também a informação ao síndico.',
+      '',
+      'P9 — Posso receber prestadores fora do horário permitido?',
+      'Não. O morador deve entrar em contato com o síndico para validar a exceção. Com a autorização do síndico, a portaria realiza a liberação. Exceção: serviços emergenciais (chaveiro, encanador, elétrica essencial, chuveiro, mecânico, internet) são permitidos fora do horário, desde que o morador informe o síndico formalizando a vinda do prestador.',
+      '',
+      'P10 — Como atualizo meus dados ou incluo um morador autorizado no meu apartamento?',
+      'Entre em contato com a portaria via WhatsApp informando: nome completo, documento (CPF ou RG), telefone para contato e data de nascimento do novo morador. O cadastro facial será realizado conforme o procedimento do condomínio.',
+    ].join('\n');
   }
 
 }

@@ -1,5 +1,6 @@
 import ConversationService from '../ConversationService';
 import { MessageSequence } from '../../models/AgentDTOs';
+import { DEFAULT_PROCEDURES } from '../../../condominium/services/CondominiumRulesService';
 
 jest.mock('../../../../lib/logger', () => ({
   __esModule: true,
@@ -26,9 +27,7 @@ function makeService(overrides: Record<string, any> = {}) {
     },
     condominiumRulesService: {
       findByCondominiumId: jest.fn().mockRejectedValue(new Error('not configured')),
-    },
-    situatorService: {
-      getCondominiumProcedures: jest.fn().mockRejectedValue(new Error('unavailable')),
+      buildProceduresForPrompt: jest.fn().mockResolvedValue(DEFAULT_PROCEDURES),
     },
     sessionService: {
       findOpenByPhone: jest.fn().mockResolvedValue({ id: 's1', status: 'ACTIVE' }),
@@ -84,7 +83,6 @@ function makeService(overrides: Record<string, any> = {}) {
     mocks.residentService as any,
     mocks.condominiumService as any,
     mocks.condominiumRulesService as any,
-    mocks.situatorService as any,
     mocks.sessionService as any,
     mocks.messageService as any,
     mocks.metaSenderService as any,

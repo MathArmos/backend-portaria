@@ -1,5 +1,16 @@
 import { ICondominiumRulesRepository } from "../repositories/ICondominiumRules"
 import { CondominiumRules, CreateCondominiumRulesDTO, UpdateCondominiumRulesDTO } from "../models/CondominiumRules"
+import { SituatorCondominiumProcedures } from "../models/CondominiumProcedures"
+
+export const DEFAULT_PROCEDURES: SituatorCondominiumProcedures = {
+    requiresVisitorDocument: false,
+    requiresProviderDocument: true,
+    allowsRemoteAuthorization: true,
+    maxSimultaneousVisitors: null,
+    customProcedures: null,
+    serviceProviderAllowedHours: { start: '08:00', end: '18:00' },
+    realEstateAgentAllowedHours: { start: '09:00', end: '17:00' },
+};
 
 class CondominiumRulesService {
 
@@ -51,6 +62,31 @@ class CondominiumRulesService {
         }
 
         return existing;
+    }
+
+    async buildProceduresForPrompt(
+        _tenantId: string,
+        condominiumId: string,
+    ): Promise<SituatorCondominiumProcedures> {
+
+        const rules = await this.repository.findByCondominiumId(condominiumId);
+
+        const isHoursShape = (v: unknown): v is { start: string; end: string } =>
+            typeof v === 'object' && v !== null && 'start' in v && 'end' in v;
+
+        return {
+            requiresVisitorDocument:    rules?.requiresVisitorDocument    ?? DEFAULT_PROCEDURES.requiresVisitorDocument,
+            requiresProviderDocument:   rules?.requiresProviderDocument   ?? DEFAULT_PROCEDURES.requiresProviderDocument,
+            allowsRemoteAuthorization:  rules?.allowsRemoteAuthorization  ?? DEFAULT_PROCEDURES.allowsRemoteAuthorization,
+            maxSimultaneousVisitors:    rules?.maxSimultaneousVisitors     ?? DEFAULT_PROCEDURES.maxSimultaneousVisitors,
+            customProcedures:           rules?.customProcedures            ?? DEFAULT_PROCEDURES.customProcedures,
+            serviceProviderAllowedHours: isHoursShape(rules?.serviceProviderHours)
+                ? rules!.serviceProviderHours as { start: string; end: string }
+                : DEFAULT_PROCEDURES.serviceProviderAllowedHours,
+            realEstateAgentAllowedHours: isHoursShape(rules?.realEstateAgentHours)
+                ? rules!.realEstateAgentHours as { start: string; end: string }
+                : DEFAULT_PROCEDURES.realEstateAgentAllowedHours,
+        };
     }
 
 }

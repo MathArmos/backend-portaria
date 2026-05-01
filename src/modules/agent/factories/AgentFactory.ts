@@ -2,7 +2,7 @@ import { residentService } from '../../resident/factories/ResidentFactory';
 import { condominiumService, condominiumRulesService } from '../../condominium/factories/CondominiumFactories';
 import { sessionService } from '../../session/factories/SessionFactory';
 import { messageService } from '../../message/factories/MessageFactory';
-import { makeSituatorRepository, makeSituatorService } from '../../situator/factories/SituatorFactory';
+import { makeSituatorRepository } from '../../situator/factories/SituatorFactory';
 import { frequentVisitorService } from '../../frequent-visitor/factories/FrequentVisitorFactory';
 import { escalationService } from '../../escalation/factories/EscalationFactory';
 import { deviceService } from '../../device/factories/DeviceFactory';
@@ -19,7 +19,6 @@ import OpenAIService from '../services/OpenAIService';
 import ToolExecutorService from '../services/ToolExecutorService';
 
 const situatorRepository = makeSituatorRepository();
-const situatorService = makeSituatorService();
 const metaSenderService = new MetaSenderService();
 const systemPromptBuilder = new SystemPromptBuilder();
 const llmService = new OpenAIService();
@@ -37,7 +36,6 @@ const conversationService = new ConversationService(
   residentService,
   condominiumService,
   condominiumRulesService,
-  situatorService,
   sessionService,
   messageService,
   metaSenderService,

@@ -7,7 +7,11 @@
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "jest",
+    "test": "jest --runInBand",
+    "test:unit": "jest --runInBand --testPathPatterns=\"(unit|validation|CircuitBreaker|procedures)\"",
+    "test:agent": "jest --runInBand --testPathPatterns=\"(SystemPromptBuilder|ConversationService|ToolExecutorService)\"",
+    "test:security": "jest --runInBand --testPathPatterns=\"(security|tenant|hmac|ratelimit)\"",
+    "test:integration": "jest --runInBand --testPathPatterns=\"(integration|cb|lgpd|smoke)\"",
     "setup:webhook": "ts-node-dev --transpile-only scripts/setup-situator-webhook.ts",
     "seed": "ts-node --transpile-only prisma/seed.ts",
     "dev:reset-session": "ts-node --transpile-only scripts/reset-session.ts"

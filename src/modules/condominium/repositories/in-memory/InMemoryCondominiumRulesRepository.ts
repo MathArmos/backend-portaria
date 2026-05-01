@@ -15,6 +15,8 @@ class InMemoryCondominiumRulesRepository implements ICondominiumRulesRepository 
             maxSimultaneousVisitors: data.maxSimultaneousVisitors ?? null,
             customProcedures: data.customProcedures ?? null,
             faqContent: data.faqContent ?? null,
+            serviceProviderHours: data.serviceProviderHours ?? null,
+            realEstateAgentHours: data.realEstateAgentHours ?? null,
             createdAt: new Date(),
             updatedAt: new Date(),
         };

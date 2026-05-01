@@ -73,6 +73,7 @@ async function main() {
             allowsRemoteAuthorization: true,
             maxSimultaneousVisitors: 3,
             customProcedures: 'Portaria funciona 24h. Prestadores devem aguardar na guarita.',
+            serviceProviderHours: { start: '07:00', end: '20:00' },
             faqContent: [
                 'P: Posso liberar visitante pelo WhatsApp?',
                 'R: Sim, é só me informar o nome e horário de chegada.',
@@ -120,6 +121,101 @@ async function main() {
     });
 
     console.log(`✅ Condomínio: ${condCentral.name}`);
+
+    // -------------------------------------------------------
+    // CONDOMINIUM 3 — Residencial Exemplo
+    // -------------------------------------------------------
+    const condExemplo = await prisma.condominium.upsert({
+        where: { id: 'cond-exemplo-001' },
+        update: {},
+        create: {
+            id: 'cond-exemplo-001',
+            tenantId: tenant.id,
+            name: 'Residencial Exemplo',
+            address: 'Rua das Acácias, 100 — Centro',
+            situatorAccountId: null,
+            active: true,
+        },
+    });
+
+    await prisma.condominiumRules.upsert({
+        where: { condominiumId: condExemplo.id },
+        update: {},
+        create: {
+            tenantId: tenant.id,
+            condominiumId: condExemplo.id,
+            requiresVisitorDocument: false,
+            requiresProviderDocument: true,
+            allowsRemoteAuthorization: true,
+            maxSimultaneousVisitors: null,
+            serviceProviderHours: { start: '08:00', end: '16:30' },
+            faqContent: null,
+            customProcedures: [
+                'Condomínio Residencial Exemplo — Rua das Acácias, 100 — Centro',
+                '80 apartamentos | Portaria 24h/7d',
+                '',
+                'ACESSO DE VISITANTES',
+                '- Se houver autorização prévia cadastrada: liberar portão e registrar acesso.',
+                '- Se NÃO houver autorização prévia: notificar morador via WhatsApp com nome do visitante e solicitar confirmação (SIM/NÃO).',
+                '- Se morador responder SIM: liberar portão e registrar acesso com horário.',
+                '- Se morador responder NÃO ou sem resposta em 2 minutos: negar acesso e orientar visitante a contatar o morador diretamente.',
+                '- O morador pode cadastrar visitantes com antecedência pelo app ou enviando nome completo e período de liberação via WhatsApp.',
+                '',
+                'ACESSO DE PRESTADORES DE SERVIÇO',
+                '- Horário padrão: 08:00 às 11:30 e 13:00 às 16:30 (tolerância de 30 minutos).',
+                '- Verificar autorizações cadastradas pelo morador. Se autorizado: liberar com registro de horário de entrada e saída.',
+                '- Se NÃO autorizado: notificar morador via WhatsApp para confirmar em tempo real. Sem confirmação: negar acesso.',
+                '',
+                'PRESTADORES FORA DO HORÁRIO PADRÃO',
+                '- Acesso NÃO é permitido fora do horário, exceto:',
+                '  a) Autorização do síndico Ricardo — (44) 90000-0001: morador contata síndico, síndico autoriza e comunica à portaria.',
+                '  b) Serviços emergenciais: chaveiro, encanador, internet, chuveiro, mecânico, elétrica essencial.',
+                '     Nesses casos: permitido fora do horário, desde que o morador informe o síndico formalizando a vinda do prestador.',
+                '',
+                'SERVIÇOS EM ÁREAS COMUNS',
+                '- Todo prestador que acesse áreas comuns deve ser acompanhado pela zeladora Marta — (44) 90000-0002.',
+                '- Disponibilidade da zeladora: 08:00–11:30 e 13:00–16:30.',
+                '',
+                'ENCOMENDAS',
+                '- Prioridade: armário inteligente. Notificar morador via WhatsApp com número da porta.',
+                '- Em casos que exijam código de retirada: morador deve informar à portaria com antecedência via WhatsApp.',
+                '- Se armário indisponível: notificar morador para retirada ou autorização de pessoa de confiança.',
+                '- ATENÇÃO: zeladora Marta NÃO recebe encomendas.',
+                '- Correspondências: recebidas pelo zelador e depositadas no escaninho do morador.',
+                '',
+                'TECNOLOGIA DE ACESSO',
+                '- Facial: cadastro liberado para novos moradores e visitantes autorizados. Seguir procedimento do condomínio.',
+                '- Controle Nice: valor R$ 60,00, cobrado via boleto do condomínio.',
+                '',
+                'RESERVAS DE ÁREAS COMUNS',
+                '- Áreas comuns no térreo. Reservas feitas com a administradora Exemplo — (44) 3000-0003 (WhatsApp disponível).',
+                '- Com reserva confirmada: morador cadastra convidados pelo app ou encaminha lista via WhatsApp com nomes, horário e local.',
+                '',
+                'REGISTRO DE OCORRÊNCIAS',
+                '- Registrar: data, hora, unidade reclamante e descrição.',
+                '- Orientar morador a comunicar também o síndico Ricardo.',
+                '- Relatório consolidado encaminhado ao síndico ao final do dia.',
+                '',
+                'EMERGÊNCIAS',
+                '- Orientar imediatamente: Bombeiros 193 | SAMU 192 | Polícia Militar 190.',
+                '- Notificar síndico Ricardo imediatamente: (44) 90000-0001.',
+                '- Acionar zeladora Marta se disponível no horário.',
+                '',
+                'CADASTRO DE NOVOS MORADORES',
+                '- Dados necessários via WhatsApp: nome completo, CPF ou RG, telefone, data de nascimento.',
+                '- Cadastro facial liberado. Verificar necessidade de autorização do síndico em casos específicos.',
+                '- Controle Nice: R$ 60,00 via boleto do condomínio.',
+                '',
+                'CONTATOS DE REFERÊNCIA',
+                '- Síndico Ricardo: (44) 90000-0001 (contato pode ser repassado aos moradores)',
+                '- Administradora Exemplo: (44) 3000-0003 (WhatsApp disponível)',
+                '- Zeladora Marta: (44) 90000-0002',
+                '- Elevadores (manutenção): (44) 3000-0004 | 0800 000 0000',
+            ].join('\n'),
+        },
+    });
+
+    console.log(`✅ Condomínio: ${condExemplo.name}`);
 
     // -------------------------------------------------------
     // RESIDENTS — substituir phones pelos números reais de teste

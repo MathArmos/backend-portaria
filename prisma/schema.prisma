@@ -61,8 +61,12 @@ model CondominiumRules {
   requiresProviderDocument  Boolean @default(true)
   allowsRemoteAuthorization Boolean @default(true)
   maxSimultaneousVisitors   Int?
+  /// Regras imperativas que o agente DEVE obedecer (ex: "Após 22h exige autorização via WhatsApp"). Delimitado em <procedures> no prompt.
   customProcedures          String?
+  /// Conteúdo informacional Q&A que o agente CITA (ex: "Academia: 6h-22h"). Delimitado em <faq> no prompt. Cap: LLM_MAX_FAQ_CHARS.
   faqContent                String? @map("faq_content")
+  serviceProviderHours      Json?   @map("service_provider_hours")
+  realEstateAgentHours      Json?   @map("real_estate_agent_hours")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

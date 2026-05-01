@@ -72,9 +72,6 @@ function buildConversationService(overrides: Record<string, any> = {}) {
   const systemPromptBuilder = new SystemPromptBuilder();
 
   const stubs = {
-    situatorService: {
-      getCondominiumProcedures: jest.fn().mockRejectedValue(new Error('unavailable')),
-    },
     messageService: {
       create: jest.fn().mockResolvedValue({ id: 'msg1' }),
       findBySessionId: jest.fn().mockResolvedValue([]),
@@ -120,7 +117,6 @@ function buildConversationService(overrides: Record<string, any> = {}) {
     residentService as any,
     condominiumService as any,
     condominiumRulesService as any,
-    stubs.situatorService as any,
     sessionService as any,
     stubs.messageService as any,
     stubs.metaSenderService as any,
@@ -313,7 +309,6 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
       leakyResidentService as any,
       condominiumService as any,
       condominiumRulesService as any,
-      stubs.situatorService as any,
       sessionService as any,
       stubs.messageService as any,
       stubs.metaSenderService as any,

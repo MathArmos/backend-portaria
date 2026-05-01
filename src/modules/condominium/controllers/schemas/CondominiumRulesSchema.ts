@@ -7,6 +7,9 @@ export const createCondominiumRulesSchema = object({
     allowsRemoteAuthorization: boolean().required(),
     maxSimultaneousVisitors: number().nullable().optional(),
     customProcedures: string().nullable().optional(),
+    faqContent: string().nullable().optional(),
+    serviceProviderHours: object().nullable().optional(),
+    realEstateAgentHours: object().nullable().optional(),
 });
 
 export const updateCondominiumRulesSchema = object({
@@ -15,4 +18,7 @@ export const updateCondominiumRulesSchema = object({
     allowsRemoteAuthorization: boolean().optional(),
     maxSimultaneousVisitors: number().nullable().optional(),
     customProcedures: string().nullable().optional(),
+    faqContent: string().nullable().optional(),
+    serviceProviderHours: object().nullable().optional(),
+    realEstateAgentHours: object().nullable().optional(),
 });

@@ -7,20 +7,20 @@ export class PrismaCondominiumRulesRepository implements ICondominiumRulesReposi
 
     async create(data: CreateCondominiumRulesDTO): Promise<CondominiumRules> {
 
-        return this.prisma.condominiumRules.create({ data });
+        return this.prisma.condominiumRules.create({ data: data as any }) as unknown as CondominiumRules;
     }
 
     async findByCondominiumId(condominiumId: string): Promise<CondominiumRules | null> {
 
-        return this.prisma.condominiumRules.findUnique({ where: { condominiumId } });
+        return this.prisma.condominiumRules.findUnique({ where: { condominiumId } }) as unknown as CondominiumRules | null;
     }
 
     async update(id: string, data: UpdateCondominiumRulesDTO): Promise<CondominiumRules> {
 
         return this.prisma.condominiumRules.update({
             where: { id },
-            data,
-        });
+            data: data as any,
+        }) as unknown as CondominiumRules;
     }
 
     async delete(id: string): Promise<void> {

@@ -7,15 +7,7 @@ export enum SituatorPersonType {
 }
 
 // RF-01 — Procedimentos do condomínio
-export interface SituatorCondominiumProcedures {
-  requiresVisitorDocument: boolean;
-  requiresProviderDocument: boolean;
-  allowsRemoteAuthorization: boolean;
-  maxSimultaneousVisitors: number | null;
-  customProcedures: string | null;
-  serviceProviderAllowedHours: { start: string; end: string } | null;
-  realEstateAgentAllowedHours: { start: string; end: string } | null;
-}
+export { SituatorCondominiumProcedures } from '../../condominium/models/CondominiumProcedures';
 
 // RF-02 — Registro de acesso
 export interface RegisterAccessDTO {

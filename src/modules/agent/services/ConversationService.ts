@@ -5,7 +5,7 @@ import reviewQueue from '../../../lib/queues/ReviewQueue';
 import ResidentService from '../../resident/services/ResidentService';
 import CondominiumService from '../../condominium/services/CondomiumService';
 import CondominiumRulesService from '../../condominium/services/CondominiumRulesService';
-import SituatorService, { DEFAULT_PROCEDURES } from '../../situator/services/SituatorService';
+import { DEFAULT_PROCEDURES } from '../../condominium/services/CondominiumRulesService';
 import SessionService from '../../session/services/SessionService';
 import MessageService from '../../message/services/MessageService';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
@@ -22,7 +22,7 @@ import {
   MESSAGE_SEQUENCE_JSON_SCHEMA,
   DEFAULT_FORMAL,
 } from '../models/AgentDTOs';
-import { SituatorCondominiumProcedures } from '../../situator/models/SituatorDTOs';
+import { SituatorCondominiumProcedures } from '../../condominium/models/CondominiumProcedures';
 import logger from '../../../lib/logger';
 import { Message } from '../../message/models/Message';
 import { CondominiumRules } from '../../condominium/models/CondominiumRules';
@@ -44,7 +44,6 @@ class ConversationService {
     private residentService: ResidentService,
     private condominiumService: CondominiumService,
     private condominiumRulesService: CondominiumRulesService,
-    private situatorService: SituatorService,
     private sessionService: SessionService,
     private messageService: MessageService,
     private metaSenderService: MetaSenderService,
@@ -229,10 +228,10 @@ class ConversationService {
 
     try {
 
-      procedures = await this.situatorService.getCondominiumProcedures(tenantId, resolvedCondominiumId);
+      procedures = await this.condominiumRulesService.buildProceduresForPrompt(tenantId, resolvedCondominiumId);
     } catch (err: unknown) {
 
-      logger.warn({ err }, '[ConversationService] getCondominiumProcedures failed — using defaults');
+      logger.warn({ err }, '[ConversationService] buildProceduresForPrompt failed — using defaults');
 
       procedures = DEFAULT_PROCEDURES;
     }
