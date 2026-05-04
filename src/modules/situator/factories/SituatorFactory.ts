@@ -7,7 +7,7 @@ import situatorEventsQueue from "../../../lib/queues/SituatorEventsQueue";
 
 export function makeSituatorRepository(): ISituatorRepository {
 
-  if (process.env.NODE_ENV === 'test') {
+  if (process.env.NODE_ENV === 'test' || process.env.SITUATOR_USE_MOCK === 'true') {
 
     return new SituatorMockRepository();
   }

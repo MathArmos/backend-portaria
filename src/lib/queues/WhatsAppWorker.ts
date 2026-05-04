@@ -11,7 +11,7 @@ const whatsAppWorker = new Worker<WhatsAppJobData>(
 
     await conversationService.processMessage(job.data);
   },
-  { connection: redisConnection, concurrency },
+  { connection: redisConnection, concurrency, lockDuration: 120_000 },
 );
 
 console.log(`[WhatsAppWorker] Starting with concurrency=${concurrency}`);
