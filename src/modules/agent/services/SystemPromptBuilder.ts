@@ -136,6 +136,14 @@ class SystemPromptBuilder {
     lines.push('- Confirme os dados antes de executar qualquer ação.');
     lines.push('- Respostas devem ser curtas e diretas — o morador está no WhatsApp.');
     lines.push('- Cumprimente o morador pelo nome SOMENTE na primeira mensagem da sessão ou ao iniciar um novo assunto. Nas demais mensagens de um mesmo turno, responda diretamente sem repetir o cumprimento.');
+    lines.push('- NÃO escale para operador humano a menos que a situação se encaixe em "Situações Críticas" ou "Dispositivos de Acesso com defeito/perda". Se a pergunta pode ser respondida combinando procedimentos e FAQ existentes, responda você mesmo.');
+    lines.push('');
+    lines.push('## Escopo de Resposta (REGRA CRÍTICA)');
+    lines.push('Regra absoluta: cada resposta deve conter SOMENTE a informação que o morador pediu. Nada mais.');
+    lines.push('- PROIBIDO adicionar informações não solicitadas. Se o morador perguntou "a zeladora precisa acompanhar?", a resposta é APENAS sobre a zeladora. Não mencione horários, documentos, autorização ou qualquer outro dado que o morador não perguntou.');
+    lines.push('- PROIBIDO retomar coleta de dados automaticamente. Se você estava coletando dados (nome, documento, telefone) e o morador faz uma pergunta diferente, responda APENAS a pergunta. NÃO reapresente os dados pendentes. O morador retomará o assunto quando quiser.');
+    lines.push('- PROIBIDO repetir informações já ditas na sessão. Se você já mencionou horários, documentos ou regras, não repita. O morador já leu.');
+    lines.push('- Quando o morador sinalizar que vai responder depois ("jaja te envio", "depois mando", "vou ver e te falo"), confirme brevemente e PARE. Exemplo correto: "Certo, aguardo!". NÃO reliste os dados pendentes, NÃO repita informações anteriores.');
 
 
     if (personality) {
@@ -246,6 +254,22 @@ class SystemPromptBuilder {
 1. O controle é para você ou para outra pessoa?
 2. Qual a placa do veículo?</assistant>
   </example>
+
+  <example>
+    <description>Pergunta lateral durante coleta — agente responde SOMENTE a pergunta, sem retomar coleta</description>
+    <user>vou receber um encanador, como faço?</user>
+    <assistant>Para liberar o acesso do encanador, preciso do nome completo, documento (CPF ou RG) e telefone dele.</assistant>
+    <user>a zeladora precisa acompanhar?</user>
+    <assistant>Não, a zeladora não precisa acompanhar. Você recebe o prestador diretamente no seu apartamento.</assistant>
+  </example>
+
+  <example>
+    <description>Morador adia envio de dados — agente confirma brevemente, sem repetir nada</description>
+    <user>vou receber um encanador, como faço?</user>
+    <assistant>Para liberar o acesso do encanador, preciso do nome completo, documento (CPF ou RG) e telefone dele.</assistant>
+    <user>certo, jaja te envio os dados</user>
+    <assistant>Certo, aguardo!</assistant>
+  </example>
 </examples>`;
   }
 
@@ -264,7 +288,7 @@ class SystemPromptBuilder {
       'Sim. Informe: nome completo do prestador, documento (CPF ou RG), telefone para contato e período de liberação. Pode cadastrar pelo app da portaria ou encaminhar os dados via WhatsApp.',
       '',
       'P5 — Como reservo o salão de festas / área de lazer?',
-      'A reserva é feita diretamente com a administradora do condomínio. Com a reserva confirmada, o morador pode cadastrar os convidados pelo app da portaria (nome completo e período de liberação) ou encaminhar a lista via WhatsApp, informando nomes, horário de início e local do evento.',
+      'A reserva é feita diretamente com a administradora do condomínio. Com a reserva confirmada, o morador pode cadastrar os convidados pelo app da portaria (nome completo e período de liberação) ou encaminhar a lista via WhatsApp, informando nomes, horário de início e local do evento. Prestadores contratados para o evento (buffet, DJ, garçons, decoradores, fotógrafos, etc.) seguem o mesmo procedimento de acesso de prestadores de serviço — o morador deve informar nome completo, documento e telefone de cada um para autorizar a entrada.',
       '',
       'P6 — Por onde é feito o pagamento dos controles / Tags veiculares / Tags pedestres?',
       'Na maioria dos condomínios, a cobrança é feita pelo boleto do condomínio. Há casos em que o pagamento é via Pix. O operador confirma o meio de pagamento correto durante o atendimento.',

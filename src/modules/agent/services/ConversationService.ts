@@ -36,7 +36,13 @@ import SyndicService from '../../syndic/services/SyndicService';
 const MAX_TOOL_ROUNDS = 5;
 const MAX_HISTORY_MESSAGES = parseInt(process.env.LLM_MAX_HISTORY_MESSAGES ?? '10', 10);
 const FALLBACK_MESSAGE = 'Não consegui completar sua solicitação. Um atendente irá lhe ajudar em breve.';
-const ESCALATION_KEYWORDS = ['atendente', 'humano', 'pessoa', 'falar com alguém', 'quero falar'];
+const ESCALATION_PATTERNS = [
+  /\batendente\b/i,
+  /\bhumano\b/i,
+  /\bpessoa\b/i,
+  /falar com algu[eé]m/i,
+  /quero falar/i,
+];
 
 class ConversationService {
 
@@ -169,8 +175,8 @@ class ConversationService {
     }
 
     // Keyword escalation — intercept before LLM
-    const isKeywordEscalation = ESCALATION_KEYWORDS.some(kw =>
-      job.text!.toLowerCase().includes(kw),
+    const isKeywordEscalation = ESCALATION_PATTERNS.some(re =>
+      re.test(job.text!),
     );
 
     if (isKeywordEscalation) {
