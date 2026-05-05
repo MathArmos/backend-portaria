@@ -42,6 +42,12 @@ export interface OccurrenceAttachment {
   createdAt: Date;
 }
 
+export interface OccurrenceResident {
+  name: string;
+  unit: string;
+  condominium: { name: string };
+}
+
 export interface Occurrence {
   id: string;
   tenantId: string;
@@ -56,6 +62,7 @@ export interface Occurrence {
   createdAt: Date;
   updatedAt: Date;
   attachments?: OccurrenceAttachment[];
+  resident?: OccurrenceResident;
 }
 
 export type CreateOccurrenceDTO = {

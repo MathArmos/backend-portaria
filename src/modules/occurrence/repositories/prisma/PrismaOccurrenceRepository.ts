@@ -9,6 +9,17 @@ import {
 } from '../../models/Occurrence';
 import { IOccurrenceRepository } from '../IOccurrenceRepository';
 
+const INCLUDE = {
+  attachments: true,
+  resident: {
+    select: {
+      name: true,
+      unit: true,
+      condominium: { select: { name: true } },
+    },
+  },
+} as const;
+
 class PrismaOccurrenceRepository implements IOccurrenceRepository {
 
   constructor(private prisma: PrismaClient) {}
@@ -30,7 +41,7 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
         status: data.status,
         createdBy: data.createdBy,
       },
-      include: { attachments: true },
+      include: INCLUDE,
     });
 
     return result as unknown as Occurrence;
@@ -40,7 +51,7 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
 
     const result = await this.prisma.occurrence.findFirst({
       where: { id, tenantId },
-      include: { attachments: true },
+      include: INCLUDE,
     });
 
     return result as unknown as Occurrence | null;
@@ -50,7 +61,8 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
 
     const results = await this.prisma.occurrence.findMany({
       where: { tenantId },
-      include: { attachments: true },
+      include: INCLUDE,
+      orderBy: { createdAt: 'desc' },
     });
 
     return results as unknown as Occurrence[];
@@ -60,7 +72,8 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
 
     const results = await this.prisma.occurrence.findMany({
       where: { residentId, tenantId },
-      include: { attachments: true },
+      include: INCLUDE,
+      orderBy: { createdAt: 'desc' },
     });
 
     return results as unknown as Occurrence[];
@@ -70,7 +83,8 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
 
     const results = await this.prisma.occurrence.findMany({
       where: { condominiumId, tenantId },
-      include: { attachments: true },
+      include: INCLUDE,
+      orderBy: { createdAt: 'desc' },
     });
 
     return results as unknown as Occurrence[];
@@ -80,7 +94,8 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
 
     const results = await this.prisma.occurrence.findMany({
       where: { type, tenantId },
-      include: { attachments: true },
+      include: INCLUDE,
+      orderBy: { createdAt: 'desc' },
     });
 
     return results as unknown as Occurrence[];
@@ -95,7 +110,7 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
         tenantId,
         status: { in: ['OPEN', 'IN_PROGRESS'] },
       },
-      include: { attachments: true },
+      include: INCLUDE,
     });
 
     return result as unknown as Occurrence | null;
@@ -106,7 +121,7 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
     const result = await this.prisma.occurrence.update({
       where: { id, tenantId },
       data,
-      include: { attachments: true },
+      include: INCLUDE,
     });
 
     return result as unknown as Occurrence;
