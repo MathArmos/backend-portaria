@@ -29,6 +29,8 @@ model Tenant {
   operators        Operator[]
   occurrences      Occurrence[]
   syndics          Syndic[]
+  apartments       Apartment[]
+  devices          Device[]
 }
 
 model Condominium {
@@ -48,6 +50,9 @@ model Condominium {
   accessRequests AccessRequest[]
   tickets        Ticket[]
   syndics        Syndic[]
+  apartments     Apartment[]
+  devices        Device[]
+  occurrences    Occurrence[]
 
   @@index([tenantId])
 }
@@ -77,12 +82,40 @@ model CondominiumRules {
   @@index([tenantId])
 }
 
+enum ApartmentType {
+  APARTMENT
+  HOUSE
+  COMMERCIAL
+}
+
+model Apartment {
+  id            String        @id @default(uuid())
+  tenantId      String
+  condominiumId String
+  identifier    String
+  block         String?
+  floor         Int?
+  type          ApartmentType @default(APARTMENT)
+  active        Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Restrict)
+  residents   Resident[]
+  devices     Device[]
+
+  @@unique([condominiumId, identifier])
+  @@index([tenantId])
+  @@index([tenantId, condominiumId])
+}
+
 model Resident {
   id            String   @id @default(uuid())
   tenantId      String
   condominiumId String
+  apartmentId   String
   name          String
-  unit          String
   phone         String
   active        Boolean  @default(true)
   createdAt     DateTime @default(now())
@@ -90,6 +123,7 @@ model Resident {
 
   tenant           Tenant            @relation(fields: [tenantId], references: [id])
   condominium      Condominium       @relation(fields: [condominiumId], references: [id])
+  apartment        Apartment         @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
   frequentVisitors FrequentVisitor[]
   sessions         Session[]
   accessRequests   AccessRequest[]
@@ -97,10 +131,12 @@ model Resident {
   escalations      Escalation[]
   occurrences      Occurrence[]
   syndics          Syndic[]
+  devices          Device[]
 
   @@unique([tenantId, phone])
   @@index([tenantId])
   @@index([tenantId, phone])
+  @@index([tenantId, apartmentId])
 }
 
 model FrequentVisitor {
@@ -417,6 +453,7 @@ model Occurrence {
   updatedAt     DateTime            @updatedAt
 
   tenant      Tenant                @relation(fields: [tenantId], references: [id])
+  condominium Condominium           @relation(fields: [condominiumId], references: [id], onDelete: Restrict)
   resident    Resident              @relation(fields: [residentId], references: [id])
   attachments OccurrenceAttachment[]
 
@@ -467,7 +504,7 @@ model Device {
   tenantId            String
   condominiumId       String
   apartmentId         String
-  residentId          String
+  residentId          String?
   serial              String
   type                DeviceType
   status              DeviceStatus @default(REQUESTED)
@@ -481,6 +518,11 @@ model Device {
   vehicleColor        String?
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Restrict)
+  apartment   Apartment   @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  resident    Resident?   @relation(fields: [residentId], references: [id], onDelete: Restrict)
 
   @@unique([serial, condominiumId])
   @@index([tenantId])

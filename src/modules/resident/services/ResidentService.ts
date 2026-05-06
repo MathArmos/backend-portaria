@@ -1,15 +1,21 @@
 import { Resident, CreateResidentDTO, UpdateResidentDTO } from "../models/Resident";
 import { IResidentRepository } from "../repositories/IResidentRepository";
-
-
+import { IApartmentRepository } from "../../apartment/repositories/IApartmentRepository";
 
 class ResidentService {
 
-    constructor(private repository: IResidentRepository) { }
+    constructor(
+        private repository: IResidentRepository,
+        private apartmentRepository: IApartmentRepository,
+    ) { }
 
     async create(data: CreateResidentDTO) {
+
+        await this.validateApartment(data.apartmentId, data.tenantId, data.condominiumId);
+
         const normalizedPhone = this.normalizePhone(data.phone);
         await this.validateCreate({ ...data, phone: normalizedPhone });
+
         return this.repository.create({ ...data, phone: normalizedPhone });
     }
 
@@ -17,6 +23,10 @@ class ResidentService {
         const existing = await this.repository.findById(id);
 
         if (!existing) throw new Error("Resident not found");
+
+        if (data.apartmentId && data.apartmentId !== existing.apartmentId) {
+            await this.validateApartment(data.apartmentId, existing.tenantId, existing.condominiumId);
+        }
 
         if (data.phone && data.phone !== existing.phone) {
             const normalizedPhone = this.normalizePhone(data.phone);
@@ -65,6 +75,15 @@ class ResidentService {
         const existingPhone = await this.repository.findByPhone(data.tenantId, data.phone);
 
         if (existingPhone) throw new Error("Phone already exists");
+    }
+
+    private async validateApartment(apartmentId: string, tenantId: string, condominiumId: string): Promise<void> {
+
+        const apt = await this.apartmentRepository.findById(apartmentId, tenantId);
+
+        if (!apt) throw new Error('Apartment not found');
+
+        if (apt.condominiumId !== condominiumId) throw new Error('Apartment does not belong to the specified condominium');
     }
 }
 

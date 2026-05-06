@@ -15,6 +15,7 @@ import { operatorController } from "../modules/operator/factories/OperatorFactor
 import { metricsController } from "../modules/metrics/factories/MetricsFactory";
 import { syndicController } from "../modules/syndic/factories/SyndicFactory";
 import { sessionController } from "../modules/session/factories/SessionFactory";
+import { apartmentController } from "../modules/apartment/factories/ApartmentFactory";
 import { authenticate } from "../middlewares/authenticate";
 import { requireRole } from "../middlewares/requireRole";
 import { requireAdminSecret } from "../middlewares/requireAdminSecret";
@@ -42,6 +43,13 @@ router.use(authenticate);
 router.get('/tenants/:id',    generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.findById);
 router.put('/tenants/:id',    generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.update);
 router.delete('/tenants/:id', generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.delete);
+
+router.post('/apartments',                              generalRateLimiter, requireRole(['quality', 'tenant']),                  apartmentController.create);
+router.get('/apartments',                               generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),       apartmentController.findAll);
+router.get('/apartments/condominium/:condominiumId',    generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),       apartmentController.findByCondominiumId);
+router.get('/apartments/:id',                           generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),       apartmentController.findById);
+router.patch('/apartments/:id',                         generalRateLimiter, requireRole(['quality', 'tenant']),                  apartmentController.update);
+router.delete('/apartments/:id',                        generalRateLimiter, requireRole(['quality', 'tenant']),                  apartmentController.softDelete);
 
 router.post('/condominiums', condominiumController.create);
 router.get('/condominiums/:id', condominiumController.findById);
