@@ -3,7 +3,7 @@ import { OccurrenceStatus, OccurrenceType } from '../../models/Occurrence';
 import { ActorRole } from '../../../../shared/types/ActorRole';
 
 export const createOccurrenceSchema = object({
-  condominiumId: string().uuid().required(),
+  condominiumId: string().required(),
   residentId: string().uuid().required(),
   type: mixed<OccurrenceType>()
     .oneOf([

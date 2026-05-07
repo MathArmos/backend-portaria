@@ -14,7 +14,8 @@ const INCLUDE = {
   resident: {
     select: {
       name: true,
-      unit: true,
+      // unit removed from schema — apartment.identifier is mapped to unit by OccurrenceService.mapToPublicDTO
+      apartment: { select: { identifier: true } },
       condominium: { select: { name: true } },
     },
   },
@@ -44,6 +45,8 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
       include: INCLUDE,
     });
 
+    // cast is intentional: runtime shape differs from Occurrence (resident.unit is absent, apartment is present)
+    // OccurrenceService.mapToPublicDTO transforms the shape before returning to callers
     return result as unknown as Occurrence;
   }
 

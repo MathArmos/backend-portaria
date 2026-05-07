@@ -19,9 +19,23 @@ class OccurrenceService {
     private condominiumRepository: ICondominiumRepository,
   ) {}
 
+  // Translates the Prisma INCLUDE shape (resident.apartment.identifier) back to the
+  // public DTO shape (resident.unit) so the frontend contract stays unchanged.
+  private mapToPublicDTO(raw: any): Occurrence {
+
+    if (raw?.resident?.apartment) {
+      raw.resident.unit = raw.resident.apartment.identifier;
+      delete raw.resident.apartment;
+    }
+
+    return raw as Occurrence;
+  }
+
   async create(data: CreateOccurrenceDTO): Promise<Occurrence> {
 
-    return this.repository.create({ ...data, status: 'OPEN', metadata: data.metadata ?? null });
+    const occurrence = await this.repository.create({ ...data, status: 'OPEN', metadata: data.metadata ?? null });
+
+    return this.mapToPublicDTO(occurrence);
   }
 
   async findById(id: string, tenantId: string): Promise<Occurrence> {
@@ -32,22 +46,28 @@ class OccurrenceService {
       throw new Error('Occurrence not found');
     }
 
-    return occurrence;
+    return this.mapToPublicDTO(occurrence);
   }
 
   async findAll(tenantId: string): Promise<Occurrence[]> {
 
-    return this.repository.findAll(tenantId);
+    const results = await this.repository.findAll(tenantId);
+
+    return results.map((r) => this.mapToPublicDTO(r));
   }
 
   async findByResidentId(residentId: string, tenantId: string): Promise<Occurrence[]> {
 
-    return this.repository.findByResidentId(residentId, tenantId);
+    const results = await this.repository.findByResidentId(residentId, tenantId);
+
+    return results.map((r) => this.mapToPublicDTO(r));
   }
 
   async findByCondominiumId(condominiumId: string, tenantId: string): Promise<Occurrence[]> {
 
-    return this.repository.findByCondominiumId(condominiumId, tenantId);
+    const results = await this.repository.findByCondominiumId(condominiumId, tenantId);
+
+    return results.map((r) => this.mapToPublicDTO(r));
   }
 
   async update(id: string, tenantId: string, data: UpdateOccurrenceDTO): Promise<Occurrence> {
@@ -58,7 +78,9 @@ class OccurrenceService {
       throw new Error('Occurrence not found');
     }
 
-    return this.repository.update(id, tenantId, data);
+    const updated = await this.repository.update(id, tenantId, data);
+
+    return this.mapToPublicDTO(updated);
   }
 
   async resolve(id: string, tenantId: string): Promise<Occurrence> {
@@ -73,7 +95,9 @@ class OccurrenceService {
       throw new Error('Only OPEN or IN_PROGRESS occurrences can be resolved');
     }
 
-    return this.repository.update(id, tenantId, { status: 'RESOLVED', resolvedAt: new Date() });
+    const updated = await this.repository.update(id, tenantId, { status: 'RESOLVED', resolvedAt: new Date() });
+
+    return this.mapToPublicDTO(updated);
   }
 
   async startProgress(id: string, tenantId: string): Promise<Occurrence> {
@@ -88,7 +112,9 @@ class OccurrenceService {
       throw new Error('Only OPEN occurrences can be moved to IN_PROGRESS');
     }
 
-    return this.repository.update(id, tenantId, { status: 'IN_PROGRESS' });
+    const updated = await this.repository.update(id, tenantId, { status: 'IN_PROGRESS' });
+
+    return this.mapToPublicDTO(updated);
   }
 
   // TM-002: executeBlock is an operator-only action, not exposed to the LLM pipeline.
@@ -122,7 +148,9 @@ class OccurrenceService {
 
     await this.situatorRepository.deletePerson(tenantId, condominium.situatorAccountId, situatorPersonId);
 
-    return this.repository.update(occurrenceId, tenantId, { status: 'RESOLVED', resolvedAt: new Date() });
+    const updated = await this.repository.update(occurrenceId, tenantId, { status: 'RESOLVED', resolvedAt: new Date() });
+
+    return this.mapToPublicDTO(updated);
   }
 
   async addAttachment(occurrenceId: string, tenantId: string, data: Omit<CreateAttachmentDTO, 'occurrenceId'>): Promise<OccurrenceAttachment> {
