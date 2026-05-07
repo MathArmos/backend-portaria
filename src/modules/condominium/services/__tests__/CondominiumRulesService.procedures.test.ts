@@ -11,6 +11,7 @@ import InMemoryCondominiumRepository from '../../repositories/in-memory/InMemory
 import { InMemoryTenantRepository } from '../../../tenant/repositories/in-memory/InMemoryTenantRepository';
 import InMemoryResidentRepository from '../../../resident/repositories/in-memory/InMemoryResidentRepository';
 import InMemoryOperatorRepository from '../../../operator/repositories/in-memory/InMemoryOperatorRepository';
+import { InMemoryApartmentRepository } from '../../../apartment/repositories/in-memory/InMemoryApartmentRepository';
 import { seedTwoTenants } from '../../../../__tests__/helpers/seedTwoTenants';
 
 jest.mock('../../../../lib/logger', () => ({
@@ -297,6 +298,7 @@ describe('buildProceduresForPrompt — tenant isolation (PROD-TEN-02, PROD-TEN-0
     rulesRepo = new InMemoryCondominiumRulesRepository();
     const residentRepo = new InMemoryResidentRepository();
     const operatorRepo = new InMemoryOperatorRepository();
+    const apartmentRepo = new InMemoryApartmentRepository();
 
     const seed = await seedTwoTenants({
       tenantRepo,
@@ -304,6 +306,7 @@ describe('buildProceduresForPrompt — tenant isolation (PROD-TEN-02, PROD-TEN-0
       rulesRepo,
       residentRepo,
       operatorRepo,
+      apartmentRepo,
     });
 
     condoAId = seed.condoA.id;

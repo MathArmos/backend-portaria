@@ -29,6 +29,7 @@ import InMemoryCondominiumRulesRepository from '../../../condominium/repositorie
 import InMemoryResidentRepository from '../../../resident/repositories/in-memory/InMemoryResidentRepository';
 import InMemoryOperatorRepository from '../../../operator/repositories/in-memory/InMemoryOperatorRepository';
 import { InMemorySessionRepository } from '../../../session/repositories/in-memory/InMemorySessionRepository';
+import { InMemoryApartmentRepository } from '../../../apartment/repositories/in-memory/InMemoryApartmentRepository';
 
 import { seedTwoTenants } from '../../../../__tests__/helpers/seedTwoTenants';
 import { WhatsAppJobData } from '../../../../lib/queues/WhatsAppQueue';
@@ -62,8 +63,9 @@ function buildConversationService(overrides: Record<string, any> = {}) {
   const residentRepo = new InMemoryResidentRepository();
   const operatorRepo = new InMemoryOperatorRepository();
   const sessionRepo = new InMemorySessionRepository();
+  const apartmentRepo = new InMemoryApartmentRepository();
 
-  const residentService = new ResidentService(residentRepo);
+  const residentService = new ResidentService(residentRepo, apartmentRepo);
   const condominiumService = new CondominiumService(condoRepo);
   const condominiumRulesService = new CondominiumRulesService(rulesRepo);
   const sessionService = new SessionService(sessionRepo);
@@ -126,6 +128,7 @@ function buildConversationService(overrides: Record<string, any> = {}) {
     stubs.escalationService as any,
     stubs.messageDispatcherService as any,
     stubs.syndicService as any,
+    apartmentRepo as any,
     stubs.redis as any,
     stubs.whatsAppQueue as any,
   );
@@ -134,7 +137,7 @@ function buildConversationService(overrides: Record<string, any> = {}) {
     service,
     stubs,
     systemPromptBuilder,
-    repos: { tenantRepo, condominiumRepo: condoRepo, rulesRepo, residentRepo, operatorRepo, sessionRepo },
+    repos: { tenantRepo, condominiumRepo: condoRepo, rulesRepo, residentRepo, operatorRepo, sessionRepo, apartmentRepo },
   };
 }
 
@@ -318,6 +321,7 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
       stubs.escalationService as any,
       stubs.messageDispatcherService as any,
       stubs.syndicService as any,
+      new InMemoryApartmentRepository() as any,
       stubs.redis as any,
       stubs.whatsAppQueue as any,
     );

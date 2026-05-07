@@ -9,7 +9,7 @@ jest.mock('../../../../lib/errors/ErrorHandler', () => ({
   ErrorHandler: { handle: jest.fn() },
 }));
 
-const resident = { name: 'Ana', unit: 'Apto 101', condominiumId: 'c1' };
+const resident = { name: 'Ana', apartmentId: 'apt-1', apartment: { identifier: '101', block: null }, condominiumId: 'c1' };
 const condominium = { id: 'c1', name: 'Cond. Teste', personalityJson: null, situatorAccountId: null };
 const procedures = { serviceProviderAllowedHours: null, realEstateAgentAllowedHours: null };
 
@@ -111,5 +111,14 @@ describe('SystemPromptBuilder — Security', () => {
     const prompt = builder.build(resident as any, condominium as any, null, procedures as any);
 
     expect(prompt).not.toContain('Colete conversacionalmente, nesta ordem');
+  });
+
+  it('[APT-001] build() com apartment.block não-null — prompt inclui bloco no campo Unidade', () => {
+
+    const residentWithBlock = { name: 'Ana', apartmentId: 'apt-1', apartment: { identifier: '101', block: 'A' }, condominiumId: 'c1' };
+
+    const prompt = builder.build(residentWithBlock as any, condominium as any, null, procedures as any);
+
+    expect(prompt).toContain('- Unidade: 101 - Bloco A');
   });
 });

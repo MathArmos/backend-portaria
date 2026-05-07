@@ -15,6 +15,7 @@ import { InMemoryTenantRepository } from '../../tenant/repositories/in-memory/In
 import InMemoryCondominiumRulesRepository from '../../condominium/repositories/in-memory/InMemoryCondominiumRulesRepository';
 import InMemoryResidentRepository from '../../resident/repositories/in-memory/InMemoryResidentRepository';
 import InMemoryOperatorRepository from '../../operator/repositories/in-memory/InMemoryOperatorRepository';
+import { InMemoryApartmentRepository } from '../../apartment/repositories/in-memory/InMemoryApartmentRepository';
 import { seedTwoTenants } from '../../../__tests__/helpers/seedTwoTenants';
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
@@ -61,6 +62,7 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
   let rulesRepo:       InMemoryCondominiumRulesRepository;
   let residentRepo:    InMemoryResidentRepository;
   let operatorRepo:    InMemoryOperatorRepository;
+  let apartmentRepo:   InMemoryApartmentRepository;
 
   let seed: Awaited<ReturnType<typeof seedTwoTenants>>;
 
@@ -79,6 +81,7 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
     rulesRepo       = new InMemoryCondominiumRulesRepository();
     residentRepo    = new InMemoryResidentRepository();
     operatorRepo    = new InMemoryOperatorRepository();
+    apartmentRepo   = new InMemoryApartmentRepository();
 
     seed = await seedTwoTenants({
       tenantRepo,
@@ -86,6 +89,7 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
       rulesRepo,
       residentRepo,
       operatorRepo,
+      apartmentRepo,
     });
 
     // Use the same condominiumRepo already populated by seedTwoTenants

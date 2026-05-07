@@ -20,7 +20,7 @@ function makeService(overrides: Record<string, any> = {}) {
 
   const mocks = {
     residentService: {
-      findByPhone: jest.fn().mockResolvedValue({ id: 'r1', name: 'Ana', unit: '101', condominiumId: 'c1' }),
+      findByPhone: jest.fn().mockResolvedValue({ id: 'r1', name: 'Ana', apartmentId: 'apt-1', condominiumId: 'c1' }),
     },
     condominiumService: {
       findById: jest.fn().mockResolvedValue({ id: 'c1', personalityJson: null }),
@@ -65,6 +65,9 @@ function makeService(overrides: Record<string, any> = {}) {
     syndicService: {
       findActiveByPhone: jest.fn().mockResolvedValue([]),
     },
+    apartmentRepository: {
+      findById: jest.fn().mockResolvedValue({ id: 'apt-1', tenantId: 'tenant-test', condominiumId: 'c1', identifier: '101', block: null, floor: null, type: 'APARTMENT', active: true, createdAt: new Date(), updatedAt: new Date() }),
+    },
     redis: {
       set: jest.fn().mockResolvedValue('OK'),
       del: jest.fn().mockResolvedValue(1),
@@ -91,6 +94,7 @@ function makeService(overrides: Record<string, any> = {}) {
     mocks.escalationService as any,
     mocks.messageDispatcherService as any,
     mocks.syndicService as any,
+    mocks.apartmentRepository as any,
     mocks.redis as any,
     mocks.whatsAppQueue as any,
   );

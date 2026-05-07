@@ -73,6 +73,7 @@ import { InMemorySessionRepository } from '../modules/session/repositories/in-me
 import { InMemoryMessageRepository } from '../modules/message/repositories/in-memory/InMemoryMessageRepository';
 import { InMemoryFrequentVisitorRepository } from '../modules/frequent-visitor/repositories/in-memory/InMemoryFrequentVisitorRepository';
 import InMemoryEscalationRepository from '../modules/escalation/repositories/in-memory/InMemoryEscalationRepository';
+import { InMemoryApartmentRepository } from '../modules/apartment/repositories/in-memory/InMemoryApartmentRepository';
 
 import FrequentVisitorService from '../modules/frequent-visitor/services/FrequentVisitorService';
 import EscalationService from '../modules/escalation/services/EscalationService';
@@ -180,6 +181,7 @@ interface ServiceTree {
     messageRepo: InMemoryMessageRepository;
     tenantRepo: InMemoryTenantRepository;
     operatorRepo: InMemoryOperatorRepository;
+    apartmentRepo: InMemoryApartmentRepository;
   };
 }
 
@@ -197,9 +199,10 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
   const messageRepo = new InMemoryMessageRepository();
   const frequentVisitorRepo = new InMemoryFrequentVisitorRepository();
   const escalationRepo = new InMemoryEscalationRepository();
+  const apartmentRepo = new InMemoryApartmentRepository();
 
   // Domain services (real)
-  const residentService = new ResidentService(residentRepo);
+  const residentService = new ResidentService(residentRepo, apartmentRepo);
   const condominiumService = new CondominiumService(condominiumRepo);
   const condominiumRulesService = new CondominiumRulesService(rulesRepo);
   const sessionService = new SessionService(sessionRepo);
@@ -251,6 +254,7 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     escalationService,
     messageDispatcherStub,
     syndicServiceStub,
+    apartmentRepo,
     redis,
     queueStub,
   );
@@ -273,7 +277,7 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     metaSenderStub,
     messageDispatcherStub,
     queueStub,
-    repos: { residentRepo, condominiumRepo, rulesRepo, sessionRepo, messageRepo, tenantRepo, operatorRepo },
+    repos: { residentRepo, condominiumRepo, rulesRepo, sessionRepo, messageRepo, tenantRepo, operatorRepo, apartmentRepo },
   };
 }
 

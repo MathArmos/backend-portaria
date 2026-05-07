@@ -3,11 +3,13 @@ import InMemoryCondominiumRepository from '../../modules/condominium/repositorie
 import InMemoryCondominiumRulesRepository from '../../modules/condominium/repositories/in-memory/InMemoryCondominiumRulesRepository';
 import InMemoryResidentRepository from '../../modules/resident/repositories/in-memory/InMemoryResidentRepository';
 import InMemoryOperatorRepository from '../../modules/operator/repositories/in-memory/InMemoryOperatorRepository';
+import { InMemoryApartmentRepository } from '../../modules/apartment/repositories/in-memory/InMemoryApartmentRepository';
 import { Tenant } from '../../modules/tenant/models/Tenant';
 import { Condominium } from '../../modules/condominium/models/Condominium';
 import { CondominiumRules } from '../../modules/condominium/models/CondominiumRules';
 import { Resident } from '../../modules/resident/models/Resident';
 import { Operator } from '../../modules/operator/models/Operator';
+import { Apartment } from '../../modules/apartment/models/Apartment';
 
 interface SeedRepos {
   tenantRepo: InMemoryTenantRepository;
@@ -15,6 +17,7 @@ interface SeedRepos {
   rulesRepo: InMemoryCondominiumRulesRepository;
   residentRepo: InMemoryResidentRepository;
   operatorRepo: InMemoryOperatorRepository;
+  apartmentRepo: InMemoryApartmentRepository;
 }
 
 interface SeedResult {
@@ -24,6 +27,8 @@ interface SeedResult {
   condoB: Condominium;
   rulesA: CondominiumRules;
   rulesB: CondominiumRules;
+  apartmentA: Apartment;
+  apartmentB: Apartment;
   residentA: Resident;
   residentB: Resident;
   operatorA: Operator;
@@ -74,11 +79,29 @@ export async function seedTwoTenants(repos: SeedRepos): Promise<SeedResult> {
     faqContent: 'FAQ_B',
   });
 
+  const apartmentA = await repos.apartmentRepo.create({
+    tenantId: tenantA.id,
+    condominiumId: condoA.id,
+    identifier: '101',
+    block: null,
+    floor: null,
+    type: 'APARTMENT',
+  });
+
+  const apartmentB = await repos.apartmentRepo.create({
+    tenantId: tenantB.id,
+    condominiumId: condoB.id,
+    identifier: '202',
+    block: null,
+    floor: null,
+    type: 'APARTMENT',
+  });
+
   const residentA = await repos.residentRepo.create({
     tenantId: tenantA.id,
     condominiumId: condoA.id,
     name: 'Resident Alpha',
-    unit: '101',
+    apartmentId: apartmentA.id,
     phone: '5511900000001',
   });
 
@@ -86,7 +109,7 @@ export async function seedTwoTenants(repos: SeedRepos): Promise<SeedResult> {
     tenantId: tenantB.id,
     condominiumId: condoB.id,
     name: 'Resident Beta',
-    unit: '202',
+    apartmentId: apartmentB.id,
     phone: '5511900000002',
   });
 
@@ -115,6 +138,8 @@ export async function seedTwoTenants(repos: SeedRepos): Promise<SeedResult> {
     condoB,
     rulesA,
     rulesB,
+    apartmentA,
+    apartmentB,
     residentA,
     residentB,
     operatorA,

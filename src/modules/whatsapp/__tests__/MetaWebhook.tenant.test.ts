@@ -21,6 +21,7 @@ import InMemoryCondominiumRepository from '../../condominium/repositories/in-mem
 import InMemoryCondominiumRulesRepository from '../../condominium/repositories/in-memory/InMemoryCondominiumRulesRepository';
 import InMemoryResidentRepository from '../../resident/repositories/in-memory/InMemoryResidentRepository';
 import InMemoryOperatorRepository from '../../operator/repositories/in-memory/InMemoryOperatorRepository';
+import { InMemoryApartmentRepository } from '../../apartment/repositories/in-memory/InMemoryApartmentRepository';
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
@@ -210,6 +211,7 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
     const rulesRepo = new InMemoryCondominiumRulesRepository();
     const residentRepo = new InMemoryResidentRepository();
     const operatorRepo = new InMemoryOperatorRepository();
+    const apartmentRepo = new InMemoryApartmentRepository();
 
     const seed = await seedTwoTenants({
       tenantRepo,
@@ -217,6 +219,7 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
       rulesRepo,
       residentRepo,
       operatorRepo,
+      apartmentRepo,
     });
 
     expect(seed.tenantA.id).not.toBe(seed.tenantB.id);

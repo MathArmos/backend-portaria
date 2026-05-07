@@ -19,6 +19,7 @@ describe('ToolExecutorService — Query', () => {
   let service: ToolExecutorService;
   let mockTicket: { findByResidentId: jest.Mock };
   let mockFrequentVisitor: { findByResidentId: jest.Mock; upsertByName: jest.Mock };
+  let mockDevice: { findByResidentId: jest.Mock };
 
   const ctx = {
     tenantId: 't1',
@@ -28,15 +29,16 @@ describe('ToolExecutorService — Query', () => {
     sessionId: 's1',
     procedures: { serviceProviderAllowedHours: null, realEstateAgentAllowedHours: null },
     callerRole: null,
+    apartment: null,
   };
 
   beforeEach(() => {
 
     mockTicket = { findByResidentId: jest.fn().mockResolvedValue([]) };
     mockFrequentVisitor = { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() };
+    mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
 
     const mockOccurrence = { create: jest.fn() };
-    const mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
     const situatorRepo = new SituatorMockRepository();
 
     service = new ToolExecutorService(
@@ -126,6 +128,96 @@ describe('ToolExecutorService — Query', () => {
       await service.execute({ id: 'tq7', name: 'queryFrequentVisitors', input: {} } as any, ctx as any);
 
       expect(mockFrequentVisitor.findByResidentId).toHaveBeenCalledWith('r1', 't1');
+    });
+  });
+
+  describe('queryResidentDevice', () => {
+
+    const activeDevice = {
+      type: 'TAG',
+      serial: 'TAG-001',
+      status: 'ACTIVE',
+      estimatedDeliveryAt: new Date(Date.now() - 1000),
+    };
+
+    const blockedDevice = {
+      type: 'TAG',
+      serial: 'TAG-002',
+      status: 'BLOCKED',
+      estimatedDeliveryAt: new Date(Date.now() - 1000),
+    };
+
+    it('context.apartment populado — data.apartment.identifier presente', async () => {
+
+      mockDevice.findByResidentId.mockResolvedValue([activeDevice]);
+
+      const ctxWithApt = { ...ctx, apartment: { id: 'apt-1', identifier: '101', block: undefined } };
+
+      const result = await service.execute({ id: 'tq8', name: 'queryResidentDevice', input: {} } as any, ctxWithApt as any);
+
+      expect(result.success).toBe(true);
+      expect((result.data as any).apartment.identifier).toBe('101');
+    });
+
+    it('context.apartment null — apartment omitido do data', async () => {
+
+      mockDevice.findByResidentId.mockResolvedValue([activeDevice]);
+
+      const result = await service.execute({ id: 'tq9', name: 'queryResidentDevice', input: {} } as any, ctx as any);
+
+      expect(result.success).toBe(true);
+      expect((result.data as any).apartment).toBeUndefined();
+    });
+
+    it('apartment.block null — block omitido do apartment', async () => {
+
+      mockDevice.findByResidentId.mockResolvedValue([activeDevice]);
+
+      const ctxWithApt = { ...ctx, apartment: { id: 'apt-1', identifier: '202', block: null } };
+
+      const result = await service.execute({ id: 'tq10', name: 'queryResidentDevice', input: {} } as any, ctxWithApt as any);
+
+      expect(result.success).toBe(true);
+      expect((result.data as any).apartment.identifier).toBe('202');
+      expect((result.data as any).apartment.block).toBeUndefined();
+    });
+
+    it('apartment.block "A" — block incluído no apartment', async () => {
+
+      mockDevice.findByResidentId.mockResolvedValue([activeDevice]);
+
+      const ctxWithApt = { ...ctx, apartment: { id: 'apt-1', identifier: '101', block: 'A' } };
+
+      const result = await service.execute({ id: 'tq11', name: 'queryResidentDevice', input: {} } as any, ctxWithApt as any);
+
+      expect(result.success).toBe(true);
+      expect((result.data as any).apartment.block).toBe('A');
+    });
+
+    it('device BLOCKED — success false, apartment ausente no retorno de escalation', async () => {
+
+      mockDevice.findByResidentId.mockResolvedValue([blockedDevice]);
+
+      const ctxWithApt = { ...ctx, apartment: { id: 'apt-1', identifier: '101' } };
+
+      const result = await service.execute({ id: 'tq12', name: 'queryResidentDevice', input: {} } as any, ctxWithApt as any);
+
+      expect(result.success).toBe(false);
+      expect(result.data).toBeUndefined();
+      expect(result.error).toContain('blocked');
+    });
+
+    it('sem devices — apartment ainda retornado quando context.apartment populado', async () => {
+
+      mockDevice.findByResidentId.mockResolvedValue([]);
+
+      const ctxWithApt = { ...ctx, apartment: { id: 'apt-1', identifier: '305' } };
+
+      const result = await service.execute({ id: 'tq13', name: 'queryResidentDevice', input: {} } as any, ctxWithApt as any);
+
+      expect(result.success).toBe(true);
+      expect((result.data as any).message).toBe('No devices registered for this resident.');
+      expect((result.data as any).apartment.identifier).toBe('305');
     });
   });
 });

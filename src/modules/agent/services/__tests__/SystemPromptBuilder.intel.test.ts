@@ -10,7 +10,7 @@ jest.mock('../../../../lib/errors/ErrorHandler', () => ({
   ErrorHandler: { handle: jest.fn() },
 }));
 
-const resident = { name: 'Ana', unit: 'Apto 101', condominiumId: 'c1' };
+const resident = { name: 'Ana', apartmentId: 'apt-1', apartment: { identifier: '101', block: null }, condominiumId: 'c1' };
 const condominium = { id: 'c1', name: 'Cond. Teste', personalityJson: null, situatorAccountId: null };
 
 const baseRules = {
