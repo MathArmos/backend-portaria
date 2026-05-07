@@ -8,7 +8,7 @@ const guestSchema = object({
 
 export const createAccessRequestSchema = object({
     residentId: string().uuid().required(),
-    condominiumId: string().uuid().required(),
+    condominiumId: string().required(),
     actionId: string().uuid().optional(),
     type: mixed<AccessRequestType>()
         .oneOf(['VISITOR', 'SERVICE_PROVIDER', 'GUEST_LIST', 'REAL_ESTATE_AGENT'])

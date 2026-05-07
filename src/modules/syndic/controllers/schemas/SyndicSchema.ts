@@ -2,7 +2,7 @@ import { mixed, object, string } from 'yup';
 import { SyndicRole } from '../../models/Syndic';
 
 export const createSyndicSchema = object({
-    condominiumId: string().uuid().required(),
+    condominiumId: string().required(),
     residentId: string().uuid().optional(),
     phoneNumber: string().required(),
     role: mixed<SyndicRole>()
