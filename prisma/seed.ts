@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import bcrypt from 'bcrypt';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, OperatorRole } from '@prisma/client';
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -30,6 +30,7 @@ async function main() {
     // OPERATOR
     // -------------------------------------------------------
     const passwordHash = await bcrypt.hash('Operador@123', 10);
+    const qualityHash = await bcrypt.hash('Quality@123', 10);
 
     const operator = await prisma.operator.upsert({
         where: { tenantId_phone: { tenantId: tenant.id, phone: '5511999990001' } },
@@ -45,6 +46,22 @@ async function main() {
     });
 
     console.log(`✅ Operator: ${operator.name}`);
+
+    const qualityOperator = await prisma.operator.upsert({
+        where: { tenantId_phone: { tenantId: tenant.id, phone: '5511999990002' } },
+        update: { email: 'ana.quality@portaria.example', passwordHash: qualityHash },
+        create: {
+            tenantId: tenant.id,
+            name: 'Ana Quality',
+            email: 'ana.quality@portaria.example',
+            passwordHash: qualityHash,
+            phone: '5511999990002',
+            role: OperatorRole.QUALITY,
+            active: true,
+        },
+    });
+
+    console.log(`✅ Quality Operator: ${qualityOperator.name}`);
 
     // -------------------------------------------------------
     // CONDOMINIUM 1 — Residencial das Flores
@@ -222,6 +239,74 @@ async function main() {
     console.log(`✅ Condomínio: ${condExemplo.name}`);
 
     // -------------------------------------------------------
+    // APARTMENTS — criar antes dos Residents (Task 15)
+    // -------------------------------------------------------
+    const aptExemplo101 = await prisma.apartment.upsert({
+        where: { id: 'apt-exemplo-101' },
+        update: {},
+        create: {
+            id: 'apt-exemplo-101',
+            tenantId: tenant.id,
+            condominiumId: condExemplo.id,
+            identifier: '101',
+            block: null,
+            floor: 1,
+            type: 'APARTMENT',
+            active: true,
+        },
+    });
+    console.log(`✅ Apartment: ${condExemplo.name} — ${aptExemplo101.identifier}`);
+
+    const aptFlores202 = await prisma.apartment.upsert({
+        where: { id: 'apt-flores-202' },
+        update: {},
+        create: {
+            id: 'apt-flores-202',
+            tenantId: tenant.id,
+            condominiumId: condFlores.id,
+            identifier: '202',
+            block: null,
+            floor: 2,
+            type: 'APARTMENT',
+            active: true,
+        },
+    });
+    console.log(`✅ Apartment: ${condFlores.name} — ${aptFlores202.identifier}`);
+
+    const aptFlores305 = await prisma.apartment.upsert({
+        where: { id: 'apt-flores-305' },
+        update: {},
+        create: {
+            id: 'apt-flores-305',
+            tenantId: tenant.id,
+            condominiumId: condFlores.id,
+            identifier: '305',
+            block: 'B',
+            floor: 3,
+            type: 'APARTMENT',
+            active: true,
+        },
+    });
+    console.log(`✅ Apartment: ${condFlores.name} — ${aptFlores305.identifier} Bloco B`);
+
+    const aptCentral305 = await prisma.apartment.upsert({
+        where: { id: 'apt-central-305' },
+        update: {},
+        create: {
+            id: 'apt-central-305',
+            tenantId: tenant.id,
+            condominiumId: condCentral.id,
+            identifier: '305',
+            block: null,
+            floor: 3,
+            type: 'APARTMENT',
+            active: true,
+        },
+    });
+    console.log(`✅ Apartment: ${condCentral.name} — ${aptCentral305.identifier}`);
+
+
+    // -------------------------------------------------------
     // RESIDENTS — substituir phones pelos números reais de teste
     // -------------------------------------------------------
     const residentsData = [
@@ -229,22 +314,29 @@ async function main() {
             tenantId: tenant.id,
             condominiumId: condExemplo.id,
             name: 'Matheus Ramos',
-            unit: '101',
+            apartmentId: aptExemplo101.id,
             phone: '554490000001',
         },
         {
             tenantId: tenant.id,
             condominiumId: condFlores.id,
             name: 'Ana Souza',
-            unit: '202',
+            apartmentId: aptFlores202.id,
             phone: '5511999990002',
         },
         {
             tenantId: tenant.id,
             condominiumId: condCentral.id,
             name: 'Roberto Lima',
-            unit: '305',
+            apartmentId: aptCentral305.id,
             phone: '5511999990003',
+        },
+        {
+            tenantId: tenant.id,
+            condominiumId: condFlores.id,
+            name: 'Carlos Mendes',
+            apartmentId: aptFlores305.id,
+            phone: '5511988887777',
         },
     ];
 
@@ -258,7 +350,7 @@ async function main() {
         });
 
         createdResidents[r.name] = r.id;
-        console.log(`✅ Morador: ${r.name} — unidade ${r.unit} (${r.phone})`);
+        console.log(`✅ Morador: ${r.name} — apartmentId ${r.apartmentId} (${r.phone})`);
     }
 
     // -------------------------------------------------------
@@ -295,6 +387,166 @@ async function main() {
         });
 
         console.log(`✅ Visitante fixo: ${fv.name} (alias: ${fv.alias})`);
+    }
+
+    // -------------------------------------------------------
+    // DEVICES (Controles e Tags)
+    // -------------------------------------------------------
+    const devicesData = [
+        {
+            id: 'dev-001',
+            tenantId: tenant.id,
+            condominiumId: condExemplo.id,
+            apartmentId: aptExemplo101.id,
+            residentId: matheusId,
+            serial: 'TAG-1001',
+            type: 'TAG',
+            status: 'ACTIVE',
+            deliverySLADays: 5,
+            requestedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+            estimatedDeliveryAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
+            beneficiaryName: 'Matheus Ramos',
+        },
+        {
+            id: 'dev-002',
+            tenantId: tenant.id,
+            condominiumId: condExemplo.id,
+            apartmentId: aptExemplo101.id,
+            residentId: matheusId,
+            serial: 'CTRL-2001',
+            type: 'GATE_CONTROL',
+            status: 'ACTIVE',
+            deliverySLADays: 3,
+            requestedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+            estimatedDeliveryAt: new Date(Date.now() - 27 * 24 * 60 * 60 * 1000),
+            beneficiaryName: 'Matheus Ramos',
+            vehiclePlate: 'ABC-1234',
+            vehicleBrand: 'Honda',
+            vehicleModel: 'Civic',
+            vehicleColor: 'Prata',
+        },
+        {
+            id: 'dev-003',
+            tenantId: tenant.id,
+            condominiumId: condFlores.id,
+            apartmentId: aptFlores202.id,
+            residentId: createdResidents['Ana Souza'],
+            serial: 'TAG-V-3001',
+            type: 'TAG_VEHICLE',
+            status: 'REQUESTED',
+            deliverySLADays: 7,
+            requestedAt: new Date(),
+            estimatedDeliveryAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+            vehiclePlate: 'XYZ-9876',
+            vehicleBrand: 'Toyota',
+            vehicleModel: 'Corolla',
+        },
+        {
+            id: 'dev-004',
+            tenantId: tenant.id,
+            condominiumId: condFlores.id,
+            apartmentId: aptFlores305.id,
+            residentId: createdResidents['Carlos Mendes'],
+            serial: 'TAG-1002',
+            type: 'TAG',
+            status: 'SEPARATING',
+            deliverySLADays: 5,
+            requestedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
+            estimatedDeliveryAt: new Date(Date.now() + 4 * 24 * 60 * 60 * 1000),
+            beneficiaryName: 'Carlos Mendes',
+        },
+        {
+            id: 'dev-005',
+            tenantId: tenant.id,
+            condominiumId: condCentral.id,
+            apartmentId: aptCentral305.id,
+            residentId: createdResidents['Roberto Lima'],
+            serial: 'CTRL-2002',
+            type: 'GATE_CONTROL',
+            status: 'DELIVERED',
+            deliverySLADays: 5,
+            requestedAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
+            estimatedDeliveryAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
+            beneficiaryName: 'Roberto Lima',
+            vehiclePlate: 'DEF-5678',
+        },
+    ];
+
+    for (const dev of devicesData) {
+        await prisma.device.upsert({
+            where: { id: dev.id },
+            update: {},
+            create: dev as any,
+        });
+        console.log(`✅ Dispositivo: ${dev.serial} (${dev.type})`);
+    }
+
+    // -------------------------------------------------------
+    // OCCURRENCES (Ocorrências)
+    // -------------------------------------------------------
+    const occurrencesData = [
+        {
+            id: 'occ-001',
+            tenantId: tenant.id,
+            condominiumId: condExemplo.id,
+            residentId: matheusId,
+            type: 'RECLAMACAO_BARULHO',
+            reason: 'Barulho excessivo no apartamento de cima após as 22h',
+            status: 'OPEN',
+            createdBy: 'AGENT',
+            metadata: { priority: 'high' },
+        },
+        {
+            id: 'occ-002',
+            tenantId: tenant.id,
+            condominiumId: condExemplo.id,
+            residentId: matheusId,
+            type: 'SOLICITACAO_CONTROLE',
+            reason: 'Morador solicitou um novo controle de garagem',
+            status: 'RESOLVED',
+            createdBy: 'AGENT',
+            resolvedAt: new Date(),
+        },
+        {
+            id: 'occ-003',
+            tenantId: tenant.id,
+            condominiumId: condFlores.id,
+            residentId: createdResidents['Ana Souza'],
+            type: 'PROBLEMA_TAG_VEICULAR',
+            reason: 'Tag veicular não está abrindo o portão',
+            status: 'IN_PROGRESS',
+            createdBy: 'OPERATOR',
+        },
+        {
+            id: 'occ-004',
+            tenantId: tenant.id,
+            condominiumId: condFlores.id,
+            residentId: createdResidents['Carlos Mendes'],
+            type: 'CHAMADO_TECNICO',
+            reason: 'Interfone do apartamento está com ruído',
+            status: 'OPEN',
+            createdBy: 'QUALITY',
+        },
+        {
+            id: 'occ-005',
+            tenantId: tenant.id,
+            condominiumId: condCentral.id,
+            residentId: createdResidents['Roberto Lima'],
+            type: 'ADMINISTRATIVO_INTERNO',
+            reason: 'Atualização de dados cadastrais',
+            status: 'RESOLVED',
+            createdBy: 'AGENT',
+            resolvedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+        },
+    ];
+
+    for (const occ of occurrencesData) {
+        await prisma.occurrence.upsert({
+            where: { id: occ.id },
+            update: {},
+            create: occ as any,
+        });
+        console.log(`✅ Ocorrência: ${occ.type} - ${occ.status}`);
     }
 
     console.log('\n🎉 Seed concluído!');
