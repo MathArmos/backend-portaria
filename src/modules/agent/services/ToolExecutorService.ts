@@ -18,6 +18,7 @@ export interface ToolExecutionContext {
   sessionId: string;
   procedures: SituatorCondominiumProcedures;
   callerRole: SyndicRole | null;
+  apartment: { id: string; identifier: string; block?: string } | null;
 }
 
 export interface ToolResult {
@@ -178,10 +179,17 @@ class ToolExecutorService {
 
     const devices = await this.deviceService.findByResidentId(residentId, tenantId);
 
+    const apartmentData = context.apartment
+      ? { identifier: context.apartment.identifier, ...(context.apartment.block ? { block: context.apartment.block } : {}) }
+      : undefined;
+
     if (devices.length === 0) {
       return {
         success: true,
-        data: { message: 'No devices registered for this resident.' },
+        data: {
+          message: 'No devices registered for this resident.',
+          ...(apartmentData ? { apartment: apartmentData } : {}),
+        },
       };
     }
 
@@ -223,7 +231,10 @@ class ToolExecutorService {
 
     return {
       success: true,
-      data: { message: summaries.join(' ') },
+      data: {
+        message: summaries.join(' '),
+        ...(apartmentData ? { apartment: apartmentData } : {}),
+      },
     };
   }
 

@@ -9,7 +9,7 @@ import logger from '../../../lib/logger';
 class SystemPromptBuilder {
 
   build(
-    resident: Resident | null,
+    resident: (Resident & { apartment?: { identifier: string; block: string | null } }) | null,
     condominium: Condominium | null,
     rules: CondominiumRules | null,
     procedures: SituatorCondominiumProcedures,
@@ -25,9 +25,12 @@ class SystemPromptBuilder {
 
     if (resident) {
 
+      const identifier = resident.apartment?.identifier ?? '';
+      const block = resident.apartment?.block;
+
       lines.push('## Morador');
       lines.push(`- Nome: ${resident.name}`);
-      lines.push(`- Unidade: ${resident.unit}`);
+      lines.push(block ? `- Unidade: ${identifier} - Bloco ${block}` : `- Unidade: ${identifier}`);
       lines.push(`- Condomínio: ${condominium?.name ?? ''}`);
       lines.push('');
     } else if (callerRole) {

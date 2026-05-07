@@ -9,6 +9,7 @@ import { deviceService } from '../../device/factories/DeviceFactory';
 import { occurrenceService } from '../../occurrence/factories/OccurrenceFactory';
 import { ticketService } from '../../ticket/factories/TicketFactory';
 import { syndicService } from '../../syndic/factories/SyndicFactory';
+import { apartmentRepository } from '../../apartment/factories/ApartmentFactory';
 import redisConnection from '../../../lib/redis';
 import whatsAppQueue from '../../../lib/queues/WhatsAppQueue';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
@@ -45,6 +46,7 @@ const conversationService = new ConversationService(
   escalationService,
   messageDispatcherService,
   syndicService,
+  apartmentRepository,
   redisConnection,
   whatsAppQueue,
 );

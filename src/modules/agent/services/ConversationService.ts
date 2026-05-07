@@ -12,6 +12,7 @@ import MetaSenderService from '../../whatsapp/services/MetaSenderService';
 import SystemPromptBuilder from './SystemPromptBuilder';
 import MessageDispatcherService from './MessageDispatcherService';
 import { ILLMService } from '../interfaces/ILLMService';
+import { IApartmentRepository } from '../../apartment/repositories/IApartmentRepository';
 import {
   LLMMessage,
   LLMAssistantMessage,
@@ -59,6 +60,7 @@ class ConversationService {
     private escalationService: EscalationService,
     private messageDispatcherService: MessageDispatcherService,
     private syndicService: SyndicService,
+    private apartmentRepository: IApartmentRepository,
     private redis: Redis,
     private whatsAppQueue: Queue<WhatsAppJobData>,
   ) {}
@@ -242,13 +244,21 @@ class ConversationService {
       procedures = DEFAULT_PROCEDURES;
     }
 
+    const apartment = resident
+      ? await this.apartmentRepository.findById(resident.apartmentId, tenantId)
+      : null;
+
     // Resolve personality from condominium.personalityJson (fallback: DEFAULT_FORMAL)
     const personality = this.resolvePersonality(condominium?.personalityJson ?? null);
 
-    const systemPrompt = this.systemPromptBuilder.build(resident, condominium, rules, procedures, personality, callerRole);
+    const residentForPrompt = resident
+      ? { ...resident, ...(apartment ? { apartment } : {}) }
+      : null;
+
+    const systemPrompt = this.systemPromptBuilder.build(residentForPrompt, condominium, rules, procedures, personality, callerRole);
 
     // 7. Tool use loop
-    const toolContext: ToolExecutionContext = {
+    const toolContext = {
       tenantId,
       residentId: resident?.id ?? '',
       condominiumId: resolvedCondominiumId,
@@ -256,6 +266,9 @@ class ConversationService {
       sessionId: session.id,
       procedures,
       callerRole,
+      apartment: apartment
+        ? { id: apartment.id, identifier: apartment.identifier, ...(apartment.block ? { block: apartment.block } : {}) }
+        : null,
     };
 
     const currentMessages: LLMMessage[] = [...llmMessages];
@@ -405,8 +418,8 @@ class ConversationService {
     if (bypassLLM && templateSent) {
 
       const templateText = templateSent === 'control'
-        ? this.buildControlTemplate(resident?.unit ?? '', resident?.name ?? '')
-        : this.buildTagTemplate(resident?.unit ?? '', resident?.name ?? '');
+        ? this.buildControlTemplate(apartment?.identifier ?? '', resident?.name ?? '')
+        : this.buildTagTemplate(apartment?.identifier ?? '', resident?.name ?? '');
 
       // Send LLM text first (greeting/context the model generated alongside the tool call)
       const llmPreamble = llmResponse.text?.trim();
