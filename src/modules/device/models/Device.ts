@@ -15,7 +15,7 @@ export interface Device {
     tenantId: string;
     condominiumId: string;
     apartmentId: string;
-    residentId: string;
+    residentId: string | null;
     serial: string;
     type: DeviceType;
     status: DeviceStatus;
@@ -29,6 +29,10 @@ export interface Device {
     vehicleColor?: string | null;
     createdAt: Date;
     updatedAt: Date;
+    // Enrichment fields (populated by Prisma includes on read operations)
+    apartment?: { identifier: string; block: string | null };
+    condominium?: { name: string };
+    resident?: { name: string } | null;
 }
 
 export type CreateDeviceDTO = Omit<
