@@ -85,6 +85,20 @@ class CondominiumController {
         }
     }
 
+    findAll = async (req: Request, res: Response): Promise<Response> => {
+        try {
+
+            const { tenantId } = req as AuthenticatedRequest;
+            const condominiums = await this.service.findAll(tenantId);
+
+            return res.status(200).json(condominiums);
+
+        } catch (err: any) {
+
+            return res.status(500).json({ message: err.message });
+        }
+    }
+
 }
 
 export default CondominiumController;

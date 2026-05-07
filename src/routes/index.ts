@@ -52,6 +52,7 @@ router.patch('/apartments/:id',                         generalRateLimiter, requ
 router.delete('/apartments/:id',                        generalRateLimiter, requireRole(['quality', 'tenant']),                  apartmentController.softDelete);
 
 router.post('/condominiums', condominiumController.create);
+router.get('/condominiums', condominiumController.findAll);
 router.get('/condominiums/:id', condominiumController.findById);
 router.put('/condominiums/:id', condominiumController.update);
 router.delete('/condominiums/:id', condominiumController.delete);
