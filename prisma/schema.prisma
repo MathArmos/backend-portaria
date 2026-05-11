@@ -31,6 +31,7 @@ model Tenant {
   syndics          Syndic[]
   apartments       Apartment[]
   devices          Device[]
+  visitorPreregistrations VisitorPreregistration[]
 }
 
 model Condominium {
@@ -53,6 +54,7 @@ model Condominium {
   apartments     Apartment[]
   devices        Device[]
   occurrences    Occurrence[]
+  visitorPreregistrations VisitorPreregistration[]
 
   @@index([tenantId])
 }
@@ -132,6 +134,7 @@ model Resident {
   occurrences      Occurrence[]
   syndics          Syndic[]
   devices          Device[]
+  visitorPreregistrations VisitorPreregistration[]
 
   @@unique([tenantId, phone])
   @@index([tenantId])
@@ -555,4 +558,30 @@ model Syndic {
   @@unique([tenantId, condominiumId, phoneNumber])
   @@index([tenantId])
   @@index([tenantId, phoneNumber])
+}
+
+enum VisitorPreregistrationType {
+  VISITOR
+  SERVICE_PROVIDER
+}
+
+model VisitorPreregistration {
+  id               String                     @id @default(uuid())
+  tenantId         String
+  condominiumId    String
+  residentId       String
+  situatorPersonId Int
+  name             String
+  type             VisitorPreregistrationType
+  document         String?
+  phone            String?
+  createdAt        DateTime                   @default(now())
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  resident    Resident    @relation(fields: [residentId], references: [id])
+
+  @@unique([tenantId, situatorPersonId])
+  @@index([tenantId])
+  @@index([residentId])
 }

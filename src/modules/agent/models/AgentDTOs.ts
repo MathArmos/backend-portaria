@@ -53,6 +53,7 @@ export const MESSAGE_SEQUENCE_JSON_SCHEMA: Record<string, unknown> = {
       properties: {
         messages: {
           type: 'array',
+          maxItems: 2,
           items: {
             type: 'object',
             properties: {

@@ -3,7 +3,7 @@ import { LLMToolCall } from '../models/AgentDTOs';
 import { prisma } from '../../../database/prisma';
 import FrequentVisitorService from '../../frequent-visitor/services/FrequentVisitorService';
 import { ISituatorRepository } from '../../situator/interfaces/ISituatorRepository';
-import { RegisterAccessResult } from '../../situator/models/SituatorDTOs';
+import { SituatorPersonType } from '../../situator/models/SituatorDTOs';
 import { SituatorCondominiumProcedures } from '../../condominium/models/CondominiumProcedures';
 import DeviceService from '../../device/services/DeviceService';
 import OccurrenceService from '../../occurrence/services/OccurrenceService';
@@ -47,10 +47,14 @@ export function sanitizeToolResult(value: unknown): unknown {
   return value;
 }
 
-const EVENT_CODE_MAP: Record<string, string> = {
-  VISITOR: 'VISITOR_ENTRY',
-  SERVICE_PROVIDER: 'SERVICE_PROVIDER_ENTRY',
-  REAL_ESTATE_AGENT: 'REAL_ESTATE_AGENT_ENTRY',
+const PERSON_TYPE_MAP: Record<string, SituatorPersonType> = {
+  VISITOR: SituatorPersonType.VISITOR,
+  SERVICE_PROVIDER: SituatorPersonType.SERVICE_PROVIDER,
+};
+
+const VISITOR_PREREG_TYPE_MAP: Record<string, 'VISITOR' | 'SERVICE_PROVIDER'> = {
+  VISITOR: 'VISITOR',
+  SERVICE_PROVIDER: 'SERVICE_PROVIDER',
 };
 
 class ToolExecutorService {
@@ -66,8 +70,8 @@ class ToolExecutorService {
 
   async execute(toolCall: LLMToolCall, context: ToolExecutionContext): Promise<ToolResult> {
 
-    if (toolCall.name === 'registerAccess') {
-      return this.registerAccess(toolCall.input, context);
+    if (toolCall.name === 'preregisterVisitor') {
+      return this.preregisterVisitor(toolCall.input, context);
     }
 
     if (toolCall.name === 'queryResidentDevice') {
@@ -101,70 +105,77 @@ class ToolExecutorService {
     return { success: false, error: `Unknown tool: ${toolCall.name}` };
   }
 
-  private async registerAccess(
+  // Pré-cadastra visitante/prestador no Situator (não libera acesso, não emite evento de entrada).
+  // Quando o visitante chegar fisicamente, a portaria registra a entrada e o webhook do Situator
+  // dispara a notificação ao morador (handleAccessEvent em SituatorWebhookService).
+  private async preregisterVisitor(
     input: Record<string, unknown>,
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
 
-    const { visitorType, visitorName, unit, document } = input;
+    const { visitorType, visitorName, document, phone } = input;
 
-    if (
-      typeof visitorType !== 'string' ||
-      typeof visitorName !== 'string' ||
-      typeof unit !== 'string'
-    ) {
-      return { success: false, error: 'Missing required parameters: visitorType, visitorName, unit.' };
+    if (typeof visitorType !== 'string' || typeof visitorName !== 'string') {
+      return { success: false, error: 'Missing required parameters: visitorType, visitorName.' };
     }
 
-    const { procedures, tenantId, condominiumId, residentId } = context;
+    const personType = PERSON_TYPE_MAP[visitorType];
+    const preregType = VISITOR_PREREG_TYPE_MAP[visitorType];
 
-    if (visitorType === 'SERVICE_PROVIDER') {
-      const hourError = this.checkAllowedHours(procedures.serviceProviderAllowedHours, 'Service providers');
-      if (hourError) {
-        return { success: false, error: hourError };
-      }
+    if (personType === undefined || preregType === undefined) {
+      return { success: false, error: `Invalid visitorType: ${visitorType}.` };
     }
 
-    if (visitorType === 'REAL_ESTATE_AGENT') {
-      const hourError = this.checkAllowedHours(procedures.realEstateAgentAllowedHours, 'Real estate agents');
-      if (hourError) {
-        return { success: false, error: hourError };
-      }
+    if (visitorName.trim().length === 0 || visitorName.length > 120) {
+      return { success: false, error: 'Invalid visitorName: must be a non-empty string up to 120 characters.' };
     }
 
-    const eventCode = EVENT_CODE_MAP[visitorType];
+    const docValue = typeof document === 'string' && document.trim().length > 0 ? document.trim() : null;
+    const phoneValue = typeof phone === 'string' && phone.trim().length > 0 ? phone.trim() : null;
 
-    let result: RegisterAccessResult;
+    const { tenantId, condominiumId, residentId } = context;
+    const accountId = context.situatorAccountId ?? condominiumId;
+    const integrationId = `guardian:${crypto.randomUUID()}`;
+
+    let situatorPersonId: number;
 
     try {
 
-      result = await this.situatorRepository.registerAccess(tenantId, {
-        condominiumAccountId: context.situatorAccountId ?? condominiumId,
-        eventCode,
-        message: `Entry of ${visitorName} authorized by resident — unit ${unit}.`,
-        description: document ? `Document: ${document}` : undefined,
+      const result = await this.situatorRepository.createPerson(tenantId, accountId, {
+        name: visitorName.trim(),
+        personType,
+        integrationId,
+        active: true,
+        accessPermission: true,
+        ...(phoneValue ? { phone: phoneValue } : {}),
+        ...(docValue ? { cpf: docValue } : {}),
       });
+
+      situatorPersonId = result.situatorPersonId;
     } catch (err: unknown) {
 
       return { success: false, error: 'Serviço temporariamente indisponível. Tente novamente em instantes.' };
     }
 
-    await prisma.action.create({
+    const preregistration = await prisma.visitorPreregistration.create({
       data: {
-        tenantId: context.tenantId,
-        sessionId: context.sessionId,
-        type: 'REGISTER_ACCESS',
-        payload: { visitorType, visitorName, unit, document: document ?? null },
-        status: 'EXECUTED',
-        executedAt: new Date(),
+        tenantId,
+        condominiumId,
+        residentId,
+        situatorPersonId,
+        name: visitorName.trim(),
+        type: preregType,
+        document: docValue,
+        phone: phoneValue,
       },
     });
 
     return {
       success: true,
       data: {
-        situatorRef: result.situatorRef,
-        message: `Access for ${visitorName} registered successfully.`,
+        preregistrationId: preregistration.id,
+        visitorName: visitorName.trim(),
+        message: `Cadastro de ${visitorName.trim()} registrado. Quando chegar à portaria, você é notificado automaticamente.`,
       },
     };
   }

@@ -2,35 +2,38 @@ import { LLMToolDefinition } from '../models/AgentDTOs';
 
 export const AGENT_TOOLS: LLMToolDefinition[] = [
   {
-    name: 'registerAccess',
+    name: 'preregisterVisitor',
     description:
-      'Registra a entrada de um visitante, prestador de serviço, corretor de imóveis ou ' +
-      'visitante da lista fixa do morador. Use quando o morador solicitar liberar ou autorizar ' +
-      'a entrada de alguém no condomínio.',
+      'Cadastra antecipadamente um visitante, prestador de serviço ou corretor de imóveis ' +
+      'no sistema do condomínio para que seja reconhecido na chegada. ' +
+      'IMPORTANTE: esta ferramenta NÃO libera entrada, NÃO abre portão e NÃO autoriza acesso em ' +
+      'tempo real. Apenas insere o cadastro. Quando o visitante chegar fisicamente, a portaria ' +
+      'registra a entrada e o morador é notificado automaticamente. Use quando o morador pedir ' +
+      'para "cadastrar", "deixar autorizado", "avisar a portaria que vai chegar" alguém.',
     parameters: {
       type: 'object',
       properties: {
         visitorType: {
           type: 'string',
-          enum: ['VISITOR', 'SERVICE_PROVIDER', 'REAL_ESTATE_AGENT'],
+          enum: ['VISITOR', 'SERVICE_PROVIDER'],
           description:
-            'Tipo do visitante: VISITOR (visita comum), SERVICE_PROVIDER (prestador de serviço), ' +
-            'REAL_ESTATE_AGENT (corretor de imóveis).',
+            'Tipo do cadastro: VISITOR (visita comum, familiar, amigo) ou SERVICE_PROVIDER ' +
+            '(prestador de serviço, diarista, técnico, corretor).',
         },
         visitorName: {
           type: 'string',
           description: 'Nome completo do visitante.',
         },
-        unit: {
-          type: 'string',
-          description: 'Unidade de destino (ex: "Apto 101", "Casa 5").',
-        },
         document: {
           type: 'string',
-          description: 'Documento do visitante (RG ou CPF). Opcional.',
+          description: 'Documento do visitante (CPF ou RG). Opcional para VISITOR; recomendado para SERVICE_PROVIDER.',
+        },
+        phone: {
+          type: 'string',
+          description: 'Telefone do visitante. Opcional.',
         },
       },
-      required: ['visitorType', 'visitorName', 'unit'],
+      required: ['visitorType', 'visitorName'],
     },
   },
   {
