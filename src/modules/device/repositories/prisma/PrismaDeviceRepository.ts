@@ -14,7 +14,8 @@ export class PrismaDeviceRepository implements IDeviceRepository {
 
     async create(data: CreateDeviceRepositoryDTO): Promise<Device> {
 
-        return this.prisma.device.create({ data }) as unknown as Device;
+        const { apartment, condominium, resident, ...prismaData } = data;
+        return this.prisma.device.create({ data: prismaData, include: INCLUDE }) as unknown as Device;
     }
 
     async findById(id: string, tenantId: string): Promise<Device | null> {
