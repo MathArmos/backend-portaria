@@ -6,9 +6,6 @@ export enum SituatorPersonType {
   SERVICE_PROVIDER = 4,
 }
 
-// RF-01 — Procedimentos do condomínio
-export { SituatorCondominiumProcedures } from '../../condominium/models/CondominiumProcedures';
-
 // RF-02 — Registro de acesso
 export interface RegisterAccessDTO {
   condominiumAccountId: string;

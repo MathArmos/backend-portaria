@@ -1,6 +1,6 @@
 import { Condominium, CreateCondominiumDTO, UpdateCondominiumDTO } from "../models/Condominium";
 import { ICondominiumRepository } from "../repositories/ICondominium";
-import { PersonalityProfile } from "../../agent/models/AgentDTOs";
+import { PersonalityProfile } from "../../../shared/contracts/PersonalityProfile";
 
 export type UpdateCondominiumRequestDTO = Omit<UpdateCondominiumDTO, 'personalityJson'> & {
     personalityProfile?: PersonalityProfile;

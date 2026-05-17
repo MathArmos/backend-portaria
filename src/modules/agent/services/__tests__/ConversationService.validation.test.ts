@@ -1,5 +1,5 @@
 import ConversationService from '../ConversationService';
-import { DEFAULT_FORMAL } from '../../models/AgentDTOs';
+import { DEFAULT_FORMAL } from '../../../../shared/contracts/PersonalityProfile';
 import { DEFAULT_PROCEDURES } from '../../../condominium/services/CondominiumRulesService';
 
 jest.mock('../../../../lib/logger', () => ({

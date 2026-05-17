@@ -1,6 +1,7 @@
 import { Redis } from 'ioredis';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
-import { MessageSequence, PersonalityProfile } from '../models/AgentDTOs';
+import { MessageSequence } from '../models/AgentDTOs';
+import { PersonalityProfile } from '../../../shared/contracts/PersonalityProfile';
 
 export interface DispatchOptions {
   to: string;

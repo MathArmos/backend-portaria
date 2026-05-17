@@ -19,10 +19,9 @@ import {
   LLMToolResultMessage,
   LLMResponse,
   MessageSequence,
-  PersonalityProfile,
   MESSAGE_SEQUENCE_JSON_SCHEMA,
-  DEFAULT_FORMAL,
 } from '../models/AgentDTOs';
+import { PersonalityProfile, DEFAULT_FORMAL } from '../../../shared/contracts/PersonalityProfile';
 import { SituatorCondominiumProcedures } from '../../condominium/models/CondominiumProcedures';
 import logger from '../../../lib/logger';
 import { Message } from '../../message/models/Message';
