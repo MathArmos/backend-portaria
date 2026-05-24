@@ -150,9 +150,9 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
   {
     name: 'queryPendingRequests',
     description:
-      'Consulta os chamados e solicitações abertas do morador atual. ' +
-      'Use quando o morador mencionar pendências, solicitações em aberto, status de chamados ou ' +
-      'quando o comportamento de consulta estiver ativo e o assunto puder estar relacionado a um chamado existente. ' +
+      'Consulta as ocorrências abertas do morador atual (solicitações de controle, tag, e outros problemas operacionais). ' +
+      'Use quando o morador mencionar pendências, solicitações em aberto, status de ocorrências ou ' +
+      'quando o comportamento de consulta estiver ativo e o assunto puder estar relacionado a uma ocorrência existente. ' +
       'Não requer parâmetros — o contexto já identifica o morador.',
     parameters: {
       type: 'object',

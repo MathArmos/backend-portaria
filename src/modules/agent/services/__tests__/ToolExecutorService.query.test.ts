@@ -18,6 +18,7 @@ describe('ToolExecutorService — Query', () => {
 
   let service: ToolExecutorService;
   let mockTicket: { findByResidentId: jest.Mock };
+  let mockOccurrence: { create: jest.Mock; findByResidentId: jest.Mock };
   let mockFrequentVisitor: { findByResidentId: jest.Mock; upsertByName: jest.Mock };
   let mockDevice: { findByResidentId: jest.Mock };
 
@@ -35,10 +36,10 @@ describe('ToolExecutorService — Query', () => {
   beforeEach(() => {
 
     mockTicket = { findByResidentId: jest.fn().mockResolvedValue([]) };
+    mockOccurrence = { create: jest.fn(), findByResidentId: jest.fn().mockResolvedValue([]) };
     mockFrequentVisitor = { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() };
     mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
 
-    const mockOccurrence = { create: jest.fn() };
     const situatorRepo = new SituatorMockRepository();
 
     service = new ToolExecutorService(
@@ -54,49 +55,49 @@ describe('ToolExecutorService — Query', () => {
 
   describe('queryPendingRequests', () => {
 
-    it('sem tickets abertos — data.tickets é array vazio', async () => {
+    it('sem ocorrências abertas — data.occurrences é array vazio', async () => {
 
-      mockTicket.findByResidentId.mockResolvedValue([]);
+      mockOccurrence.findByResidentId.mockResolvedValue([]);
 
       const result = await service.execute({ id: 'tq1', name: 'queryPendingRequests', input: {} } as any, ctx as any);
 
       expect(result.success).toBe(true);
-      expect((result.data as any).tickets).toEqual([]);
+      expect((result.data as any).occurrences).toEqual([]);
     });
 
-    it('todos tickets abertos — data.tickets tem length 2', async () => {
+    it('ocorrências OPEN e IN_PROGRESS — data.occurrences tem length 2', async () => {
 
-      mockTicket.findByResidentId.mockResolvedValue([
-        { id: 'tk1', status: 'PENDING' },
-        { id: 'tk2', status: 'IN_PROGRESS' },
+      mockOccurrence.findByResidentId.mockResolvedValue([
+        { id: 'oc1', status: 'OPEN' },
+        { id: 'oc2', status: 'IN_PROGRESS' },
       ]);
 
       const result = await service.execute({ id: 'tq2', name: 'queryPendingRequests', input: {} } as any, ctx as any);
 
       expect(result.success).toBe(true);
-      expect((result.data as any).tickets).toHaveLength(2);
+      expect((result.data as any).occurrences).toHaveLength(2);
     });
 
-    it('filtragem de status fechados — apenas PENDING retornado', async () => {
+    it('filtragem de status fechados — apenas OPEN retornado', async () => {
 
-      mockTicket.findByResidentId.mockResolvedValue([
-        { id: 'tk1', status: 'PENDING' },
-        { id: 'tk2', status: 'CLOSED' },
-        { id: 'tk3', status: 'CANCELLED' },
-        { id: 'tk4', status: 'RESOLVED' },
+      mockOccurrence.findByResidentId.mockResolvedValue([
+        { id: 'oc1', status: 'OPEN' },
+        { id: 'oc2', status: 'RESOLVED' },
+        { id: 'oc3', status: 'CLOSED' },
+        { id: 'oc4', status: 'CANCELLED' },
       ]);
 
       const result = await service.execute({ id: 'tq3', name: 'queryPendingRequests', input: {} } as any, ctx as any);
 
       expect(result.success).toBe(true);
-      expect((result.data as any).tickets).toHaveLength(1);
+      expect((result.data as any).occurrences).toHaveLength(1);
     });
 
-    it('context isolation — findByResidentId chamado com (t1, r1) do ctx', async () => {
+    it('context isolation — occurrenceService.findByResidentId chamado com (r1, t1) do ctx', async () => {
 
       await service.execute({ id: 'tq4', name: 'queryPendingRequests', input: {} } as any, ctx as any);
 
-      expect(mockTicket.findByResidentId).toHaveBeenCalledWith('t1', 'r1');
+      expect(mockOccurrence.findByResidentId).toHaveBeenCalledWith('r1', 't1');
     });
   });
 

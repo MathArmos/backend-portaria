@@ -436,14 +436,13 @@ class ToolExecutorService {
 
     const { tenantId, residentId } = context;
 
-    const allTickets = await this.ticketService.findByResidentId(tenantId, residentId);
+    const allOccurrences = await this.occurrenceService.findByResidentId(residentId, tenantId);
 
-    const CLOSED_STATUSES = new Set(['CLOSED', 'CANCELLED', 'RESOLVED']);
-    const openTickets = allTickets.filter((t) => !CLOSED_STATUSES.has(t.status));
+    const openOccurrences = allOccurrences.filter((o) => o.status === 'OPEN' || o.status === 'IN_PROGRESS');
 
     return {
       success: true,
-      data: { tickets: openTickets },
+      data: { occurrences: openOccurrences },
     };
   }
 
