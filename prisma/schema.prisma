@@ -24,7 +24,6 @@ model Tenant {
   messages         Message[]
   actions          Action[]
   accessRequests   AccessRequest[]
-  tickets          Ticket[]
   escalations      Escalation[]
   operators        Operator[]
   occurrences      Occurrence[]
@@ -49,7 +48,6 @@ model Condominium {
   rules          CondominiumRules?
   residents      Resident[]
   accessRequests AccessRequest[]
-  tickets        Ticket[]
   syndics        Syndic[]
   apartments     Apartment[]
   devices        Device[]
@@ -129,7 +127,6 @@ model Resident {
   frequentVisitors FrequentVisitor[]
   sessions         Session[]
   accessRequests   AccessRequest[]
-  tickets          Ticket[]
   escalations      Escalation[]
   occurrences      Occurrence[]
   syndics          Syndic[]
@@ -183,7 +180,6 @@ model Session {
   resident    Resident?    @relation(fields: [residentId], references: [id])
   messages    Message[]
   actions     Action[]
-  tickets     Ticket[]
   escalations Escalation[]
 
   @@index([tenantId])
@@ -298,46 +294,6 @@ model Guest {
   accessRequest AccessRequest @relation(fields: [accessRequestId], references: [id])
 
   @@index([accessRequestId])
-}
-
-enum TicketType {
-  FAULTY_TAG
-  FAULTY_GATE
-  BLOCKED_ACCESS
-  EMERGENCY
-  OTHER
-}
-
-enum TicketStatus {
-  OPEN
-  IN_PROGRESS
-  RESOLVED
-  CANCELLED
-}
-
-model Ticket {
-  id            String       @id @default(uuid())
-  tenantId      String
-  condominiumId String
-  residentId    String
-  sessionId     String
-  type          TicketType
-  description   String
-  status        TicketStatus @default(OPEN)
-  resolution    String?
-  openedAt      DateTime     @default(now())
-  resolvedAt    DateTime?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-
-  tenant      Tenant      @relation(fields: [tenantId], references: [id])
-  condominium Condominium @relation(fields: [condominiumId], references: [id])
-  resident    Resident    @relation(fields: [residentId], references: [id])
-  session     Session     @relation(fields: [sessionId], references: [id])
-
-  @@index([tenantId])
-  @@index([tenantId, status])
-  @@index([residentId])
 }
 
 enum EscalationReason {

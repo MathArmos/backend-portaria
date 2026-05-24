@@ -7,7 +7,6 @@ import { frequentVisitorService } from '../../frequent-visitor/factories/Frequen
 import { escalationService } from '../../escalation/factories/EscalationFactory';
 import { deviceService } from '../../device/factories/DeviceFactory';
 import { occurrenceService } from '../../occurrence/factories/OccurrenceFactory';
-import { ticketService } from '../../ticket/factories/TicketFactory';
 import { visitorPreregistrationService } from '../../visitorPreregistration/factories/VisitorPreregistrationFactory';
 import { syndicService } from '../../syndic/factories/SyndicFactory';
 import { apartmentRepository } from '../../apartment/factories/ApartmentFactory';
@@ -31,7 +30,6 @@ const toolExecutorService = new ToolExecutorService(
   situatorRepository,
   deviceService,
   occurrenceService,
-  ticketService,
   redisConnection,
 );
 

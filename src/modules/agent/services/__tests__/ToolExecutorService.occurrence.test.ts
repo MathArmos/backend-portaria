@@ -45,7 +45,6 @@ describe('ToolExecutorService — Occurrence', () => {
 
     const mockFrequentVisitor = { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() };
     const mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
-    const mockTicket = { findByResidentId: jest.fn().mockResolvedValue([]) };
     const situatorRepo = new SituatorMockRepository();
 
     service = new ToolExecutorService(
@@ -54,7 +53,6 @@ describe('ToolExecutorService — Occurrence', () => {
       situatorRepo,
       mockDevice as any,
       mockOccurrence as any,
-      mockTicket as any,
       { get: jest.fn(), set: jest.fn(), del: jest.fn() } as any,
     );
   });

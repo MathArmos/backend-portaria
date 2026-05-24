@@ -232,7 +232,6 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     situatorMockRepo,
     { findByResidentId: jest.fn().mockResolvedValue([]) } as any,  // deviceService
     { create: jest.fn().mockResolvedValue({ id: 'occ-1' }) } as any,  // occurrenceService
-    { findByResidentId: jest.fn().mockResolvedValue([]) } as any,  // ticketService
     redis,
   );
 

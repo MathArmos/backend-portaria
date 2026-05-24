@@ -43,7 +43,6 @@ describe('ToolExecutorService — Collection Flow', () => {
       { registerAccess: jest.fn() } as any,
       { findByResidentId: jest.fn().mockResolvedValue([]) } as any,
       mockOccurrence as any,
-      { findByResidentId: jest.fn().mockResolvedValue([]) } as any,
       mockRedis as any,
     );
   });

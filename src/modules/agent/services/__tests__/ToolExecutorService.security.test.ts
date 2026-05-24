@@ -38,7 +38,6 @@ describe('ToolExecutorService — Security', () => {
     mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
 
     const mockOccurrence = { create: jest.fn() };
-    const mockTicket = { findByResidentId: jest.fn().mockResolvedValue([]) };
     const situatorRepo = new SituatorMockRepository();
 
     service = new ToolExecutorService(
@@ -47,7 +46,6 @@ describe('ToolExecutorService — Security', () => {
       situatorRepo,
       mockDevice as any,
       mockOccurrence as any,
-      mockTicket as any,
       { get: jest.fn(), set: jest.fn(), del: jest.fn() } as any,
     );
   });

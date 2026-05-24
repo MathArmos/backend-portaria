@@ -88,7 +88,6 @@ describe('ToolExecutorService — LGPD', () => {
     const mockSituator = { registerAccess: jest.fn(), getCondominiumProcedures: jest.fn() };
     const mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
     const mockOccurrence = { create: jest.fn() };
-    const mockTicket = { findByResidentId: jest.fn().mockResolvedValue([]) };
 
     service = new ToolExecutorService(
       mockFrequentVisitor as any,
@@ -96,7 +95,6 @@ describe('ToolExecutorService — LGPD', () => {
       mockSituator as any,
       mockDevice as any,
       mockOccurrence as any,
-      mockTicket as any,
       { get: jest.fn(), set: jest.fn(), del: jest.fn() } as any,
     );
   });

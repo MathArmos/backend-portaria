@@ -17,7 +17,6 @@ jest.mock('../../../../database/prisma', () => ({
 describe('ToolExecutorService — Query', () => {
 
   let service: ToolExecutorService;
-  let mockTicket: { findByResidentId: jest.Mock };
   let mockOccurrence: { create: jest.Mock; findByResidentId: jest.Mock };
   let mockFrequentVisitor: { findByResidentId: jest.Mock; upsertByName: jest.Mock };
   let mockDevice: { findByResidentId: jest.Mock };
@@ -35,7 +34,6 @@ describe('ToolExecutorService — Query', () => {
 
   beforeEach(() => {
 
-    mockTicket = { findByResidentId: jest.fn().mockResolvedValue([]) };
     mockOccurrence = { create: jest.fn(), findByResidentId: jest.fn().mockResolvedValue([]) };
     mockFrequentVisitor = { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() };
     mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
@@ -48,7 +46,6 @@ describe('ToolExecutorService — Query', () => {
       situatorRepo,
       mockDevice as any,
       mockOccurrence as any,
-      mockTicket as any,
       { get: jest.fn(), set: jest.fn(), del: jest.fn() } as any,
     );
   });

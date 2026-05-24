@@ -7,7 +7,6 @@ import { SituatorPersonType } from '../../situator/models/SituatorDTOs';
 import { SituatorCondominiumProcedures } from '../../condominium/models/CondominiumProcedures';
 import DeviceService from '../../device/services/DeviceService';
 import OccurrenceService from '../../occurrence/services/OccurrenceService';
-import TicketService from '../../ticket/services/TicketService';
 import { SyndicRole } from '../../syndic/models/Syndic';
 
 export interface ToolExecutionContext {
@@ -65,7 +64,6 @@ class ToolExecutorService {
     private situatorRepository: ISituatorRepository,
     private deviceService: DeviceService,
     private occurrenceService: OccurrenceService,
-    private ticketService: TicketService,
     private redis: Redis,
   ) {}
 
