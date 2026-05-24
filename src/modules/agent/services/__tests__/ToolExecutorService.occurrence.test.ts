@@ -50,6 +50,7 @@ describe('ToolExecutorService — Occurrence', () => {
 
     service = new ToolExecutorService(
       mockFrequentVisitor as any,
+      { create: jest.fn().mockResolvedValue({ id: 'prereg-1' }) } as any,
       situatorRepo,
       mockDevice as any,
       mockOccurrence as any,

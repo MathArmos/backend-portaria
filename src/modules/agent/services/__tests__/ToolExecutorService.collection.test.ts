@@ -39,6 +39,7 @@ describe('ToolExecutorService — Collection Flow', () => {
 
     service = new ToolExecutorService(
       { findByResidentId: jest.fn().mockResolvedValue([]) } as any,
+      { create: jest.fn().mockResolvedValue({ id: 'prereg-1' }) } as any,
       { registerAccess: jest.fn() } as any,
       { findByResidentId: jest.fn().mockResolvedValue([]) } as any,
       mockOccurrence as any,

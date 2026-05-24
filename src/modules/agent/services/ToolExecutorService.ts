@@ -1,7 +1,7 @@
 import { Redis } from 'ioredis';
 import { LLMToolCall } from '../models/AgentDTOs';
-import { prisma } from '../../../database/prisma';
 import FrequentVisitorService from '../../frequent-visitor/services/FrequentVisitorService';
+import VisitorPreregistrationService from '../../visitorPreregistration/services/VisitorPreregistrationService';
 import { ISituatorRepository } from '../../situator/interfaces/ISituatorRepository';
 import { SituatorPersonType } from '../../situator/models/SituatorDTOs';
 import { SituatorCondominiumProcedures } from '../../condominium/models/CondominiumProcedures';
@@ -61,6 +61,7 @@ class ToolExecutorService {
 
   constructor(
     private frequentVisitorService: FrequentVisitorService,
+    private visitorPreregistrationService: VisitorPreregistrationService,
     private situatorRepository: ISituatorRepository,
     private deviceService: DeviceService,
     private occurrenceService: OccurrenceService,
@@ -157,17 +158,15 @@ class ToolExecutorService {
       return { success: false, error: 'Serviço temporariamente indisponível. Tente novamente em instantes.' };
     }
 
-    const preregistration = await prisma.visitorPreregistration.create({
-      data: {
-        tenantId,
-        condominiumId,
-        residentId,
-        situatorPersonId,
-        name: visitorName.trim(),
-        type: preregType,
-        document: docValue,
-        phone: phoneValue,
-      },
+    const preregistration = await this.visitorPreregistrationService.create({
+      tenantId,
+      condominiumId,
+      residentId,
+      situatorPersonId,
+      name: visitorName.trim(),
+      type: preregType,
+      document: docValue ?? undefined,
+      phone: phoneValue ?? undefined,
     });
 
     return {

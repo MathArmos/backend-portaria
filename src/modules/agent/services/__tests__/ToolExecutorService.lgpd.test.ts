@@ -92,6 +92,7 @@ describe('ToolExecutorService — LGPD', () => {
 
     service = new ToolExecutorService(
       mockFrequentVisitor as any,
+      { create: jest.fn().mockResolvedValue({ id: 'prereg-1' }) } as any,
       mockSituator as any,
       mockDevice as any,
       mockOccurrence as any,

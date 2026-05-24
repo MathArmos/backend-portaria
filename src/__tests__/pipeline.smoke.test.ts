@@ -228,6 +228,7 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
   const situatorMockRepo = new SituatorMockRepository();
   const toolExecutorService = new ToolExecutorService(
     frequentVisitorService,
+    { create: jest.fn().mockResolvedValue({ id: 'prereg-1' }) } as any,  // visitorPreregistrationService
     situatorMockRepo,
     { findByResidentId: jest.fn().mockResolvedValue([]) } as any,  // deviceService
     { create: jest.fn().mockResolvedValue({ id: 'occ-1' }) } as any,  // occurrenceService
