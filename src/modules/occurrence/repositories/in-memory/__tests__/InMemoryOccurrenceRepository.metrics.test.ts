@@ -69,7 +69,7 @@ describe('InMemoryOccurrenceRepository — groupByStatus', () => {
         expect(result).toEqual([]);
     });
 
-    it('returns results sorted alphabetically by status (matches Prisma asc order)', async () => {
+    it('returns results sorted by enum definition order (OPEN before IN_PROGRESS, matching Prisma ASC)', async () => {
 
         repo.storage.push(
             makeOccurrence('1', 'tenant-1', 'IN_PROGRESS'),
@@ -78,8 +78,8 @@ describe('InMemoryOccurrenceRepository — groupByStatus', () => {
 
         const result = await repo.groupByStatus('tenant-1', ['OPEN', 'IN_PROGRESS']);
 
-        expect(result[0].status).toBe('IN_PROGRESS');
-        expect(result[1].status).toBe('OPEN');
+        expect(result[0].status).toBe('OPEN');
+        expect(result[1].status).toBe('IN_PROGRESS');
     });
 
     it('does not include statuses with zero count', async () => {

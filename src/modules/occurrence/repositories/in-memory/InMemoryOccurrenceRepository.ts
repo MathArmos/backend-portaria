@@ -126,9 +126,11 @@ class InMemoryOccurrenceRepository implements IOccurrenceRepository {
       }
     }
 
+    const STATUS_ORDER: Record<string, number> = { OPEN: 0, IN_PROGRESS: 1, RESOLVED: 2 };
+
     return Array.from(counts.entries())
       .map(([status, count]) => ({ status, count }))
-      .sort((a, b) => a.status.localeCompare(b.status));
+      .sort((a, b) => (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99));
   }
 }
 
