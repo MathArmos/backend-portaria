@@ -1,12 +1,12 @@
 import { Redis } from 'ioredis';
 import { LLMToolCall } from '../../models/AgentDTOs';
 import FrequentVisitorService from '../../../frequent-visitor/services/FrequentVisitorService';
-import VisitorPreregistrationService from '../../../visitorPreregistration/services/VisitorPreregistrationService';
+import { IVisitorPreregistrationGateway } from '../../../../shared/contracts/IVisitorPreregistrationGateway';
 import { ISituatorRepository } from '../../../situator/interfaces/ISituatorRepository';
 import { SituatorPersonType } from '../../../situator/models/SituatorDTOs';
 import { SituatorCondominiumProcedures } from '../../../condominium/models/CondominiumProcedures';
 import DeviceService from '../../../device/services/DeviceService';
-import OccurrenceService from '../../../occurrence/services/OccurrenceService';
+import { IOccurrenceGateway } from '../../../../shared/contracts/IOccurrenceGateway';
 import { SyndicRole } from '../../../syndic/models/Syndic';
 
 export interface ToolExecutionContext {
@@ -60,10 +60,10 @@ class ToolExecutorService {
 
   constructor(
     private frequentVisitorService: FrequentVisitorService,
-    private visitorPreregistrationService: VisitorPreregistrationService,
+    private visitorPreregistrationService: IVisitorPreregistrationGateway,
     private situatorRepository: ISituatorRepository,
     private deviceService: DeviceService,
-    private occurrenceService: OccurrenceService,
+    private occurrenceService: IOccurrenceGateway,
     private redis: Redis,
   ) {}
 

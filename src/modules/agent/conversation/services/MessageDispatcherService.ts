@@ -1,5 +1,5 @@
 import { Redis } from 'ioredis';
-import MetaSenderService from '../../../whatsapp/services/MetaSenderService';
+import { IMessageSender } from '../../../../shared/contracts/IMessageSender';
 import { MessageSequence } from '../../models/AgentDTOs';
 import { PersonalityProfile } from '../../../../shared/contracts/PersonalityProfile';
 
@@ -17,7 +17,7 @@ const MAX_SEQUENCE_TIME_MS = 20_000;
 
 class MessageDispatcherService {
 
-  constructor(private metaSenderService: MetaSenderService) {}
+  constructor(private metaSenderService: IMessageSender) {}
 
   async dispatch(opts: DispatchOptions): Promise<void> {
 

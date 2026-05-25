@@ -6,9 +6,9 @@ import ResidentService from '../../../resident/services/ResidentService';
 import CondominiumService from '../../../condominium/services/CondomiumService';
 import CondominiumRulesService from '../../../condominium/services/CondominiumRulesService';
 import { DEFAULT_PROCEDURES } from '../../../condominium/services/CondominiumRulesService';
-import SessionService from '../../../session/services/SessionService';
-import MessageService from '../../../message/services/MessageService';
-import MetaSenderService from '../../../whatsapp/services/MetaSenderService';
+import { ISessionGateway } from '../../../../shared/contracts/ISessionGateway';
+import { IMessageGateway } from '../../../../shared/contracts/IMessageGateway';
+import { IMessageSender } from '../../../../shared/contracts/IMessageSender';
 import SystemPromptBuilder from '../../prompt/services/SystemPromptBuilder';
 import MessageDispatcherService from './MessageDispatcherService';
 import { ILLMService } from '../../llm/interfaces/ILLMService';
@@ -29,7 +29,7 @@ import { CondominiumRules } from '../../../condominium/models/CondominiumRules';
 import { Session } from '../../../session/models/Session';
 import ToolExecutorService, { ToolExecutionContext, sanitizeToolResult } from '../../tools/services/ToolExecutorService';
 import { AGENT_TOOLS } from '../../tools/ToolDefinitions';
-import EscalationService from '../../../escalation/services/EscalationService';
+import { IEscalationGateway } from '../../../../shared/contracts/IEscalationGateway';
 import { EscalationReason } from '../../../escalation/models/Escalation';
 import SyndicService from '../../../syndic/services/SyndicService';
 
@@ -50,13 +50,13 @@ class ConversationService {
     private residentService: ResidentService,
     private condominiumService: CondominiumService,
     private condominiumRulesService: CondominiumRulesService,
-    private sessionService: SessionService,
-    private messageService: MessageService,
-    private metaSenderService: MetaSenderService,
+    private sessionService: ISessionGateway,
+    private messageService: IMessageGateway,
+    private metaSenderService: IMessageSender,
     private systemPromptBuilder: SystemPromptBuilder,
     private llmService: ILLMService,
     private toolExecutorService: ToolExecutorService,
-    private escalationService: EscalationService,
+    private escalationService: IEscalationGateway,
     private messageDispatcherService: MessageDispatcherService,
     private syndicService: SyndicService,
     private apartmentRepository: IApartmentRepository,
