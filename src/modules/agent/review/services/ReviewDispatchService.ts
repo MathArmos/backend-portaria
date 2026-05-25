@@ -1,12 +1,12 @@
-import MetaSenderService from '../../../whatsapp/services/MetaSenderService';
-import SessionService from '../../../session/services/SessionService';
+import { IMessageSender } from '../../../../shared/contracts/IMessageSender';
+import { ISessionGateway } from '../../../../shared/contracts/ISessionGateway';
 import { ReviewJobData } from '../../../../lib/queues/ReviewQueue';
 
 class ReviewDispatchService {
 
   constructor(
-    private metaSenderService: MetaSenderService,
-    private sessionService: SessionService,
+    private metaSenderService: IMessageSender,
+    private sessionService: ISessionGateway,
   ) {}
 
   async dispatch(job: ReviewJobData): Promise<void> {
