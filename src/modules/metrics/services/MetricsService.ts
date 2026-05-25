@@ -1,10 +1,18 @@
-import { PrismaClient } from '@prisma/client';
+import { ISessionRepository } from '../../session/repositories/ISessionRepository';
+import { IActionRepository } from '../../action/repositories/IActionRepository';
+import { IOccurrenceRepository } from '../../occurrence/repositories/IOccurrenceRepository';
+import { IEscalationRepository } from '../../escalation/repositories/IEscalationRepository';
 import { MetricsPeriod, MetricsSummaryDTO } from '../models/MetricsDTOs';
 import { getPeriodStart } from '../utils/periodHelper';
 
 class MetricsService {
 
-    constructor(private prisma: PrismaClient) {}
+    constructor(
+        private sessionRepo: ISessionRepository,
+        private actionRepo: IActionRepository,
+        private occurrenceRepo: IOccurrenceRepository,
+        private escalationRepo: IEscalationRepository,
+    ) {}
 
     async getSummary(tenantId: string, period: MetricsPeriod): Promise<MetricsSummaryDTO> {
 
@@ -20,30 +28,12 @@ class MetricsService {
             occurrenceFunnelRaw,
             escalationByReasonRaw,
         ] = await Promise.all([
-            this.prisma.session.count({
-                where: { tenantId, status: 'RESOLVED_AGENT' as any, startedAt: { gte: periodStart } },
-            }),
-            this.prisma.session.count({
-                where: { tenantId, status: 'RESOLVED_HUMAN' as any, startedAt: { gte: periodStart } },
-            }),
-            this.prisma.session.count({
-                where: { tenantId, startedAt: { gte: periodStart } },
-            }),
-            this.prisma.action.count({
-                where: { tenantId, type: 'REGISTER_ACCESS', status: 'EXECUTED', executedAt: { gte: periodStart } },
-            }),
-            this.prisma.occurrence.groupBy({
-                by: ['status'],
-                where: { tenantId, status: { in: ['OPEN', 'IN_PROGRESS'] } },
-                _count: { status: true },
-                orderBy: { status: 'asc' },
-            }),
-            this.prisma.escalation.groupBy({
-                by: ['reason'],
-                where: { tenantId, createdAt: { gte: periodStart } },
-                _count: { reason: true },
-                orderBy: { _count: { reason: 'desc' } },
-            }),
+            this.sessionRepo.countByStatus(tenantId, 'RESOLVED_AGENT', periodStart),
+            this.sessionRepo.countByStatus(tenantId, 'RESOLVED_HUMAN', periodStart),
+            this.sessionRepo.countTotal(tenantId, periodStart),
+            this.actionRepo.countByTypeAndStatus(tenantId, 'REGISTER_ACCESS', 'EXECUTED', periodStart),
+            this.occurrenceRepo.groupByStatus(tenantId, ['OPEN', 'IN_PROGRESS']),
+            this.escalationRepo.groupByReason(tenantId, periodStart),
         ]);
 
         const resolvedTotal = agentResolved + humanResolved;
@@ -54,16 +44,16 @@ class MetricsService {
 
         const occurrenceFunnel = occurrenceFunnelRaw.map((item) => ({
             status: item.status as 'OPEN' | 'IN_PROGRESS',
-            count: item._count.status,
+            count: item.count,
         }));
 
-        const escalationTotal = escalationByReasonRaw.reduce((sum, item) => sum + item._count.reason, 0);
+        const escalationTotal = escalationByReasonRaw.reduce((sum, item) => sum + item.count, 0);
 
         const escalationByReason = escalationByReasonRaw.map((item) => ({
             reason: item.reason as string,
-            count: item._count.reason,
+            count: item.count,
             percentage: escalationTotal > 0
-                ? Math.round((item._count.reason / escalationTotal) * 100)
+                ? Math.round((item.count / escalationTotal) * 100)
                 : 0,
         }));
 
