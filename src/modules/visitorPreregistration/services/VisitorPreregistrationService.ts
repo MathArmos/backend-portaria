@@ -3,8 +3,9 @@ import {
     CreateVisitorPreregistrationDTO,
 } from '../models/VisitorPreregistration';
 import { IVisitorPreregistrationRepository } from '../repositories/IVisitorPreregistrationRepository';
+import { IVisitorPreregistrationGateway } from '../../../shared/contracts/IVisitorPreregistrationGateway';
 
-class VisitorPreregistrationService {
+class VisitorPreregistrationService implements IVisitorPreregistrationGateway {
     constructor(private repository: IVisitorPreregistrationRepository) {}
 
     async create(data: CreateVisitorPreregistrationDTO): Promise<VisitorPreregistration> {

@@ -1,7 +1,8 @@
 import { CreateEscalationDTO, CreateReviewDTO, Escalation, EscalationStatus, Review } from "../models/Escalation";
 import { IEscalationRepository } from "../repositories/IEscalationRepository";
+import { IEscalationGateway } from "../../../shared/contracts/IEscalationGateway";
 
-class EscalationService {
+class EscalationService implements IEscalationGateway {
 
     constructor(private repository: IEscalationRepository) { }
 

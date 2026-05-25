@@ -1,7 +1,8 @@
 import { Message, CreateMessageDTO } from '../models/Message';
 import { IMessageRepository } from '../repositories/IMessageRepository';
+import { IMessageGateway } from '../../../shared/contracts/IMessageGateway';
 
-class MessageService {
+class MessageService implements IMessageGateway {
 
     constructor(private repository: IMessageRepository) {}
 

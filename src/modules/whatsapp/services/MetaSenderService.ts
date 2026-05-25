@@ -2,8 +2,9 @@ import { Redis } from 'ioredis';
 import logger from '../../../lib/logger';
 import { CircuitBreaker } from '../../../lib/CircuitBreaker';
 import { CircuitOpenError } from '../../../lib/errors/CircuitOpenError';
+import { IMessageSender } from '../../../shared/contracts/IMessageSender';
 
-class MetaSenderService {
+class MetaSenderService implements IMessageSender {
 
   private readonly breaker: CircuitBreaker;
 

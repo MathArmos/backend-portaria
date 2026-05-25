@@ -8,10 +8,11 @@ import {
 import { IOccurrenceRepository } from '../repositories/IOccurrenceRepository';
 import { ISituatorRepository } from '../../situator/interfaces/ISituatorRepository';
 import { ICondominiumRepository } from '../../condominium/repositories/ICondominium';
+import { IOccurrenceGateway } from '../../../shared/contracts/IOccurrenceGateway';
 
 const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
-class OccurrenceService {
+class OccurrenceService implements IOccurrenceGateway {
 
   constructor(
     private repository: IOccurrenceRepository,

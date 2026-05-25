@@ -1,8 +1,9 @@
 import { Session, CreateSessionDTO, CreateSessionRepositoryDTO, SessionStatus } from '../models/Session';
 import { ISessionRepository } from '../repositories/ISessionRepository';
 import logger from '../../../lib/logger';
+import { ISessionGateway } from '../../../shared/contracts/ISessionGateway';
 
-class SessionService {
+class SessionService implements ISessionGateway {
 
     constructor(private repository: ISessionRepository) {}
 
