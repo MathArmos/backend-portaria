@@ -61,8 +61,18 @@ export class PrismaEscalationRepository implements IEscalationRepository {
         return this.prisma.review.findFirst({ where: { escalationId } }) as unknown as Review | null;
     }
 
-    async groupByReason(_tenantId: string, _since: Date): Promise<Array<{ reason: EscalationReason; count: number }>> {
+    async groupByReason(tenantId: string, since: Date): Promise<Array<{ reason: EscalationReason; count: number }>> {
 
-        throw new Error('Not implemented — see T12');
+        const rows = await this.prisma.escalation.groupBy({
+            by: ['reason'],
+            where: { tenantId, createdAt: { gte: since } },
+            _count: { reason: true },
+            orderBy: { _count: { reason: 'desc' } },
+        });
+
+        return rows.map((row) => ({
+            reason: row.reason as EscalationReason,
+            count: row._count.reason,
+        }));
     }
 }

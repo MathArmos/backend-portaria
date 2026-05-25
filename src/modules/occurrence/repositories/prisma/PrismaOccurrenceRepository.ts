@@ -143,9 +143,19 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
     }) as unknown as OccurrenceAttachment[];
   }
 
-  async groupByStatus(_tenantId: string, _statuses: OccurrenceStatus[]): Promise<Array<{ status: OccurrenceStatus; count: number }>> {
+  async groupByStatus(tenantId: string, statuses: OccurrenceStatus[]): Promise<Array<{ status: OccurrenceStatus; count: number }>> {
 
-    throw new Error('Not implemented — see T12');
+    const rows = await this.prisma.occurrence.groupBy({
+      by: ['status'],
+      where: { tenantId, status: { in: statuses as any[] } },
+      _count: { status: true },
+      orderBy: { status: 'asc' },
+    });
+
+    return rows.map((row) => ({
+      status: row.status as OccurrenceStatus,
+      count: row._count.status,
+    }));
   }
 }
 

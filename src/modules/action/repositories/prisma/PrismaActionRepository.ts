@@ -49,8 +49,10 @@ export class PrismaActionRepository implements IActionRepository {
         }) as unknown as Action;
     }
 
-    async countByTypeAndStatus(_tenantId: string, _type: ActionType, _status: ActionStatus, _since: Date): Promise<number> {
+    async countByTypeAndStatus(tenantId: string, type: ActionType, status: ActionStatus, since: Date): Promise<number> {
 
-        throw new Error('Not implemented — see T12');
+        return this.prisma.action.count({
+            where: { tenantId, type: type as any, status: status as any, executedAt: { gte: since } },
+        });
     }
 }
