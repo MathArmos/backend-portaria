@@ -1,4 +1,4 @@
-import ToolExecutorService from '../ToolExecutorService';
+import ToolExecutorService from '../services/ToolExecutorService';
 import SituatorMockRepository from '../../../situator/repositories/SituatorMockRepository';
 
 jest.mock('../../../../lib/logger', () => ({

@@ -1,18 +1,18 @@
 import { Redis } from 'ioredis';
 import { Queue } from 'bullmq';
-import { WhatsAppJobData } from '../../../lib/queues/WhatsAppQueue';
-import reviewQueue from '../../../lib/queues/ReviewQueue';
-import ResidentService from '../../resident/services/ResidentService';
-import CondominiumService from '../../condominium/services/CondomiumService';
-import CondominiumRulesService from '../../condominium/services/CondominiumRulesService';
-import { DEFAULT_PROCEDURES } from '../../condominium/services/CondominiumRulesService';
-import SessionService from '../../session/services/SessionService';
-import MessageService from '../../message/services/MessageService';
-import MetaSenderService from '../../whatsapp/services/MetaSenderService';
-import SystemPromptBuilder from './SystemPromptBuilder';
+import { WhatsAppJobData } from '../../../../lib/queues/WhatsAppQueue';
+import reviewQueue from '../../../../lib/queues/ReviewQueue';
+import ResidentService from '../../../resident/services/ResidentService';
+import CondominiumService from '../../../condominium/services/CondomiumService';
+import CondominiumRulesService from '../../../condominium/services/CondominiumRulesService';
+import { DEFAULT_PROCEDURES } from '../../../condominium/services/CondominiumRulesService';
+import SessionService from '../../../session/services/SessionService';
+import MessageService from '../../../message/services/MessageService';
+import MetaSenderService from '../../../whatsapp/services/MetaSenderService';
+import SystemPromptBuilder from '../../prompt/services/SystemPromptBuilder';
 import MessageDispatcherService from './MessageDispatcherService';
-import { ILLMService } from '../interfaces/ILLMService';
-import { IApartmentRepository } from '../../apartment/repositories/IApartmentRepository';
+import { ILLMService } from '../../llm/interfaces/ILLMService';
+import { IApartmentRepository } from '../../../apartment/repositories/IApartmentRepository';
 import {
   LLMMessage,
   LLMAssistantMessage,
@@ -20,18 +20,18 @@ import {
   LLMResponse,
   MessageSequence,
   MESSAGE_SEQUENCE_JSON_SCHEMA,
-} from '../models/AgentDTOs';
-import { PersonalityProfile, DEFAULT_FORMAL } from '../../../shared/contracts/PersonalityProfile';
-import { SituatorCondominiumProcedures } from '../../condominium/models/CondominiumProcedures';
-import logger from '../../../lib/logger';
-import { Message } from '../../message/models/Message';
-import { CondominiumRules } from '../../condominium/models/CondominiumRules';
-import { Session } from '../../session/models/Session';
-import ToolExecutorService, { ToolExecutionContext, sanitizeToolResult } from './ToolExecutorService';
-import { AGENT_TOOLS } from '../tools/ToolDefinitions';
-import EscalationService from '../../escalation/services/EscalationService';
-import { EscalationReason } from '../../escalation/models/Escalation';
-import SyndicService from '../../syndic/services/SyndicService';
+} from '../../models/AgentDTOs';
+import { PersonalityProfile, DEFAULT_FORMAL } from '../../../../shared/contracts/PersonalityProfile';
+import { SituatorCondominiumProcedures } from '../../../condominium/models/CondominiumProcedures';
+import logger from '../../../../lib/logger';
+import { Message } from '../../../message/models/Message';
+import { CondominiumRules } from '../../../condominium/models/CondominiumRules';
+import { Session } from '../../../session/models/Session';
+import ToolExecutorService, { ToolExecutionContext, sanitizeToolResult } from '../../tools/services/ToolExecutorService';
+import { AGENT_TOOLS } from '../../tools/ToolDefinitions';
+import EscalationService from '../../../escalation/services/EscalationService';
+import { EscalationReason } from '../../../escalation/models/Escalation';
+import SyndicService from '../../../syndic/services/SyndicService';
 
 const MAX_TOOL_ROUNDS = 5;
 const MAX_HISTORY_MESSAGES = parseInt(process.env.LLM_MAX_HISTORY_MESSAGES ?? '10', 10);

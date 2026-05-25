@@ -53,9 +53,9 @@ import { seedTwoTenants } from './helpers/seedTwoTenants';
 
 import MetaWebhookController from '../modules/whatsapp/controllers/MetaWebhookController';
 import MetaWebhookService from '../modules/whatsapp/services/MetaWebhookService';
-import ConversationService from '../modules/agent/services/ConversationService';
-import SystemPromptBuilder from '../modules/agent/services/SystemPromptBuilder';
-import ToolExecutorService from '../modules/agent/services/ToolExecutorService';
+import ConversationService from '../modules/agent/conversation/services/ConversationService';
+import SystemPromptBuilder from '../modules/agent/prompt/services/SystemPromptBuilder';
+import ToolExecutorService from '../modules/agent/tools/services/ToolExecutorService';
 import SituatorMockRepository from '../modules/situator/repositories/SituatorMockRepository';
 
 import ResidentService from '../modules/resident/services/ResidentService';

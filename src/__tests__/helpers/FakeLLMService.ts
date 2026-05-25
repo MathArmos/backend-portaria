@@ -1,4 +1,4 @@
-import { ILLMService } from '../../modules/agent/interfaces/ILLMService';
+import { ILLMService } from '../../modules/agent/llm/interfaces/ILLMService';
 import { LLMResponse } from '../../modules/agent/models/AgentDTOs';
 
 export class FakeLLMService implements ILLMService {

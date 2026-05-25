@@ -13,11 +13,11 @@ import { apartmentRepository } from '../../apartment/factories/ApartmentFactory'
 import redisConnection from '../../../lib/redis';
 import whatsAppQueue from '../../../lib/queues/WhatsAppQueue';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
-import SystemPromptBuilder from '../services/SystemPromptBuilder';
-import MessageDispatcherService from '../services/MessageDispatcherService';
-import ConversationService from '../services/ConversationService';
-import OpenAIService from '../services/OpenAIService';
-import ToolExecutorService from '../services/ToolExecutorService';
+import SystemPromptBuilder from '../prompt/services/SystemPromptBuilder';
+import MessageDispatcherService from '../conversation/services/MessageDispatcherService';
+import ConversationService from '../conversation/services/ConversationService';
+import OpenAIService from '../llm/services/OpenAIService';
+import ToolExecutorService from '../tools/services/ToolExecutorService';
 
 const situatorRepository = makeSituatorRepository();
 const metaSenderService = new MetaSenderService();

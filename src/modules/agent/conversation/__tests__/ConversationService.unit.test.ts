@@ -1,4 +1,4 @@
-import ConversationService from '../ConversationService';
+import ConversationService from '../services/ConversationService';
 import { MessageSequence } from '../../models/AgentDTOs';
 import { DEFAULT_PROCEDURES } from '../../../condominium/services/CondominiumRulesService';
 
@@ -112,84 +112,133 @@ const baseJob = {
   phoneNumberId: 'phone-123',
 };
 
-describe('ConversationService — Collection Flow', () => {
+describe('ConversationService — Dispatch', () => {
 
   beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
   afterAll(() => { delete process.env.TENANT_ID; });
 
-  it('[COL-T8] bypassLLM: sendText chamado com template; messageService persiste ASSISTANT; step 9 não executado', async () => {
+  it('[DISP-001] MessageSequence com múltiplas mensagens é despachada sem colapso', async () => {
+
+    const splitJson = JSON.stringify({
+      messages: [
+        { text: 'Olá, Matheus! Vamos solicitar seu controle.' },
+        { text: 'Preencha os campos abaixo:' },
+        { text: '1. Já possui controle/tag? ...' },
+      ],
+      awaitingConfirmation: true,
+    });
 
     const { service, mocks } = makeService({
       llmService: {
-        chat: jest.fn().mockResolvedValue({
-          stopReason: 'tool_use',
-          text: null,
-          toolCalls: [{ id: 'tc1', name: 'initiateControlRequest', input: {} }],
-        }),
-      },
-      toolExecutorService: {
-        execute: jest.fn().mockResolvedValue({
-          success: true,
-          data: { sent: 'control_template', bypassLLM: true },
-        }),
+        chat: jest.fn()
+          .mockResolvedValueOnce({ stopReason: 'end_turn', text: 'preview', toolCalls: [] })
+          .mockResolvedValue({ stopReason: 'end_turn', text: splitJson, toolCalls: [] }),
       },
     });
 
     await service.processMessage(baseJob as any);
 
-    expect(mocks.metaSenderService.sendText).toHaveBeenCalledTimes(1);
+    const dispatchArg = (mocks.messageDispatcherService.dispatch as jest.Mock).mock.calls[0][0];
+    const sequence = dispatchArg.sequence as MessageSequence;
 
-    const [, templateText] = (mocks.metaSenderService.sendText as jest.Mock).mock.calls[0];
-
-    expect(templateText).toContain('Preencha os campos abaixo');
-
-    expect(mocks.messageService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        role: 'ASSISTANT',
-        content: expect.stringContaining('Preencha os campos abaixo'),
-      }),
-    );
-
-    // Only the initial tool_use call — step 9 bypassed
-    expect(mocks.llmService.chat).toHaveBeenCalledTimes(1);
+    expect(sequence.messages).toHaveLength(3);
+    expect(sequence.awaitingConfirmation).toBe(true);
   });
 
-  it('[COL-T9] cancelamento com state ativo — redis.del chamado; sendText com msg de cancelamento; llmService não chamado', async () => {
+  it('[DISP-002] MessageSequence normal com múltiplas mensagens é preservada intacta', async () => {
 
-    const cancelJob = { ...baseJob, text: 'cancela o controle' };
+    const normalJson = JSON.stringify({
+      messages: [
+        { text: 'Olá, Matheus!' },
+        { text: 'Como posso ajudá-lo hoje?' },
+      ],
+      awaitingConfirmation: false,
+    });
 
     const { service, mocks } = makeService({
-      redis: {
-        set: jest.fn().mockResolvedValue('OK'),
-        get: jest.fn().mockResolvedValue(JSON.stringify({ beneficiaryName: 'Ana' })),
-        del: jest.fn().mockResolvedValue(1),
-        exists: jest.fn().mockResolvedValue(0),
-        incr: jest.fn().mockResolvedValue(1),
-        expire: jest.fn().mockResolvedValue(1),
+      llmService: {
+        chat: jest.fn()
+          .mockResolvedValueOnce({ stopReason: 'end_turn', text: 'hello', toolCalls: [] })
+          .mockResolvedValue({ stopReason: 'end_turn', text: normalJson, toolCalls: [] }),
       },
     });
 
-    await service.processMessage(cancelJob as any);
+    await service.processMessage(baseJob as any);
 
-    expect(mocks.redis.del).toHaveBeenCalledWith('collection:control:s1');
+    const dispatchArg = (mocks.messageDispatcherService.dispatch as jest.Mock).mock.calls[0][0];
+    const sequence = dispatchArg.sequence as MessageSequence;
 
-    expect(mocks.metaSenderService.sendText).toHaveBeenCalledWith(
-      cancelJob.from,
-      expect.stringContaining('cancelada'),
-    );
+    expect(sequence.messages).toHaveLength(2);
+  });
+});
+
+describe('ConversationService — Guards', () => {
+
+  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
+  afterAll(() => { delete process.env.TENANT_ID; });
+
+  it('[GUARD-01] sessão ESCALATED — retorna sem chamar llmService.chat', async () => {
+
+    const { service, mocks } = makeService({
+      sessionService: {
+        findOpenByPhone: jest.fn().mockResolvedValue({ id: 's1', status: 'ESCALATED' }),
+        create: jest.fn().mockResolvedValue({ id: 's1', status: 'ESCALATED' }),
+        updateStatus: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    expect(mocks.llmService.chat).not.toHaveBeenCalled();
+    expect(mocks.messageDispatcherService.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('[GUARD-02] wamid duplicado — messageService.create lança erro → retorna sem dispatch', async () => {
+
+    const { service, mocks } = makeService({
+      messageService: {
+        create: jest.fn().mockRejectedValue(new Error('Message with this wamid already exists.')),
+        findBySessionId: jest.fn().mockResolvedValue([]),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
 
     expect(mocks.llmService.chat).not.toHaveBeenCalled();
   });
 
-  it('[COL-T10] cancelamento sem state ativo — fluxo normal prossegue; llmService.chat chamado', async () => {
+  it('[GUARD-03] keyword escalation — "quero falar com atendente" → escalationService.create chamado', async () => {
 
-    const cancelJob = { ...baseJob, text: 'cancela' };
+    const keywordJob = { ...baseJob, text: 'quero falar com atendente' };
+    const { service, mocks } = makeService();
+
+    await service.processMessage(keywordJob as any);
+
+    expect(mocks.escalationService.create).toHaveBeenCalledTimes(1);
+    expect(mocks.llmService.chat).not.toHaveBeenCalled();
+  });
+
+  it('[GUARD-04] redis.set chamado com lockKey, wamid, EX e NX antes do processamento', async () => {
 
     const { service, mocks } = makeService();
-    // redis.get retorna null por padrão — nenhum state ativo de coleta
 
-    await service.processMessage(cancelJob as any);
+    await service.processMessage(baseJob as any);
 
-    expect(mocks.llmService.chat).toHaveBeenCalled();
+    expect(mocks.redis.set).toHaveBeenCalledWith('lock:phone:5511999', 'wamid-1', 'EX', 120, 'NX');
+  });
+
+  it('[GUARD-05] redis.del chamado no finally mesmo quando sessionService lança erro', async () => {
+
+    const { service, mocks } = makeService({
+      sessionService: {
+        findOpenByPhone: jest.fn().mockRejectedValue(new Error('DB down')),
+        create: jest.fn(),
+        updateStatus: jest.fn(),
+      },
+    });
+
+    await expect(service.processMessage(baseJob as any)).rejects.toThrow('DB down');
+
+    expect(mocks.redis.del).toHaveBeenCalledWith('lock:phone:5511999');
   });
 });

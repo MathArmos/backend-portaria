@@ -1,10 +1,10 @@
-import { Resident } from '../../resident/models/Resident';
-import { Condominium } from '../../condominium/models/Condominium';
-import { CondominiumRules } from '../../condominium/models/CondominiumRules';
-import { SituatorCondominiumProcedures } from '../../condominium/models/CondominiumProcedures';
-import { PersonalityProfile } from '../../../shared/contracts/PersonalityProfile';
-import { SyndicRole } from '../../syndic/models/Syndic';
-import logger from '../../../lib/logger';
+import { Resident } from '../../../resident/models/Resident';
+import { Condominium } from '../../../condominium/models/Condominium';
+import { CondominiumRules } from '../../../condominium/models/CondominiumRules';
+import { SituatorCondominiumProcedures } from '../../../condominium/models/CondominiumProcedures';
+import { PersonalityProfile } from '../../../../shared/contracts/PersonalityProfile';
+import { SyndicRole } from '../../../syndic/models/Syndic';
+import logger from '../../../../lib/logger';
 
 class SystemPromptBuilder {
 

@@ -1,13 +1,13 @@
 import { Redis } from 'ioredis';
-import { LLMToolCall } from '../models/AgentDTOs';
-import FrequentVisitorService from '../../frequent-visitor/services/FrequentVisitorService';
-import VisitorPreregistrationService from '../../visitorPreregistration/services/VisitorPreregistrationService';
-import { ISituatorRepository } from '../../situator/interfaces/ISituatorRepository';
-import { SituatorPersonType } from '../../situator/models/SituatorDTOs';
-import { SituatorCondominiumProcedures } from '../../condominium/models/CondominiumProcedures';
-import DeviceService from '../../device/services/DeviceService';
-import OccurrenceService from '../../occurrence/services/OccurrenceService';
-import { SyndicRole } from '../../syndic/models/Syndic';
+import { LLMToolCall } from '../../models/AgentDTOs';
+import FrequentVisitorService from '../../../frequent-visitor/services/FrequentVisitorService';
+import VisitorPreregistrationService from '../../../visitorPreregistration/services/VisitorPreregistrationService';
+import { ISituatorRepository } from '../../../situator/interfaces/ISituatorRepository';
+import { SituatorPersonType } from '../../../situator/models/SituatorDTOs';
+import { SituatorCondominiumProcedures } from '../../../condominium/models/CondominiumProcedures';
+import DeviceService from '../../../device/services/DeviceService';
+import OccurrenceService from '../../../occurrence/services/OccurrenceService';
+import { SyndicRole } from '../../../syndic/models/Syndic';
 
 export interface ToolExecutionContext {
   tenantId: string;

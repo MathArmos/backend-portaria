@@ -40,7 +40,7 @@ jest.mock('../../../../lib/logger', () => ({
 // SUT — imported AFTER mocks are hoisted
 // ---------------------------------------------------------------------------
 
-import OpenAIService from '../OpenAIService';
+import OpenAIService from '../services/OpenAIService';
 import { LLMMessage } from '../../models/AgentDTOs';
 
 // ---------------------------------------------------------------------------

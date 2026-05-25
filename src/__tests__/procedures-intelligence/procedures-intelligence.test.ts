@@ -1,4 +1,4 @@
-import SystemPromptBuilder from '../../modules/agent/services/SystemPromptBuilder';
+import SystemPromptBuilder from '../../modules/agent/prompt/services/SystemPromptBuilder';
 import CondominiumRulesService from '../../modules/condominium/services/CondominiumRulesService';
 import InMemoryCondominiumRulesRepository from '../../modules/condominium/repositories/in-memory/InMemoryCondominiumRulesRepository';
 

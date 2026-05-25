@@ -1,4 +1,4 @@
-import ToolExecutorService from '../ToolExecutorService';
+import ToolExecutorService from '../services/ToolExecutorService';
 import VisitorPreregistrationService from '../../../visitorPreregistration/services/VisitorPreregistrationService';
 import { InMemoryVisitorPreregistrationRepository } from '../../../visitorPreregistration/repositories/in-memory/InMemoryVisitorPreregistrationRepository';
 import SituatorMockRepository from '../../../situator/repositories/SituatorMockRepository';

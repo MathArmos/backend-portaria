@@ -1,6 +1,6 @@
-import MetaSenderService from '../../whatsapp/services/MetaSenderService';
-import SessionService from '../../session/services/SessionService';
-import { ReviewJobData } from '../../../lib/queues/ReviewQueue';
+import MetaSenderService from '../../../whatsapp/services/MetaSenderService';
+import SessionService from '../../../session/services/SessionService';
+import { ReviewJobData } from '../../../../lib/queues/ReviewQueue';
 
 class ReviewDispatchService {
 

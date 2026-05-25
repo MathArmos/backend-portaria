@@ -16,8 +16,8 @@
  *   network/IO happens.
  */
 
-import ConversationService from '../ConversationService';
-import SystemPromptBuilder from '../SystemPromptBuilder';
+import ConversationService from '../services/ConversationService';
+import SystemPromptBuilder from '../../prompt/services/SystemPromptBuilder';
 import ResidentService from '../../../resident/services/ResidentService';
 import CondominiumService from '../../../condominium/services/CondomiumService';
 import CondominiumRulesService from '../../../condominium/services/CondominiumRulesService';

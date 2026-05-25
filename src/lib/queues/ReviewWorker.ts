@@ -1,7 +1,7 @@
 import { Worker, Job } from 'bullmq';
 import redisConnection from '../redis';
 import { REVIEW_QUEUE, ReviewJobData } from './ReviewQueue';
-import { reviewDispatchService } from '../../modules/agent/factories/ReviewDispatchFactory';
+import { reviewDispatchService } from '../../modules/agent/review/factories/ReviewDispatchFactory';
 
 const reviewWorker = new Worker<ReviewJobData>(
   REVIEW_QUEUE,

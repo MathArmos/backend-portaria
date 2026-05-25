@@ -1,4 +1,4 @@
-import ConversationService from '../ConversationService';
+import ConversationService from '../services/ConversationService';
 import { DEFAULT_FORMAL } from '../../../../shared/contracts/PersonalityProfile';
 import { DEFAULT_PROCEDURES } from '../../../condominium/services/CondominiumRulesService';
 

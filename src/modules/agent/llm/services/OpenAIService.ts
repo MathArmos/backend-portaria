@@ -1,8 +1,8 @@
 import OpenAI from 'openai';
 import { ILLMService } from '../interfaces/ILLMService';
-import { LLMMessage, LLMResponse, LLMToolCall, LLMToolDefinition } from '../models/AgentDTOs';
-import logger from '../../../lib/logger';
-import { CircuitBreaker } from '../../../lib/CircuitBreaker';
+import { LLMMessage, LLMResponse, LLMToolCall, LLMToolDefinition } from '../../models/AgentDTOs';
+import logger from '../../../../lib/logger';
+import { CircuitBreaker } from '../../../../lib/CircuitBreaker';
 
 const MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
 

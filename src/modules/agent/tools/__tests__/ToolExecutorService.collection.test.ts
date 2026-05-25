@@ -1,4 +1,4 @@
-import ToolExecutorService from '../ToolExecutorService';
+import ToolExecutorService from '../services/ToolExecutorService';
 
 jest.mock('../../../../lib/logger', () => ({
   __esModule: true,

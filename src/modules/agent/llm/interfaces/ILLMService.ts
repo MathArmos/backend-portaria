@@ -1,4 +1,4 @@
-import { LLMMessage, LLMResponse, LLMToolDefinition } from '../models/AgentDTOs';
+import { LLMMessage, LLMResponse, LLMToolDefinition } from '../../models/AgentDTOs';
 
 /**
  * Contrato do serviço de LLM.

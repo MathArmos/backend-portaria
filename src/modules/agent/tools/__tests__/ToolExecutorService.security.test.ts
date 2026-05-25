@@ -1,5 +1,5 @@
-import { AGENT_TOOLS } from '../../tools/ToolDefinitions';
-import ToolExecutorService from '../ToolExecutorService';
+import { AGENT_TOOLS } from '../ToolDefinitions';
+import ToolExecutorService from '../services/ToolExecutorService';
 import SituatorMockRepository from '../../../situator/repositories/SituatorMockRepository';
 
 jest.mock('../../../../lib/logger', () => ({

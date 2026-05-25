@@ -1,4 +1,4 @@
-import SystemPromptBuilder from '../SystemPromptBuilder';
+import SystemPromptBuilder from '../services/SystemPromptBuilder';
 
 jest.mock('../../../../lib/logger', () => ({
   __esModule: true,
