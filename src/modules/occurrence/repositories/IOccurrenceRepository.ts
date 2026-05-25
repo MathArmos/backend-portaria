@@ -2,6 +2,7 @@ import {
   Occurrence,
   OccurrenceAttachment,
   OccurrenceType,
+  OccurrenceStatus,
   CreateOccurrenceRepositoryDTO,
   UpdateOccurrenceDTO,
   CreateAttachmentDTO,
@@ -18,4 +19,5 @@ export interface IOccurrenceRepository {
   update(id: string, tenantId: string, data: UpdateOccurrenceDTO): Promise<Occurrence>;
   createAttachment(data: CreateAttachmentDTO): Promise<OccurrenceAttachment>;
   findAttachmentsByOccurrenceId(occurrenceId: string): Promise<OccurrenceAttachment[]>;
+  groupByStatus(tenantId: string, statuses: OccurrenceStatus[]): Promise<Array<{ status: OccurrenceStatus; count: number }>>;
 }

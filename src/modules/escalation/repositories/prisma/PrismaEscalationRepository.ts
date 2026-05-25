@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import {
     Escalation,
+    EscalationReason,
     EscalationStatus,
     CreateEscalationRepositoryDTO,
     UpdateEscalationDTO,
@@ -58,5 +59,10 @@ export class PrismaEscalationRepository implements IEscalationRepository {
     async findReviewByEscalationId(escalationId: string): Promise<Review | null> {
 
         return this.prisma.review.findFirst({ where: { escalationId } }) as unknown as Review | null;
+    }
+
+    async groupByReason(_tenantId: string, _since: Date): Promise<Array<{ reason: EscalationReason; count: number }>> {
+
+        throw new Error('Not implemented — see T12');
     }
 }

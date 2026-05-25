@@ -89,4 +89,18 @@ export class InMemorySessionRepository implements ISessionRepository {
 
         return this.storage.filter((item) => item.tenantId === tenantId);
     }
+
+    async countByStatus(tenantId: string, status: string, since: Date): Promise<number> {
+
+        return this.storage.filter(
+            (item) => item.tenantId === tenantId && (item.status as string) === status && item.startedAt >= since,
+        ).length;
+    }
+
+    async countTotal(tenantId: string, since: Date): Promise<number> {
+
+        return this.storage.filter(
+            (item) => item.tenantId === tenantId && item.startedAt >= since,
+        ).length;
+    }
 }

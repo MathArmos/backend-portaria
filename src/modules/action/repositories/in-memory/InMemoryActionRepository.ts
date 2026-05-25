@@ -1,4 +1,4 @@
-import { Action, CreateActionDTO } from '../../models/Action';
+import { Action, ActionStatus, ActionType, CreateActionDTO } from '../../models/Action';
 import { IActionRepository } from '../IActionRepository';
 
 export class InMemoryActionRepository implements IActionRepository {
@@ -61,5 +61,17 @@ export class InMemoryActionRepository implements IActionRepository {
         };
 
         return this.storage[index];
+    }
+
+    async countByTypeAndStatus(tenantId: string, type: ActionType, status: ActionStatus, since: Date): Promise<number> {
+
+        return this.storage.filter(
+            (item) =>
+                item.tenantId === tenantId &&
+                item.type === type &&
+                item.status === status &&
+                item.executedAt !== null &&
+                item.executedAt >= since,
+        ).length;
     }
 }

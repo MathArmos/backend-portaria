@@ -1,4 +1,4 @@
-import { Action, CreateActionDTO } from '../models/Action';
+import { Action, CreateActionDTO, ActionType, ActionStatus } from '../models/Action';
 
 export interface IActionRepository {
     create(data: CreateActionDTO): Promise<Action>;
@@ -7,4 +7,5 @@ export interface IActionRepository {
     findAll(tenantId: string): Promise<Action[]>;
     markAsExecuted(id: string, result: Record<string, unknown>): Promise<Action>;
     markAsFailed(id: string, result?: Record<string, unknown>): Promise<Action>;
+    countByTypeAndStatus(tenantId: string, type: ActionType, status: ActionStatus, since: Date): Promise<number>;
 }

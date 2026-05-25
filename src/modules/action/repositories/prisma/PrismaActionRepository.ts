@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { Action, CreateActionDTO } from '../../models/Action';
+import { Action, ActionStatus, ActionType, CreateActionDTO } from '../../models/Action';
 import { IActionRepository } from '../IActionRepository';
 
 export class PrismaActionRepository implements IActionRepository {
@@ -47,5 +47,10 @@ export class PrismaActionRepository implements IActionRepository {
                 executedAt: new Date(),
             },
         }) as unknown as Action;
+    }
+
+    async countByTypeAndStatus(_tenantId: string, _type: ActionType, _status: ActionStatus, _since: Date): Promise<number> {
+
+        throw new Error('Not implemented — see T12');
     }
 }

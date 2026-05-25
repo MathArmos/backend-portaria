@@ -59,4 +59,14 @@ export class PrismaSessionRepository implements ISessionRepository {
 
         return this.prisma.session.findMany({ where: { tenantId } });
     }
+
+    async countByStatus(_tenantId: string, _status: string, _since: Date): Promise<number> {
+
+        throw new Error('Not implemented — see T12');
+    }
+
+    async countTotal(_tenantId: string, _since: Date): Promise<number> {
+
+        throw new Error('Not implemented — see T12');
+    }
 }

@@ -1,4 +1,4 @@
-import { CreateEscalationRepositoryDTO, CreateReviewDTO, Escalation, EscalationStatus, Review, UpdateEscalationDTO } from "../../models/Escalation";
+import { CreateEscalationRepositoryDTO, CreateReviewDTO, Escalation, EscalationReason, EscalationStatus, Review, UpdateEscalationDTO } from "../../models/Escalation";
 import { IEscalationRepository } from "../IEscalationRepository";
 
 class InMemoryEscalationRepository implements IEscalationRepository {
@@ -91,6 +91,22 @@ class InMemoryEscalationRepository implements IEscalationRepository {
         const review = this.reviewStorage.find((r) => r.escalationId === escalationId);
 
         return review ?? null;
+    }
+
+    async groupByReason(tenantId: string, since: Date): Promise<Array<{ reason: EscalationReason; count: number }>> {
+
+        const counts = new Map<EscalationReason, number>();
+
+        for (const e of this.storage) {
+
+            if (e.tenantId === tenantId && e.createdAt >= since) {
+                counts.set(e.reason, (counts.get(e.reason) ?? 0) + 1);
+            }
+        }
+
+        return Array.from(counts.entries())
+            .map(([reason, count]) => ({ reason, count }))
+            .sort((a, b) => b.count - a.count);
     }
 }
 

@@ -1,4 +1,4 @@
-import { CreateEscalationRepositoryDTO, CreateReviewDTO, Escalation, EscalationStatus, Review, UpdateEscalationDTO } from "../models/Escalation";
+import { CreateEscalationRepositoryDTO, CreateReviewDTO, Escalation, EscalationReason, EscalationStatus, Review, UpdateEscalationDTO } from "../models/Escalation";
 
 export interface IEscalationRepository {
     create(data: CreateEscalationRepositoryDTO): Promise<Escalation>;
@@ -10,4 +10,5 @@ export interface IEscalationRepository {
     findByResidentId(residentId: string): Promise<Escalation[]>;
     createReview(data: CreateReviewDTO): Promise<Review>;
     findReviewByEscalationId(escalationId: string): Promise<Review | null>;
+    groupByReason(tenantId: string, since: Date): Promise<Array<{ reason: EscalationReason; count: number }>>;
 }

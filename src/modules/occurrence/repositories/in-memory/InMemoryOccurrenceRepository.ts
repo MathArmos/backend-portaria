@@ -2,6 +2,7 @@ import {
   Occurrence,
   OccurrenceAttachment,
   OccurrenceType,
+  OccurrenceStatus,
   CreateOccurrenceRepositoryDTO,
   UpdateOccurrenceDTO,
   CreateAttachmentDTO,
@@ -112,6 +113,22 @@ class InMemoryOccurrenceRepository implements IOccurrenceRepository {
   async findAttachmentsByOccurrenceId(occurrenceId: string): Promise<OccurrenceAttachment[]> {
 
     return this.attachmentStorage.filter((a) => a.occurrenceId === occurrenceId);
+  }
+
+  async groupByStatus(tenantId: string, statuses: OccurrenceStatus[]): Promise<Array<{ status: OccurrenceStatus; count: number }>> {
+
+    const counts = new Map<OccurrenceStatus, number>();
+
+    for (const o of this.storage) {
+
+      if (o.tenantId === tenantId && statuses.includes(o.status)) {
+        counts.set(o.status, (counts.get(o.status) ?? 0) + 1);
+      }
+    }
+
+    return Array.from(counts.entries())
+      .map(([status, count]) => ({ status, count }))
+      .sort((a, b) => a.status.localeCompare(b.status));
   }
 }
 

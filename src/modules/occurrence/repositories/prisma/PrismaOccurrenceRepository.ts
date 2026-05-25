@@ -3,6 +3,7 @@ import {
   Occurrence,
   OccurrenceAttachment,
   OccurrenceType,
+  OccurrenceStatus,
   CreateOccurrenceRepositoryDTO,
   UpdateOccurrenceDTO,
   CreateAttachmentDTO,
@@ -140,6 +141,11 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
     return this.prisma.occurrenceAttachment.findMany({
       where: { occurrenceId },
     }) as unknown as OccurrenceAttachment[];
+  }
+
+  async groupByStatus(_tenantId: string, _statuses: OccurrenceStatus[]): Promise<Array<{ status: OccurrenceStatus; count: number }>> {
+
+    throw new Error('Not implemented — see T12');
   }
 }
 
