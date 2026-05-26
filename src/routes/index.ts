@@ -27,7 +27,7 @@ const router = Router();
 // Public — webhook endpoints (auth handled internally via HMAC / hub verify)
 router.post('/situator/events', situatorRateLimiter, situatorWebhookController.receiveEvents);
 router.get('/webhook', metaWebhookController.verify);
-router.post('/webhook', metaWebhookController.receiveMessages);
+router.post('/webhook', generalRateLimiter, metaWebhookController.receiveMessages); // TM-005
 
 // Public — auth (TM-003: rate limited)
 router.post('/auth/login', loginRateLimiter, authController.login);
