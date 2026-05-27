@@ -11,7 +11,7 @@ class OperatorController {
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
 
-            const data = await createOperatorSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as CreateOperatorDTO;
+            const data = await createOperatorSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as CreateOperatorDTO;
             const operator = await this.service.create(data);
 
             const { passwordHash, ...publicOperator } = operator;
@@ -67,7 +67,7 @@ class OperatorController {
 
             const { id } = req.params as { id: string };
             const { tenantId } = req as AuthenticatedRequest;
-            const data = await updateOperatorSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateOperatorDTO;
+            const data = await updateOperatorSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as UpdateOperatorDTO;
             const operator = await this.service.update(id, tenantId, data);
 
             const { passwordHash, ...publicOperator } = operator;
