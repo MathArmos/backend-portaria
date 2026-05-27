@@ -97,11 +97,11 @@ router.patch('/devices/:id/block',               generalRateLimiter, requireRole
 router.patch('/devices/:id/lost',                generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.markLost);
 router.patch('/devices/:id/returned',            generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.markReturned);
 
-router.post('/operators', requireRole(['tenant']), operatorController.create);
-router.get('/operators', operatorController.findAll);
-router.get('/operators/:id', operatorController.findById);
-router.put('/operators/:id', requireRole(['tenant']), operatorController.update);
-router.delete('/operators/:id', operatorController.delete);
+router.post('/operators',     generalRateLimiter, requireRole(['tenant']), operatorController.create);
+router.get('/operators',      generalRateLimiter, requireRole(['tenant']), operatorController.findAll);
+router.get('/operators/:id',  generalRateLimiter, requireRole(['tenant']), operatorController.findById);
+router.put('/operators/:id',  generalRateLimiter, requireRole(['tenant']), operatorController.update);
+router.delete('/operators/:id', generalRateLimiter, requireRole(['tenant']), operatorController.delete);
 
 router.post('/syndics',       requireRole(['quality']), syndicController.create);
 router.get('/syndics',        requireRole(['quality']), syndicController.findAll);
