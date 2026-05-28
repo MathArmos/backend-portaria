@@ -52,9 +52,11 @@ class InMemoryOperatorRepository implements IOperatorRepository {
 
         if (index === -1) throw new Error('Operator not found');
 
+        const current = this.storage[index];
         const updated: Operator = {
-            ...this.storage[index],
+            ...current,
             ...data,
+            tokenVersion: opts?.bumpTokenVersion ? (current.tokenVersion ?? 0) + 1 : current.tokenVersion,
             updatedAt: new Date(),
         };
 
@@ -69,6 +71,8 @@ class InMemoryOperatorRepository implements IOperatorRepository {
 
         if (index !== -1) this.storage.splice(index, 1);
     }
+
 }
 
 export default InMemoryOperatorRepository;
+

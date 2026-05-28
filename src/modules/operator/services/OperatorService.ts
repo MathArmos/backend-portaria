@@ -39,7 +39,11 @@ class OperatorService {
             throw new Error('Operator not found');
         }
 
-        return this.repository.update(id, tenantId, data);
+        const shouldBumpToken =
+            (data.active !== undefined && data.active !== existing.active) ||
+            (data.role !== undefined && data.role !== existing.role);
+
+        return this.repository.update(id, tenantId, data, { bumpTokenVersion: shouldBumpToken });
     }
 
     async delete(id: string, tenantId: string): Promise<void> {

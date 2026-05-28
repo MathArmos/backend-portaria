@@ -22,7 +22,11 @@ export class PrismaOperatorRepository implements IOperatorRepository {
     }
 
     async update(id: string, tenantId: string, data: UpdateOperatorDTO, opts?: { bumpTokenVersion?: boolean }): Promise<Operator> {
-        await this.prisma.operator.updateMany({ where: { id, tenantId }, data });
+        const updateData: Record<string, unknown> = { ...data };
+        if (opts?.bumpTokenVersion) {
+            updateData.tokenVersion = { increment: 1 };
+        }
+        await this.prisma.operator.updateMany({ where: { id, tenantId }, data: updateData as never });
         const updated = await this.prisma.operator.findFirst({ where: { id, tenantId } });
         if (!updated) throw new Error('Operator not found');
         return updated as unknown as Operator;
@@ -31,4 +35,5 @@ export class PrismaOperatorRepository implements IOperatorRepository {
     async delete(id: string, tenantId: string): Promise<void> {
         await this.prisma.operator.deleteMany({ where: { id, tenantId } });
     }
+
 }
