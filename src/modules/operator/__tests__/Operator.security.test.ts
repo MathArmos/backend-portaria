@@ -2,6 +2,8 @@ import OperatorController from '../controllers/OperatorController';
 import OperatorService from '../services/OperatorService';
 import { authenticate } from '../../../middlewares/authenticate';
 import { requireRole } from '../../../middlewares/requireRole';
+import logger from '../../../lib/logger';
+import { createOperatorSchema } from '../controllers/schemas/OperatorSchema';
 
 jest.mock('../../../lib/logger', () => ({
     __esModule: true,
@@ -156,5 +158,60 @@ describe('OperatorController — Security', () => {
         await controller.create(req, res);
 
         expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('emits rbac_denial log when OPERATOR JWT hits requireRole gate', () => {
+
+        const warnSpy = jest.spyOn(logger, 'warn');
+
+        const req: any = {
+            role: 'operator',
+            tenantId: 'tenant-a',
+            operatorId: 'op-123',
+            path: '/operators/op-123',
+            method: 'DELETE',
+        };
+        const res = mockResponse();
+        const next = jest.fn();
+
+        requireRole(['tenant'])(req, res, next);
+
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(warnSpy).toHaveBeenCalledWith(expect.objectContaining({
+            event: 'rbac_denial',
+            role: 'operator',
+            required: ['tenant'],
+            path: '/operators/op-123',
+        }));
+    });
+
+    it('returns generic error on Prisma unique constraint — does not leak constraint message or passwordHash', async () => {
+
+        // Bypass schema validation — this test focuses on the ErrorHandler path
+        jest.spyOn(createOperatorSchema, 'validate').mockResolvedValueOnce({
+            tenantId: '00000000-0000-0000-0000-000000000001',
+            name: 'Op Dup',
+            email: 'dup@test.com',
+            password: 'StrongPass1!xyz',
+            phone: '999111333',
+        } as any);
+
+        const prismaError = new Error('Unique constraint failed on the fields: (`email`)');
+        mockService.create.mockRejectedValue(prismaError);
+
+        const req: any = {
+            body: {},
+            tenantId: '00000000-0000-0000-0000-000000000001',
+            role: 'tenant',
+        };
+        const res = mockResponse();
+
+        await controller.create(req, res);
+
+        expect(res.status).toHaveBeenCalledWith(500);
+        const body = res.json.mock.calls[0][0];
+        expect(body).toEqual({ error: 'Internal server error' });
+        expect(JSON.stringify(body)).not.toContain('Unique constraint');
+        expect(JSON.stringify(body)).not.toContain('passwordHash');
     });
 });
