@@ -1,6 +1,6 @@
 import { Tenant, TenantPublicDTO, CreateTenantDTO, UpdateTenantDTO } from "../models/Tenant"
 import { ITenantRepository } from "../repositories/ITenantRepository";
-import { hashPassword } from '../../../lib/password';
+import { hashPassword, verifyPassword } from '../../../lib/password';
 
 export type CreateTenantInput = Omit<CreateTenantDTO, 'passwordHash'> & { password: string };
 
@@ -81,6 +81,29 @@ class TenantService {
         }
 
         return this.repository.delete(id);
+    }
+
+    async changePassword(id: string, currentPassword: string, newPassword: string): Promise<void> {
+
+        const tenant = await this.repository.findById(id);
+
+        if (!tenant) {
+            throw new Error('Tenant not found');
+        }
+
+        const valid = await verifyPassword(currentPassword, tenant.passwordHash);
+
+        if (!valid) {
+            throw new Error('INVALID_CURRENT_PASSWORD');
+        }
+
+        if (currentPassword === newPassword) {
+            throw new Error('SAME_PASSWORD');
+        }
+
+        const newHash = await hashPassword(newPassword);
+
+        await this.repository.updatePasswordAndBumpToken(id, newHash);
     }
 }
 

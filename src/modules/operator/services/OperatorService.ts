@@ -1,6 +1,6 @@
 import { CreateOperatorDTO, Operator, UpdateOperatorDTO } from "../models/Operator";
 import { IOperatorRepository } from "../repositories/IOperatorRepository";
-import { hashPassword } from '../../../lib/password';
+import { hashPassword, verifyPassword } from '../../../lib/password';
 
 class OperatorService {
 
@@ -55,6 +55,29 @@ class OperatorService {
         }
 
         await this.repository.delete(id, tenantId);
+    }
+
+    async changePassword(id: string, tenantId: string, currentPassword: string, newPassword: string): Promise<void> {
+
+        const operator = await this.repository.findById(id, tenantId);
+
+        if (!operator) {
+            throw new Error('Operator not found');
+        }
+
+        const valid = await verifyPassword(currentPassword, operator.passwordHash);
+
+        if (!valid) {
+            throw new Error('INVALID_CURRENT_PASSWORD');
+        }
+
+        if (currentPassword === newPassword) {
+            throw new Error('SAME_PASSWORD');
+        }
+
+        const newHash = await hashPassword(newPassword);
+
+        await this.repository.updatePasswordAndBumpToken(id, tenantId, newHash);
     }
 }
 
