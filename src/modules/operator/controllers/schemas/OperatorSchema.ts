@@ -19,3 +19,8 @@ export const updateOperatorSchema = object({
     active: boolean().optional(),
     role: mixed<OperatorRole>().oneOf(['OPERATOR', 'QUALITY']).optional(),
 }).strict(true).noUnknown(true);
+
+export const changePasswordSchema = object({
+    currentPassword: string().required(),
+    newPassword: string().min(12).max(72).matches(complexityRegex, complexityMsg).required(),
+}).strict(true).noUnknown(true);

@@ -18,3 +18,11 @@ export const updateTenantSchema = object({
     slug: string().optional(),
     active: boolean().optional(),
 }).strict(true).noUnknown(true);
+
+const complexityRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/;
+const complexityMsg = 'Password must contain uppercase, lowercase, digit, and special char';
+
+export const changePasswordSchema = object({
+    currentPassword: string().required(),
+    newPassword: string().min(12).max(72).matches(complexityRegex, complexityMsg).required(),
+}).strict(true).noUnknown(true);
