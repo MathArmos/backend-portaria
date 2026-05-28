@@ -21,11 +21,14 @@ export class PrismaOperatorRepository implements IOperatorRepository {
         return this.prisma.operator.findMany({ where: { tenantId } }) as unknown as Operator[];
     }
 
-    async update(id: string, data: UpdateOperatorDTO): Promise<Operator> {
-        return this.prisma.operator.update({ where: { id }, data }) as unknown as Operator;
+    async update(id: string, tenantId: string, data: UpdateOperatorDTO, opts?: { bumpTokenVersion?: boolean }): Promise<Operator> {
+        await this.prisma.operator.updateMany({ where: { id, tenantId }, data });
+        const updated = await this.prisma.operator.findFirst({ where: { id, tenantId } });
+        if (!updated) throw new Error('Operator not found');
+        return updated as unknown as Operator;
     }
 
-    async delete(id: string): Promise<void> {
-        await this.prisma.operator.delete({ where: { id } });
+    async delete(id: string, tenantId: string): Promise<void> {
+        await this.prisma.operator.deleteMany({ where: { id, tenantId } });
     }
 }
