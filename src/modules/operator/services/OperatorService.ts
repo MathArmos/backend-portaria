@@ -39,7 +39,7 @@ class OperatorService {
             throw new Error('Operator not found');
         }
 
-        return this.repository.update(id, data);
+        return this.repository.update(id, tenantId, data);
     }
 
     async delete(id: string, tenantId: string): Promise<void> {
@@ -50,7 +50,7 @@ class OperatorService {
             throw new Error('Operator not found');
         }
 
-        await this.repository.delete(id);
+        await this.repository.delete(id, tenantId);
     }
 }
 
