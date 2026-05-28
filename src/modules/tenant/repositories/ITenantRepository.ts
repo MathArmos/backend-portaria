@@ -9,4 +9,5 @@ export interface ITenantRepository {
     findByEmail(email: string): Promise<Tenant | null>;
     findBySlug(slug: string): Promise<Tenant | null>;
     findAll(): Promise<Tenant[]>;
+    updatePasswordAndBumpToken(id: string, passwordHash: string): Promise<void>;
 }

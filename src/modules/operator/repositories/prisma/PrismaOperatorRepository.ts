@@ -36,4 +36,10 @@ export class PrismaOperatorRepository implements IOperatorRepository {
         await this.prisma.operator.deleteMany({ where: { id, tenantId } });
     }
 
+    async updatePasswordAndBumpToken(id: string, tenantId: string, passwordHash: string): Promise<void> {
+        await this.prisma.operator.updateMany({
+            where: { id, tenantId },
+            data: { passwordHash, tokenVersion: { increment: 1 } },
+        });
+    }
 }

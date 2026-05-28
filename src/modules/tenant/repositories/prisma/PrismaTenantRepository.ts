@@ -47,4 +47,11 @@ export class PrismaTenantRepository implements ITenantRepository {
 
         return this.prisma.tenant.findMany() as unknown as Tenant[];
     }
+
+    async updatePasswordAndBumpToken(id: string, passwordHash: string): Promise<void> {
+        await this.prisma.tenant.update({
+            where: { id },
+            data: { passwordHash, tokenVersion: { increment: 1 } },
+        });
+    }
 }

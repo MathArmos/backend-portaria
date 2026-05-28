@@ -56,4 +56,19 @@ export class InMemoryTenantRepository implements ITenantRepository {
 
         return this.storage;
     }
+
+    async updatePasswordAndBumpToken(id: string, passwordHash: string): Promise<void> {
+
+        const index = this.storage.findIndex((item) => item.id === id);
+
+        if (index === -1) return;
+
+        const current = this.storage[index];
+        this.storage[index] = {
+            ...current,
+            passwordHash,
+            tokenVersion: (current.tokenVersion ?? 0) + 1,
+            updatedAt: new Date(),
+        };
+    }
 }

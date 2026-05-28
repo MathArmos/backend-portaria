@@ -72,6 +72,20 @@ class InMemoryOperatorRepository implements IOperatorRepository {
         if (index !== -1) this.storage.splice(index, 1);
     }
 
+    async updatePasswordAndBumpToken(id: string, tenantId: string, passwordHash: string): Promise<void> {
+
+        const index = this.storage.findIndex((o) => o.id === id && o.tenantId === tenantId);
+
+        if (index === -1) return;
+
+        const current = this.storage[index];
+        this.storage[index] = {
+            ...current,
+            passwordHash,
+            tokenVersion: (current.tokenVersion ?? 0) + 1,
+            updatedAt: new Date(),
+        };
+    }
 }
 
 export default InMemoryOperatorRepository;

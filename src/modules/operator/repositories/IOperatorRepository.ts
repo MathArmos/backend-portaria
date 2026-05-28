@@ -7,4 +7,5 @@ export interface IOperatorRepository {
     findAll(tenantId: string): Promise<Operator[]>;
     update(id: string, tenantId: string, data: UpdateOperatorDTO, opts?: { bumpTokenVersion?: boolean }): Promise<Operator>;
     delete(id: string, tenantId: string): Promise<void>;
+    updatePasswordAndBumpToken(id: string, tenantId: string, passwordHash: string): Promise<void>;
 }
