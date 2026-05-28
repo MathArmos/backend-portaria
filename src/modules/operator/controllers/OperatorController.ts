@@ -3,6 +3,7 @@ import { AuthenticatedRequest } from '../../../middlewares/authenticate';
 import { CreateOperatorDTO, UpdateOperatorDTO } from '../models/Operator';
 import { createOperatorSchema, updateOperatorSchema } from './schemas/OperatorSchema';
 import OperatorService from '../services/OperatorService';
+import { ErrorHandler } from '../../../lib/errors/ErrorHandler';
 
 class OperatorController {
 
@@ -23,7 +24,8 @@ class OperatorController {
                 return res.status(400).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -43,7 +45,8 @@ class OperatorController {
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -58,7 +61,8 @@ class OperatorController {
             return res.status(200).json(publicOperators);
         } catch (err: any) {
 
-            return res.status(500).json({ message: err.message });
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -83,7 +87,8 @@ class OperatorController {
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -102,7 +107,8 @@ class OperatorController {
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 }
