@@ -46,9 +46,11 @@ class InMemoryOperatorRepository implements IOperatorRepository {
         return this.storage.filter((o) => o.tenantId === tenantId);
     }
 
-    async update(id: string, data: UpdateOperatorDTO): Promise<Operator> {
+    async update(id: string, tenantId: string, data: UpdateOperatorDTO, opts?: { bumpTokenVersion?: boolean }): Promise<Operator> {
 
-        const index = this.storage.findIndex((o) => o.id === id);
+        const index = this.storage.findIndex((o) => o.id === id && o.tenantId === tenantId);
+
+        if (index === -1) throw new Error('Operator not found');
 
         const updated: Operator = {
             ...this.storage[index],
@@ -61,11 +63,11 @@ class InMemoryOperatorRepository implements IOperatorRepository {
         return updated;
     }
 
-    async delete(id: string): Promise<void> {
+    async delete(id: string, tenantId: string): Promise<void> {
 
-        const index = this.storage.findIndex((o) => o.id === id);
+        const index = this.storage.findIndex((o) => o.id === id && o.tenantId === tenantId);
 
-        this.storage.splice(index, 1);
+        if (index !== -1) this.storage.splice(index, 1);
     }
 }
 
