@@ -1,8 +1,8 @@
-import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { ITenantRepository } from '../../tenant/repositories/ITenantRepository';
 import { IOperatorRepository } from '../../operator/repositories/IOperatorRepository';
 import { LoginDTO, OperatorLoginDTO, AuthTokenDTO } from '../models/Auth';
+import { verifyPassword } from '../../../lib/password';
 
 class AuthService {
 
@@ -19,7 +19,7 @@ class AuthService {
             throw new Error('Invalid credentials');
         }
 
-        const valid = await bcrypt.compare(data.password, tenant.passwordHash);
+        const valid = await verifyPassword(data.password, tenant.passwordHash);
 
         if (!valid) {
             throw new Error('Invalid credentials');
@@ -39,7 +39,7 @@ class AuthService {
             throw new Error('Invalid credentials');
         }
 
-        const valid = await bcrypt.compare(data.password, operator.passwordHash);
+        const valid = await verifyPassword(data.password, operator.passwordHash);
 
         if (!valid) {
             throw new Error('Invalid credentials');

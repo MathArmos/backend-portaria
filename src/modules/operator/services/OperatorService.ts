@@ -1,6 +1,6 @@
-import bcrypt from 'bcrypt';
 import { CreateOperatorDTO, Operator, UpdateOperatorDTO } from "../models/Operator";
 import { IOperatorRepository } from "../repositories/IOperatorRepository";
+import { hashPassword } from '../../../lib/password';
 
 class OperatorService {
 
@@ -8,7 +8,7 @@ class OperatorService {
 
     async create(data: CreateOperatorDTO): Promise<Operator> {
 
-        const passwordHash = await bcrypt.hash(data.password, parseInt(process.env.BCRYPT_ROUNDS ?? '12', 10));
+        const passwordHash = await hashPassword(data.password);
 
         const { password, ...rest } = data;
 

@@ -1,6 +1,6 @@
-import bcrypt from 'bcrypt';
 import { Tenant, TenantPublicDTO, CreateTenantDTO, UpdateTenantDTO } from "../models/Tenant"
 import { ITenantRepository } from "../repositories/ITenantRepository";
+import { hashPassword } from '../../../lib/password';
 
 export type CreateTenantInput = Omit<CreateTenantDTO, 'passwordHash'> & { password: string };
 
@@ -14,7 +14,7 @@ class TenantService {
 
         await this.validateCreate(data);
 
-        const passwordHash = await bcrypt.hash(data.password, parseInt(process.env.BCRYPT_ROUNDS ?? '12', 10));
+        const passwordHash = await hashPassword(data.password);
 
         const { password, ...rest } = data;
 
