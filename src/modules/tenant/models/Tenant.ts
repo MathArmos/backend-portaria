@@ -6,6 +6,7 @@ export interface Tenant {
     email: string,
     passwordHash: string,
     active: boolean,
+    tokenVersion?: number,
     createdAt: Date,
     updatedAt: Date,
 }

@@ -9,6 +9,7 @@ export interface Operator {
     phone: string;
     role: OperatorRole;
     active: boolean;
+    tokenVersion?: number;
     createdAt: Date;
     updatedAt: Date;
 }

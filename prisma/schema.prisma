@@ -7,29 +7,30 @@ datasource db {
 }
 
 model Tenant {
-  id        String   @id @default(uuid())
-  document  String   @unique
-  name      String
-  email     String
-  slug      String   @unique
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(uuid())
+  document     String   @unique
+  name         String
+  email        String
+  slug         String   @unique
+  active       Boolean  @default(true)
+  tokenVersion Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  condominiums     Condominium[]
-  condoRules       CondominiumRules[]
-  residents        Resident[]
-  frequentVisitors FrequentVisitor[]
-  sessions         Session[]
-  messages         Message[]
-  actions          Action[]
-  accessRequests   AccessRequest[]
-  escalations      Escalation[]
-  operators        Operator[]
-  occurrences      Occurrence[]
-  syndics          Syndic[]
-  apartments       Apartment[]
-  devices          Device[]
+  condominiums            Condominium[]
+  condoRules              CondominiumRules[]
+  residents               Resident[]
+  frequentVisitors        FrequentVisitor[]
+  sessions                Session[]
+  messages                Message[]
+  actions                 Action[]
+  accessRequests          AccessRequest[]
+  escalations             Escalation[]
+  operators               Operator[]
+  occurrences             Occurrence[]
+  syndics                 Syndic[]
+  apartments              Apartment[]
+  devices                 Device[]
   visitorPreregistrations VisitorPreregistration[]
 }
 
@@ -44,14 +45,14 @@ model Condominium {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  tenant         Tenant            @relation(fields: [tenantId], references: [id])
-  rules          CondominiumRules?
-  residents      Resident[]
-  accessRequests AccessRequest[]
-  syndics        Syndic[]
-  apartments     Apartment[]
-  devices        Device[]
-  occurrences    Occurrence[]
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id])
+  rules                   CondominiumRules?
+  residents               Resident[]
+  accessRequests          AccessRequest[]
+  syndics                 Syndic[]
+  apartments              Apartment[]
+  devices                 Device[]
+  occurrences             Occurrence[]
   visitorPreregistrations VisitorPreregistration[]
 
   @@index([tenantId])
@@ -121,16 +122,16 @@ model Resident {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  tenant           Tenant            @relation(fields: [tenantId], references: [id])
-  condominium      Condominium       @relation(fields: [condominiumId], references: [id])
-  apartment        Apartment         @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
-  frequentVisitors FrequentVisitor[]
-  sessions         Session[]
-  accessRequests   AccessRequest[]
-  escalations      Escalation[]
-  occurrences      Occurrence[]
-  syndics          Syndic[]
-  devices          Device[]
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id])
+  condominium             Condominium              @relation(fields: [condominiumId], references: [id])
+  apartment               Apartment                @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  frequentVisitors        FrequentVisitor[]
+  sessions                Session[]
+  accessRequests          AccessRequest[]
+  escalations             Escalation[]
+  occurrences             Occurrence[]
+  syndics                 Syndic[]
+  devices                 Device[]
   visitorPreregistrations VisitorPreregistration[]
 
   @@unique([tenantId, phone])
@@ -350,6 +351,7 @@ model Operator {
   phone        String
   role         OperatorRole @default(OPERATOR)
   active       Boolean      @default(true)
+  tokenVersion Int          @default(0)
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
