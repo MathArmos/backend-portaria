@@ -4,6 +4,8 @@ import { authenticate } from '../../../middlewares/authenticate';
 import { requireRole } from '../../../middlewares/requireRole';
 import logger from '../../../lib/logger';
 import { createOperatorSchema } from '../controllers/schemas/OperatorSchema';
+import { tokenVersionLookup } from '../../../lib/tokenVersion';
+import jwt from 'jsonwebtoken';
 
 jest.mock('../../../lib/logger', () => ({
     __esModule: true,
@@ -11,6 +13,10 @@ jest.mock('../../../lib/logger', () => ({
 }));
 
 jest.mock('../../../lib/config', () => ({ config: { jwtSecret: 'a'.repeat(32) } }));
+
+jest.mock('../../../lib/tokenVersion', () => ({
+    tokenVersionLookup: jest.fn(),
+}));
 
 const mockResponse = () => {
     const res: any = {};
@@ -28,18 +34,21 @@ describe('OperatorController — Security', () => {
         findAll: jest.Mock;
         update: jest.Mock;
         delete: jest.Mock;
+        changePassword: jest.Mock;
     };
     let controller: OperatorController;
 
     beforeEach(() => {
         mockService = {
-            create:   jest.fn(),
-            findById: jest.fn(),
-            findAll:  jest.fn(),
-            update:   jest.fn(),
-            delete:   jest.fn(),
+            create:         jest.fn(),
+            findById:       jest.fn(),
+            findAll:        jest.fn(),
+            update:         jest.fn(),
+            delete:         jest.fn(),
+            changePassword: jest.fn(),
         };
         controller = new OperatorController(mockService as unknown as OperatorService);
+        jest.clearAllMocks();
     });
 
     it('returns 401 when no JWT on any operator route (authenticate middleware)', () => {
@@ -213,5 +222,120 @@ describe('OperatorController — Security', () => {
         expect(body).toEqual({ error: 'Internal server error' });
         expect(JSON.stringify(body)).not.toContain('Unique constraint');
         expect(JSON.stringify(body)).not.toContain('passwordHash');
+    });
+
+    it('returns 401 with old JWT after operator was deactivated (token_subject_not_found)', async () => {
+
+        (tokenVersionLookup as jest.Mock).mockResolvedValueOnce(null);
+
+        const oldToken = jwt.sign(
+            { tenantId: 'tenant-a', operatorId: 'op-123', role: 'operator', tokenVersion: 0 },
+            'a'.repeat(32),
+            { expiresIn: '7d' }
+        );
+
+        const req: any = { headers: { authorization: `Bearer ${oldToken}` }, ip: '127.0.0.1' };
+        const res = mockResponse();
+        const next = jest.fn();
+
+        await authenticate(req, res, next);
+
+        expect(res.status).toHaveBeenCalledWith(401);
+        expect(next).not.toHaveBeenCalled();
+        expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ event: 'token_subject_not_found' }));
+    });
+
+    it('returns 401 with old JWT after operator role was changed (token_version_mismatch)', async () => {
+
+        // Role change bumps tokenVersion to 1; old JWT still has tokenVersion: 0
+        (tokenVersionLookup as jest.Mock).mockResolvedValueOnce(1);
+
+        const oldToken = jwt.sign(
+            { tenantId: 'tenant-a', operatorId: 'op-123', role: 'quality', tokenVersion: 0 },
+            'a'.repeat(32),
+            { expiresIn: '7d' }
+        );
+
+        const req: any = { headers: { authorization: `Bearer ${oldToken}` }, ip: '127.0.0.1' };
+        const res = mockResponse();
+        const next = jest.fn();
+
+        await authenticate(req, res, next);
+
+        expect(res.status).toHaveBeenCalledWith(401);
+        expect(next).not.toHaveBeenCalled();
+        expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ event: 'token_version_mismatch' }));
+    });
+
+    it('change-password rejects mismatched currentPassword with 401', async () => {
+
+        mockService.changePassword.mockRejectedValue(new Error('INVALID_CURRENT_PASSWORD'));
+
+        const req: any = {
+            params: { id: 'op-123' },
+            body: { currentPassword: 'WrongPass1!XXX', newPassword: 'NewStrongPass1!' },
+            role: 'operator',
+            operatorId: 'op-123',
+            tenantId: 'tenant-a',
+        };
+        const res = mockResponse();
+
+        await controller.changePassword(req, res);
+
+        expect(res.status).toHaveBeenCalledWith(401);
+    });
+
+    it('change-password rejects weak newPassword with 400', async () => {
+
+        const req: any = {
+            params: { id: 'op-123' },
+            body: { currentPassword: 'CurrentPass1!XXX', newPassword: 'weak' },
+            role: 'operator',
+            operatorId: 'op-123',
+            tenantId: 'tenant-a',
+        };
+        const res = mockResponse();
+
+        await controller.changePassword(req, res);
+
+        expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('change-password OK then old JWT returns 401 (token_version_mismatch)', async () => {
+
+        // Step 1: changePassword succeeds
+        mockService.changePassword.mockResolvedValue(undefined);
+
+        const changePwReq: any = {
+            params: { id: 'op-123' },
+            body: { currentPassword: 'OldPass1!AAAA', newPassword: 'NewPass1!AAAA' },
+            role: 'operator',
+            operatorId: 'op-123',
+            tenantId: 'tenant-a',
+        };
+        const changePwRes = mockResponse();
+
+        await controller.changePassword(changePwReq, changePwRes);
+
+        expect(changePwRes.status).toHaveBeenCalledWith(204);
+
+        // Step 2: old JWT (tokenVersion: 0) is rejected — DB now has tokenVersion: 1
+        (tokenVersionLookup as jest.Mock).mockResolvedValueOnce(1);
+
+        const oldToken = jwt.sign(
+            { tenantId: 'tenant-a', operatorId: 'op-123', role: 'operator', tokenVersion: 0 },
+            'a'.repeat(32),
+            { expiresIn: '7d' }
+        );
+
+        const req: any = { headers: { authorization: `Bearer ${oldToken}` }, ip: '127.0.0.1' };
+        const res = mockResponse();
+        const next = jest.fn();
+
+        await authenticate(req, res, next);
+
+        expect(res.status).toHaveBeenCalledWith(401);
+        expect(next).not.toHaveBeenCalled();
+        expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ event: 'token_version_mismatch' }));
     });
 });
