@@ -7,4 +7,6 @@ const redisConnection = new IORedis({
   maxRetriesPerRequest: null, // Required by BullMQ
 });
 
+export const redisClient = redisConnection;
+
 export default redisConnection;
