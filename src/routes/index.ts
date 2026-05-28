@@ -30,8 +30,8 @@ router.get('/webhook', metaWebhookController.verify);
 router.post('/webhook', generalRateLimiter, metaWebhookController.receiveMessages); // TM-005
 
 // Public — auth (TM-003: rate limited)
-router.post('/auth/login', loginRateLimiter, authController.login);
-router.post('/auth/operator/login', loginRateLimiter, authController.loginOperator);
+router.post('/auth/login', ...loginRateLimiter, authController.login);
+router.post('/auth/operator/login', ...loginRateLimiter, authController.loginOperator);
 
 // Admin-only — tenant provisioning (TM-001)
 router.post('/tenants', generalRateLimiter, requireAdminSecret, tenantController.create);
