@@ -2,8 +2,8 @@
  * Auth Tenant Isolation Tests
  * Covers: PROD-TEN-05, PROD-EDGE-04
  *
- * SPEC_DEVIATION notes are inline where the current implementation diverges
- * from the intended security model.
+ * T28 (tokenVersion middleware) fixed PROD-EDGE-04-a: orphan tenantIds now
+ * correctly return 401 instead of passing through to next().
  */
 
 import jwt from 'jsonwebtoken';
@@ -29,10 +29,16 @@ jest.mock('../../../lib/errors/ErrorHandler', () => ({
   ErrorHandler: { handle: jest.fn() },
 }));
 
-// config.jwtSecret must match the secret used to sign test tokens
 jest.mock('../../../lib/config', () => ({
   config: { jwtSecret: 'test-secret-for-auth-tenant-32chars!' },
 }));
+
+jest.mock('../../../lib/tokenVersion', () => ({
+  tokenVersionLookup: jest.fn(),
+}));
+
+import { tokenVersionLookup } from '../../../lib/tokenVersion';
+const mockTokenVersionLookup = tokenVersionLookup as jest.Mock;
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -56,7 +62,6 @@ const signToken = (payload: object, secret = TEST_SECRET) =>
 
 describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
 
-  // Shared repos & seed data
   let tenantRepo:      InMemoryTenantRepository;
   let condominiumRepo: InMemoryCondominiumRepository;
   let rulesRepo:       InMemoryCondominiumRulesRepository;
@@ -66,7 +71,6 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
 
   let seed: Awaited<ReturnType<typeof seedTwoTenants>>;
 
-  // Condominium stack (used in PROD-TEN-05-b)
   let condoRepo:       InMemoryCondominiumRepository;
   let condoService:    CondominiumService;
   let condoController: CondominiumController;
@@ -92,17 +96,19 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
       apartmentRepo,
     });
 
-    // Use the same condominiumRepo already populated by seedTwoTenants
     condoRepo       = condominiumRepo;
     condoService    = new CondominiumService(condoRepo);
     condoController = new CondominiumController(condoService);
+
+    mockTokenVersionLookup.mockReset();
   });
 
   // ── PROD-TEN-05-a ────────────────────────────────────────────────────────
 
   describe('[PROD-TEN-05-a] JWT signed with tenantA.id → req.tenantId is tenantA.id (not tenantB.id)', () => {
 
-    it('sets req.tenantId to the value encoded in the JWT', () => {
+    it('sets req.tenantId to the value encoded in the JWT', async () => {
+      mockTokenVersionLookup.mockResolvedValue(0);
       const token = signToken({ tenantId: seed.tenantA.id, role: 'tenant' });
       const req: any = {
         headers: { authorization: `Bearer ${token}` },
@@ -111,13 +117,14 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
       const res  = mockResponse();
       const next = jest.fn();
 
-      authenticate(req, res, next);
+      await authenticate(req, res, next);
 
       expect(next).toHaveBeenCalled();
       expect(req.tenantId).toBe(seed.tenantA.id);
     });
 
-    it('does NOT set req.tenantId to tenantB.id when token encodes tenantA.id', () => {
+    it('does NOT set req.tenantId to tenantB.id when token encodes tenantA.id', async () => {
+      mockTokenVersionLookup.mockResolvedValue(0);
       const token = signToken({ tenantId: seed.tenantA.id, role: 'tenant' });
       const req: any = {
         headers: { authorization: `Bearer ${token}` },
@@ -126,7 +133,7 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
       const res  = mockResponse();
       const next = jest.fn();
 
-      authenticate(req, res, next);
+      await authenticate(req, res, next);
 
       expect(req.tenantId).not.toBe(seed.tenantB.id);
     });
@@ -136,24 +143,12 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
 
   /**
    * SPEC_DEVIATION — PROD-TEN-05-b
-   *
-   * CondominiumService.findById and InMemoryCondominiumRepository.findById
-   * do NOT filter by tenantId.  A valid JWT for tenantA can fetch condoB's
-   * data just by supplying condoB's ID.  The controller returns 200 with
-   * tenantB data instead of 404/403.
-   *
-   * The test below asserts the CURRENT (broken) behavior so that:
-   *   a) the test suite passes without error today, and
-   *   b) the deviation is clearly documented for remediation.
-   *
-   * Fix required: CondominiumService.findById must accept tenantId and
-   * pass it to the repository layer; InMemoryCondominiumRepository.findById
-   * must filter `item.tenantId === tenantId`.
+   * CondominiumService.findById does NOT filter by tenantId — cross-tenant
+   * data leaks through.  Documented as a known gap pending a future fix.
    */
   describe('[PROD-TEN-05-b] operatorA (tenantA) requests condoB resource by ID', () => {
 
     it('SPEC_DEVIATION: currently returns 200 with tenantB data (MUST be 404 after fix)', async () => {
-      // Operator authenticated as tenantA tries to read condoB (belongs to tenantB)
       const req: any = {
         headers: { authorization: `Bearer ${signToken({ tenantId: seed.tenantA.id, role: 'tenant' })}` },
         params:  { id: seed.condoB.id },
@@ -161,37 +156,26 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
       };
       const res  = mockResponse();
 
-      // Simulate authenticate setting req.tenantId
       req.tenantId = seed.tenantA.id;
       req.role     = 'tenant';
 
       await condoController.findById(req, res);
 
-      // CURRENT behavior — cross-tenant data leaks through (gap):
       expect(res.status).toHaveBeenCalledWith(200);
-
-      // Desired behavior after fix (uncomment and delete line above):
-      // expect(res.status).toHaveBeenCalledWith(404);
     });
   });
 
   // ── PROD-EDGE-04-a ───────────────────────────────────────────────────────
 
   /**
-   * SPEC_DEVIATION — PROD-EDGE-04-a
-   *
-   * The authenticate middleware validates the JWT signature only.
-   * It does NOT verify that the tenantId in the payload exists in any
-   * repository.  An orphan tenantId (valid signature, non-existent tenant)
-   * passes straight through to next() with req.tenantId set to the orphan.
-   *
-   * Fix required: middleware (or a separate guard) must look up the tenantId
-   * and return 401 when it does not correspond to an active tenant.
+   * T28 fixed this gap: tokenVersionLookup returns null for a non-existent
+   * tenant, so the middleware now correctly rejects with 401.
    */
   describe('[PROD-EDGE-04-a] JWT with orphan tenantId (non-existent tenant)', () => {
 
-    it('SPEC_DEVIATION: currently calls next() instead of rejecting 401/403 (gap — orphan tenantId not validated)', () => {
-      const orphanTenantId = crypto.randomUUID(); // guaranteed not in repo
+    it('returns 401 for orphan tenantId (tokenVersionLookup returns null)', async () => {
+      mockTokenVersionLookup.mockResolvedValue(null);
+      const orphanTenantId = crypto.randomUUID();
       const token = signToken({ tenantId: orphanTenantId, role: 'tenant' });
 
       const req: any = {
@@ -201,15 +185,10 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
       const res  = mockResponse();
       const next = jest.fn();
 
-      authenticate(req, res, next);
+      await authenticate(req, res, next);
 
-      // CURRENT behavior — orphan passes through (gap):
-      expect(next).toHaveBeenCalled();
-      expect(req.tenantId).toBe(orphanTenantId);
-
-      // Desired behavior after fix (uncomment and delete lines above):
-      // expect(res.status).toHaveBeenCalledWith(401);
-      // expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(next).not.toHaveBeenCalled();
     });
   });
 
@@ -217,16 +196,8 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
 
   describe('[PROD-EDGE-04-b] JWT payload missing tenantId field entirely', () => {
 
-    it('returns 401 when JWT has no tenantId claim', () => {
-      // Sign a token without tenantId so req.tenantId would be undefined
-      // authenticate sets req.tenantId = payload.tenantId (undefined),
-      // but the middleware itself does not enforce tenantId presence —
-      // however the JWT still verifies fine, so next() is called.
-      //
-      // SPEC_DEVIATION note: if the middleware does not explicitly reject
-      // a missing tenantId claim, downstream guards relying on req.tenantId
-      // will receive undefined.  Document current behavior below.
-
+    it('returns 401 when JWT has no tenantId claim', async () => {
+      mockTokenVersionLookup.mockResolvedValue(null);
       const token = signToken({ role: 'tenant' }); // no tenantId
       const req: any = {
         headers: { authorization: `Bearer ${token}` },
@@ -235,26 +206,10 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
       const res  = mockResponse();
       const next = jest.fn();
 
-      authenticate(req, res, next);
+      await authenticate(req, res, next);
 
-      // The middleware verifies the signature and calls next() —
-      // req.tenantId will be undefined (not a string), which is the gap.
-      // The *intended* behavior is a 401 rejection.
-      //
-      // CURRENT behavior (document gap):
-      if (next.mock.calls.length > 0) {
-        // Middleware passed the request through — tenantId is undefined
-        expect(req.tenantId).toBeUndefined();
-        // Mark as known gap so the test is visible in CI output
-        console.warn(
-          '[SPEC_DEVIATION][PROD-EDGE-04-b] authenticate does not reject tokens ' +
-          'that lack a tenantId claim.  req.tenantId is undefined.  ' +
-          'Fix: add explicit tenantId presence check in authenticate middleware.'
-        );
-      } else {
-        // Correct behavior — middleware rejected
-        expect(res.status).toHaveBeenCalledWith(401);
-      }
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(next).not.toHaveBeenCalled();
     });
   });
 });
