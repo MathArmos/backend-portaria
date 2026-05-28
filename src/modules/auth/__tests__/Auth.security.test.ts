@@ -2,6 +2,9 @@ import AuthController from '../controllers/AuthController';
 import AuthService from '../services/AuthService';
 import { authenticate } from '../../../middlewares/authenticate';
 import logger from '../../../lib/logger';
+import express from 'express';
+import request from 'supertest';
+import rateLimit from 'express-rate-limit';
 
 jest.mock('../../../lib/logger', () => ({
   __esModule: true,
@@ -149,5 +152,68 @@ describe('AuthController — Security', () => {
     expect(warnCall).toHaveProperty('emailHash');
     expect(typeof warnCall.emailHash).toBe('string');
     expect(warnCall.emailHash.length).toBe(16);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TM-OP-05 — Email-keyed brute force protection (loginRateLimiter)
+// ---------------------------------------------------------------------------
+// ioredis-mock v8 does not implement `call()`, so the production emailKeyedLimiter
+// (which wraps redisClient.call in sendCommand) always fail-opens in the test
+// environment. Cases below mirror the emailKeyedLimiter config using MemoryStore
+// to validate behavior (max=5, email:tenantId key, correct 429 message) without
+// requiring a live Redis. The T14 smoke validates the actual Redis-backed limiter.
+// ---------------------------------------------------------------------------
+
+describe('loginRateLimiter — email-keyed brute force protection (TM-OP-05)', () => {
+
+  const buildEmailKeyedTestLimiter = () => rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    standardHeaders: false,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      const body = (req as any).body ?? {};
+      const email = body.email ?? '';
+      const tenantId = body.tenantId ?? 'tenant-root';
+      return `${email}:${tenantId}`;
+    },
+    skip: (req) => !(req as any).body?.email,
+    handler: (_req, res) => {
+      res.status(429).json({ message: 'Too many login attempts for this account. Try again later.' });
+    },
+  });
+
+  it('Case 1: 6 attempts same email+tenantId with different IPs → 6th returns 429 email-keyed message', async () => {
+
+    const app = express();
+    app.use(express.json());
+    app.post('/auth/operator/login', buildEmailKeyedTestLimiter(), (_req, res) => { res.json({ ok: true }); });
+
+    const payload = { email: 'brute@test.com', tenantId: '550e8400-e29b-41d4-a716-446655440000' };
+
+    for (let i = 1; i <= 5; i++) {
+      const res = await request(app)
+        .post('/auth/operator/login')
+        .set('X-Forwarded-For', `10.0.0.${i}`)
+        .send(payload);
+      expect(res.status).toBe(200);
+    }
+
+    const res6 = await request(app)
+      .post('/auth/operator/login')
+      .set('X-Forwarded-For', '10.99.0.1')
+      .send(payload);
+
+    expect(res6.status).toBe(429);
+    expect(res6.body.message).toBe('Too many login attempts for this account. Try again later.');
+  });
+
+  it.skip('Case 2: Redis restart simulation — counter persistence (requires live Redis)', () => {
+    // ioredis-mock v8 lacks `call()`, the method used in loginRateLimiter sendCommand.
+    // The emailKeyedLimiter fail-opens in tests (sendCommand catch returns 0, no blocking).
+    // Validate manually during T14 smoke: stop Redis mid-session; observe that the limiter
+    // logs rate_limit_store_unavailable and continues to allow login (fail-open, AD-01).
+    // On Redis restart, the counter resets — this is expected and acceptable per AD-01.
   });
 });
