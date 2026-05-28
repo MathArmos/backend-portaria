@@ -42,6 +42,7 @@ router.use(authenticate);
 router.get('/tenants/:id',    generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.findById);
 router.put('/tenants/:id',    generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.update);
 router.delete('/tenants/:id', generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.delete);
+router.post('/tenants/:id/change-password', generalRateLimiter, tenantController.changePassword);
 
 router.post('/apartments',                              generalRateLimiter, requireRole(['quality', 'tenant']),                  apartmentController.create);
 router.get('/apartments',                               generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),       apartmentController.findAll);
@@ -102,6 +103,7 @@ router.get('/operators',      generalRateLimiter, requireRole(['tenant']), opera
 router.get('/operators/:id',  generalRateLimiter, requireRole(['tenant']), operatorController.findById);
 router.put('/operators/:id',  generalRateLimiter, requireRole(['tenant']), operatorController.update);
 router.delete('/operators/:id', generalRateLimiter, requireRole(['tenant']), operatorController.delete);
+router.post('/operators/:id/change-password', generalRateLimiter, operatorController.changePassword);
 
 router.post('/syndics',       requireRole(['quality']), syndicController.create);
 router.get('/syndics',        requireRole(['quality']), syndicController.findAll);
