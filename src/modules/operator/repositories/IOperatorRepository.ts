@@ -5,6 +5,6 @@ export interface IOperatorRepository {
     findById(id: string, tenantId: string): Promise<Operator | null>;
     findByEmail(email: string, tenantId: string): Promise<Operator | null>;
     findAll(tenantId: string): Promise<Operator[]>;
-    update(id: string, data: UpdateOperatorDTO): Promise<Operator>;
-    delete(id: string): Promise<void>;
+    update(id: string, tenantId: string, data: UpdateOperatorDTO, opts?: { bumpTokenVersion?: boolean }): Promise<Operator>;
+    delete(id: string, tenantId: string): Promise<void>;
 }
