@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
 import { AuthenticatedRequest } from '../../../middlewares/authenticate';
 import { CreateOperatorDTO, UpdateOperatorDTO } from '../models/Operator';
-import { createOperatorSchema, updateOperatorSchema } from './schemas/OperatorSchema';
+import { createOperatorSchema, updateOperatorSchema, changePasswordSchema } from './schemas/OperatorSchema';
 import OperatorService from '../services/OperatorService';
 import { ErrorHandler } from '../../../lib/errors/ErrorHandler';
+import logger from '../../../lib/logger';
 
 class OperatorController {
 
@@ -105,6 +106,52 @@ class OperatorController {
 
             if (err.message === 'Operator not found') {
                 return res.status(404).json({ message: err.message });
+            }
+
+            ErrorHandler.handle(err, res);
+            return res;
+        }
+    }
+
+    changePassword = async (req: Request, res: Response): Promise<Response> => {
+        try {
+
+            const authReq = req as AuthenticatedRequest;
+            const { id: targetId } = req.params as { id: string };
+            const isSelf = authReq.role === 'operator' || authReq.role === 'quality';
+            const isTenantAdmin = authReq.role === 'tenant';
+
+            if (!isSelf && !isTenantAdmin) {
+
+                logger.warn({ event: 'change_password_forbidden', actorId: authReq.operatorId, targetId });
+
+                return res.status(403).json({ error: 'Forbidden' });
+            }
+
+            if (isSelf && authReq.operatorId !== targetId) {
+
+                logger.warn({ event: 'change_password_forbidden', actorId: authReq.operatorId, targetId });
+
+                return res.status(403).json({ error: 'Forbidden' });
+            }
+
+            const data = await changePasswordSchema.validate(req.body, { abortEarly: false, stripUnknown: false });
+
+            await this.service.changePassword(targetId, authReq.tenantId, data.currentPassword, data.newPassword);
+
+            return res.status(204).send();
+        } catch (err: any) {
+
+            if (err.name === 'ValidationError') {
+                return res.status(400).json({ error: err.message });
+            }
+
+            if (err.message === 'INVALID_CURRENT_PASSWORD') {
+                return res.status(401).json({ error: 'Invalid current password' });
+            }
+
+            if (err.message === 'SAME_PASSWORD') {
+                return res.status(400).json({ error: 'New password must differ from current' });
             }
 
             ErrorHandler.handle(err, res);

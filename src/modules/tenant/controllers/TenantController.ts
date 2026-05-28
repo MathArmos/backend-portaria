@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import TenantService from "../services/TenantService";
-import { createTenantSchema, updateTenantSchema } from "./schemas/TenantSchema";
+import { createTenantSchema, updateTenantSchema, changePasswordSchema } from "./schemas/TenantSchema";
 import type { CreateTenantInput } from "../services/TenantService";
 import { UpdateTenantDTO } from "../models/Tenant";
 import { AuthenticatedRequest } from "../../../middlewares/authenticate";
@@ -110,6 +110,46 @@ class TenantController {
 
             if (err.message === 'Tenant not found') {
                 return res.status(404).json({ error: err.message });
+            }
+
+            logger.warn({ event: 'unexpected_error', message: err.message }, 'Unexpected error in TenantController');
+            ErrorHandler.handle(err, res);
+            return res;
+        }
+    }
+
+    changePassword = async (req: Request, res: Response): Promise<Response> => {
+        try {
+
+            const { id } = req.params as { id: string };
+            const authReq = req as AuthenticatedRequest;
+
+
+            if (authReq.role !== 'tenant' || authReq.tenantId !== id) {
+
+                logger.warn({ event: 'change_password_forbidden', requesterId: authReq.tenantId, targetId: id });
+
+                return res.status(403).json({ error: 'Forbidden' });
+            }
+
+            const data = await changePasswordSchema.validate(req.body, { abortEarly: false, stripUnknown: false });
+
+            await this.service.changePassword(id, data.currentPassword, data.newPassword);
+
+            return res.status(204).send();
+
+        } catch (err: any) {
+
+            if (err.name === 'ValidationError') {
+                return res.status(400).json({ error: err.message });
+            }
+
+            if (err.message === 'INVALID_CURRENT_PASSWORD') {
+                return res.status(401).json({ error: 'Invalid current password' });
+            }
+
+            if (err.message === 'SAME_PASSWORD') {
+                return res.status(400).json({ error: 'New password must differ from current' });
             }
 
             logger.warn({ event: 'unexpected_error', message: err.message }, 'Unexpected error in TenantController');
