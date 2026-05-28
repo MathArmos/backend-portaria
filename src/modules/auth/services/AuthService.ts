@@ -26,7 +26,9 @@ class AuthService {
         }
 
         const secret = process.env.JWT_SECRET!;
-        const token = jwt.sign({ tenantId: tenant.id, slug: tenant.slug, role: 'tenant' }, secret, { expiresIn: '7d' });
+        // TM-OP-04/07: tokenVersion claim enables token invalidation on deactivation/role change.
+        // TM-008 housekeeping: slug removed from payload (not consumed by any client).
+        const token = jwt.sign({ tenantId: tenant.id, role: 'tenant', tokenVersion: tenant.tokenVersion ?? 0 }, secret, { expiresIn: '7d' });
 
         return { token };
     }
@@ -46,7 +48,7 @@ class AuthService {
         }
 
         const secret = process.env.JWT_SECRET!;
-        const token = jwt.sign({ tenantId: operator.tenantId, operatorId: operator.id, role: operator.role.toLowerCase() }, secret, { expiresIn: '7d' });
+        const token = jwt.sign({ tenantId: operator.tenantId, operatorId: operator.id, role: operator.role.toLowerCase(), tokenVersion: operator.tokenVersion ?? 0 }, secret, { expiresIn: '7d' });
 
         return { token };
     }
