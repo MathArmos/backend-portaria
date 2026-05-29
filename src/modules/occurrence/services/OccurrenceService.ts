@@ -1,6 +1,7 @@
 import {
   Occurrence,
   OccurrenceAttachment,
+  OccurrenceType,
   CreateOccurrenceDTO,
   UpdateOccurrenceDTO,
   CreateAttachmentDTO,
@@ -62,6 +63,13 @@ class OccurrenceService implements IOccurrenceGateway {
     const results = await this.repository.findByResidentId(residentId, tenantId);
 
     return results.map((r) => this.mapToPublicDTO(r));
+  }
+
+  async findOpenByResident(residentId: string, type: OccurrenceType, tenantId: string): Promise<Occurrence | null> {
+
+    const result = await this.repository.findOpenByResident(residentId, type, tenantId);
+
+    return result ? this.mapToPublicDTO(result) : null;
   }
 
   async findByCondominiumId(condominiumId: string, tenantId: string): Promise<Occurrence[]> {
