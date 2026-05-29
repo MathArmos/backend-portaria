@@ -26,7 +26,17 @@ export interface ToolResult {
   error?: string;
 }
 
-const PII_FIELDS = new Set(['cpf', 'email', 'phone', 'document']);
+const PII_FIELDS = new Set([
+  'cpf',
+  'email',
+  'phone',
+  'document',
+  'name',
+  'visitorName',
+  'beneficiaryName',
+  'residentName',
+  'whatsappJid',
+]);
 
 export function sanitizeToolResult(value: unknown): unknown {
 

@@ -18,14 +18,14 @@ describe('sanitizeToolResult', () => {
 
   it('[C02-a] remove campos PII do nível raiz (cpf, email, phone)', () => {
 
-    const input = { success: true, data: { cpf: '123', email: 'a@b.com', phone: '119', name: 'Ana' } };
+    const input = { success: true, data: { cpf: '123', email: 'a@b.com', phone: '119', alias: 'Anna' } };
 
     const result = sanitizeToolResult(input) as any;
 
     expect(result.data.cpf).toBeUndefined();
     expect(result.data.email).toBeUndefined();
     expect(result.data.phone).toBeUndefined();
-    expect(result.data.name).toBe('Ana');
+    expect(result.data.alias).toBe('Anna');
   });
 
   it('[C02-b] remove campo "document"', () => {
