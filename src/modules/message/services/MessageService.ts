@@ -1,6 +1,7 @@
 import { Message, CreateMessageDTO } from '../models/Message';
 import { IMessageRepository } from '../repositories/IMessageRepository';
 import { IMessageGateway } from '../../../shared/contracts/IMessageGateway';
+import { config } from '../../../lib/config';
 
 class MessageService implements IMessageGateway {
 
@@ -14,7 +15,7 @@ class MessageService implements IMessageGateway {
             throw new Error('Message with this wamid already exists.');
         }
 
-        const days = parseInt(process.env.LGPD_RETENTION_DAYS_MESSAGES ?? '90', 10);
+        const days = config.lgpdRetentionDaysMessages;
         const retainUntil = new Date(Date.now() + days * 86400 * 1000);
 
         return this.repository.create({ ...data, retainUntil });
