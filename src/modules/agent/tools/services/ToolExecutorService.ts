@@ -431,6 +431,20 @@ class ToolExecutorService {
 
     const { tenantId, condominiumId, residentId } = context;
 
+    const existingTag = await this.occurrenceService.findOpenByResident(residentId, 'SOLICITACAO_TAG_PEDESTRE', tenantId);
+
+    if (existingTag) {
+      await this.redis.del(key);
+      return {
+        success: true,
+        data: {
+          duplicate: true,
+          occurrenceId: existingTag.id,
+          message: 'Solicitação já registrada e em andamento.',
+        },
+      };
+    }
+
     const occurrence = await this.occurrenceService.create({
       tenantId,
       condominiumId,
