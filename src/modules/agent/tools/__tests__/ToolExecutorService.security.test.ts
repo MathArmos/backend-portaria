@@ -37,7 +37,7 @@ describe('ToolExecutorService — Security', () => {
     mockFrequentVisitor = { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() };
     mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
 
-    const mockOccurrence = { create: jest.fn() };
+    const mockOccurrence = { create: jest.fn(), findOpenByResident: jest.fn().mockResolvedValue(null) };
     const situatorRepo = new SituatorMockRepository();
 
     service = new ToolExecutorService(

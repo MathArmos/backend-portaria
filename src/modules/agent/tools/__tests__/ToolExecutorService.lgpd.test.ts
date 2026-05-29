@@ -87,7 +87,7 @@ describe('ToolExecutorService — LGPD', () => {
     const mockFrequentVisitor = { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() };
     const mockSituator = { registerAccess: jest.fn(), getCondominiumProcedures: jest.fn() };
     const mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
-    const mockOccurrence = { create: jest.fn() };
+    const mockOccurrence = { create: jest.fn(), findOpenByResident: jest.fn().mockResolvedValue(null) };
 
     service = new ToolExecutorService(
       mockFrequentVisitor as any,

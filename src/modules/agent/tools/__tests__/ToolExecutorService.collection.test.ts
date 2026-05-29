@@ -35,6 +35,7 @@ describe('ToolExecutorService — Collection Flow', () => {
 
     mockOccurrence = {
       create: jest.fn().mockResolvedValue({ id: 'occ-1' }),
+      findOpenByResident: jest.fn().mockResolvedValue(null),
     };
 
     service = new ToolExecutorService(
