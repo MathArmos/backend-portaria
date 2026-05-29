@@ -49,6 +49,7 @@ export class InMemoryMessageRepository implements IMessageRepository {
         return this.storage.filter((item) => item.tenantId === tenantId);
     }
 
+    /** Production-divergent: does not filter by session.status. PrismaMessageRepository does. Acceptable for unit tests. */
     async deleteExpired(): Promise<number> {
 
         const now = new Date();
