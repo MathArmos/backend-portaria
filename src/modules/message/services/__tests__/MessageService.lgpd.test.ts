@@ -1,4 +1,9 @@
 import MessageService from '../MessageService';
+import { config } from '../../../../lib/config';
+
+jest.mock('../../../../lib/config', () => ({
+  config: { lgpdRetentionDaysMessages: 90 },
+}));
 
 jest.mock('../../../../lib/logger', () => ({
   __esModule: true,
@@ -31,7 +36,7 @@ describe('MessageService — LGPD', () => {
 
   beforeEach(() => {
 
-    process.env.LGPD_RETENTION_DAYS_MESSAGES = '90';
+    (config as any).lgpdRetentionDaysMessages = 90;
 
     mockRepo = {
       findByWamid: jest.fn().mockResolvedValue(null),
@@ -43,11 +48,6 @@ describe('MessageService — LGPD', () => {
     };
 
     service = new MessageService(mockRepo as any);
-  });
-
-  afterEach(() => {
-
-    delete process.env.LGPD_RETENTION_DAYS_MESSAGES;
   });
 
   it('[C04-a] create() — retainUntil ~90 dias no futuro (default)', async () => {
@@ -64,9 +64,9 @@ describe('MessageService — LGPD', () => {
     expect(retainMs).toBeLessThanOrEqual(after + 90 * 86400 * 1000 + 1000);
   });
 
-  it('[C04-b] create() — LGPD_RETENTION_DAYS_MESSAGES=30 → retainUntil ~30 dias', async () => {
+  it('[C04-b] create() — lgpdRetentionDaysMessages=30 → retainUntil ~30 dias', async () => {
 
-    process.env.LGPD_RETENTION_DAYS_MESSAGES = '30';
+    (config as any).lgpdRetentionDaysMessages = 30;
 
     const before = Date.now();
 
