@@ -44,7 +44,12 @@ export class PrismaMessageRepository implements IMessageRepository {
     async deleteExpired(): Promise<number> {
 
         const result = await this.prisma.message.deleteMany({
-            where: { retainUntil: { lt: new Date() } },
+            where: {
+                retainUntil: { lt: new Date() },
+                session: {
+                    status: { notIn: ['ACTIVE', 'ESCALATED', 'AWAITING_FOLLOWUP'] },
+                },
+            },
         });
 
         return result.count;
