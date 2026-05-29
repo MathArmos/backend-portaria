@@ -13,7 +13,7 @@ describe('ToolExecutorService — Collection Flow', () => {
 
   let service: ToolExecutorService;
   let mockRedis: { get: jest.Mock; set: jest.Mock; del: jest.Mock };
-  let mockOccurrence: { create: jest.Mock };
+  let mockOccurrence: { create: jest.Mock; findOpenByResident: jest.Mock };
 
   const ctx = {
     tenantId: 't1',
