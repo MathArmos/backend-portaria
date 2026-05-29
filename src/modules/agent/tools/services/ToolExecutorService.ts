@@ -343,6 +343,20 @@ class ToolExecutorService {
 
     const { tenantId, condominiumId, residentId } = context;
 
+    const existingControl = await this.occurrenceService.findOpenByResident(residentId, 'SOLICITACAO_CONTROLE', tenantId);
+
+    if (existingControl) {
+      await this.redis.del(key);
+      return {
+        success: true,
+        data: {
+          duplicate: true,
+          occurrenceId: existingControl.id,
+          message: 'Solicitação já registrada e em andamento.',
+        },
+      };
+    }
+
     const occurrence = await this.occurrenceService.create({
       tenantId,
       condominiumId,
