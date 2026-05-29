@@ -1,5 +1,5 @@
 import { AGENT_TOOLS } from '../ToolDefinitions';
-import ToolExecutorService from '../services/ToolExecutorService';
+import ToolExecutorService, { sanitizeToolResult } from '../services/ToolExecutorService';
 import SituatorMockRepository from '../../../situator/repositories/SituatorMockRepository';
 
 jest.mock('../../../../lib/logger', () => ({
@@ -101,5 +101,58 @@ describe('ToolExecutorService — Security', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toContain('Unknown tool');
+  });
+});
+
+describe('sanitizeToolResult — PII_FIELDS expansion [TM-AG-01]', () => {
+
+  it("strips top-level 'name'", () => {
+    const result = sanitizeToolResult({ name: 'Ana', id: 'x' }) as any;
+    expect(result.name).toBeUndefined();
+    expect(result.id).toBe('x');
+  });
+
+  it("strips top-level 'visitorName'", () => {
+    const result = sanitizeToolResult({ visitorName: 'João', id: 'x' }) as any;
+    expect(result.visitorName).toBeUndefined();
+    expect(result.id).toBe('x');
+  });
+
+  it("strips top-level 'beneficiaryName'", () => {
+    const result = sanitizeToolResult({ beneficiaryName: 'Maria', id: 'x' }) as any;
+    expect(result.beneficiaryName).toBeUndefined();
+    expect(result.id).toBe('x');
+  });
+
+  it("strips top-level 'residentName'", () => {
+    const result = sanitizeToolResult({ residentName: 'Roberto', id: 'x' }) as any;
+    expect(result.residentName).toBeUndefined();
+    expect(result.id).toBe('x');
+  });
+
+  it("strips top-level 'whatsappJid'", () => {
+    const result = sanitizeToolResult({ whatsappJid: '5511@s.whatsapp.net', id: 'x' }) as any;
+    expect(result.whatsappJid).toBeUndefined();
+    expect(result.id).toBe('x');
+  });
+
+  it("strips nested 'resident.name'", () => {
+    const result = sanitizeToolResult({ resident: { name: 'Ana', id: 'r1' } }) as any;
+    expect(result.resident.name).toBeUndefined();
+    expect(result.resident.id).toBe('r1');
+  });
+
+  it("strips 'name' from each element of an array of objects", () => {
+    const result = sanitizeToolResult([{ name: 'Ana', id: '1' }, { name: 'Bob', id: '2' }]) as any[];
+    expect(result[0].name).toBeUndefined();
+    expect(result[0].id).toBe('1');
+    expect(result[1].name).toBeUndefined();
+    expect(result[1].id).toBe('2');
+  });
+
+  it("passes through primitive values unchanged", () => {
+    expect(sanitizeToolResult('hello')).toBe('hello');
+    expect(sanitizeToolResult(42)).toBe(42);
+    expect(sanitizeToolResult(null)).toBeNull();
   });
 });
