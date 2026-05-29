@@ -1,0 +1,96 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`sanitizeToolResult — per-tool snapshot strips PII from openControlRequest result 1`] = `
+{
+  "data": {
+    "message": "Registrado",
+    "occurrenceId": "occ-1",
+  },
+  "success": true,
+}
+`;
+
+exports[`sanitizeToolResult — per-tool snapshot strips PII from openPedestrianTagRequest result 1`] = `
+{
+  "data": {
+    "message": "Tag solicitada",
+    "occurrenceId": "occ-2",
+  },
+  "success": true,
+}
+`;
+
+exports[`sanitizeToolResult — per-tool snapshot strips PII from preregisterVisitor result 1`] = `
+{
+  "data": {
+    "id": "prereg-1",
+  },
+  "success": true,
+}
+`;
+
+exports[`sanitizeToolResult — per-tool snapshot strips PII from queryFrequentVisitors result 1`] = `
+{
+  "data": {
+    "visitors": [
+      {
+        "alias": "Anna",
+        "id": "fv-x",
+      },
+    ],
+  },
+  "success": true,
+}
+`;
+
+exports[`sanitizeToolResult — per-tool snapshot strips PII from queryPendingRequests result 1`] = `
+{
+  "data": {
+    "items": [
+      {
+        "id": "o1",
+        "resident": {
+          "id": "r1",
+        },
+        "type": "SOLICITACAO_CONTROLE",
+      },
+    ],
+  },
+  "success": true,
+}
+`;
+
+exports[`sanitizeToolResult — per-tool snapshot strips PII from queryResidentDevice result 1`] = `
+{
+  "data": {
+    "devices": [
+      {
+        "serial": "SN-001",
+        "status": "ACTIVE",
+        "type": "TAG",
+      },
+    ],
+  },
+  "success": true,
+}
+`;
+
+exports[`sanitizeToolResult — per-tool snapshot strips PII from registerAccess result 1`] = `
+{
+  "data": {
+    "situatorRef": "REF-001",
+    "type": "VISITOR",
+  },
+  "success": true,
+}
+`;
+
+exports[`sanitizeToolResult — per-tool snapshot strips PII from registerFrequentVisitor result 1`] = `
+{
+  "data": {
+    "alias": "Anna",
+    "id": "fv-1",
+  },
+  "success": true,
+}
+`;
