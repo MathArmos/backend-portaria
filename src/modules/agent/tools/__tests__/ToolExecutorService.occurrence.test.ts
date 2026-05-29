@@ -17,7 +17,7 @@ jest.mock('../../../../database/prisma', () => ({
 describe('ToolExecutorService — Occurrence', () => {
 
   let service: ToolExecutorService;
-  let mockOccurrence: { create: jest.Mock };
+  let mockOccurrence: { create: jest.Mock; findOpenByResident: jest.Mock };
 
   const ctx = {
     tenantId: 't1',
@@ -41,7 +41,10 @@ describe('ToolExecutorService — Occurrence', () => {
 
   beforeEach(() => {
 
-    mockOccurrence = { create: jest.fn().mockResolvedValue({ id: 'occ-1' }) };
+    mockOccurrence = {
+      create: jest.fn().mockResolvedValue({ id: 'occ-1' }),
+      findOpenByResident: jest.fn().mockResolvedValue(null),
+    };
 
     const mockFrequentVisitor = { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() };
     const mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
@@ -267,6 +270,87 @@ describe('ToolExecutorService — Occurrence', () => {
 
       expect(callArg.type).toBe('SOLICITACAO_TAG_PEDESTRE');
       expect(callArg.createdBy).toBe('AGENT');
+    });
+  });
+
+  describe('openControlRequest — duplicate guard', () => {
+
+    it('returns duplicate when open SOLICITACAO_CONTROLE exists for resident', async () => {
+
+      mockOccurrence.findOpenByResident.mockResolvedValue({ id: 'occ-existing' });
+
+      const mockRedis = { get: jest.fn().mockResolvedValue(JSON.stringify(baseInput)), set: jest.fn(), del: jest.fn() } as any;
+
+      service = new ToolExecutorService(
+        { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() } as any,
+        { create: jest.fn().mockResolvedValue({ id: 'prereg-1' }) } as any,
+        new SituatorMockRepository(),
+        { findByResidentId: jest.fn().mockResolvedValue([]) } as any,
+        mockOccurrence as any,
+        mockRedis,
+      );
+
+      const result = await service.execute({ id: 'td1', name: 'openControlRequest', input: baseInput } as any, ctx as any);
+
+      expect(result.success).toBe(true);
+      expect((result.data as any).duplicate).toBe(true);
+      expect((result.data as any).occurrenceId).toBe('occ-existing');
+      expect(mockOccurrence.create).not.toHaveBeenCalled();
+      expect(mockRedis.del).toHaveBeenCalledWith(`collection:control:${ctx.sessionId}`);
+    });
+
+    it('creates new when no open SOLICITACAO_CONTROLE exists for resident', async () => {
+
+      const result = await service.execute({ id: 'td2', name: 'openControlRequest', input: baseInput } as any, ctx as any);
+
+      expect(result.success).toBe(true);
+      expect((result.data as any).duplicate).toBeUndefined();
+      expect(mockOccurrence.create).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('openPedestrianTagRequest — duplicate guard', () => {
+
+    const baseTagInput = {
+      beneficiaryName: 'Maria Silva',
+      hasExistingTag: true,
+      blockExisting: true,
+    };
+
+    it('returns duplicate when open SOLICITACAO_TAG_PEDESTRE exists for resident', async () => {
+
+      mockOccurrence.findOpenByResident.mockResolvedValue({ id: 'tag-existing' });
+
+      const mockRedis = { get: jest.fn().mockResolvedValue(JSON.stringify(baseTagInput)), set: jest.fn(), del: jest.fn() } as any;
+
+      service = new ToolExecutorService(
+        { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() } as any,
+        { create: jest.fn().mockResolvedValue({ id: 'prereg-1' }) } as any,
+        new SituatorMockRepository(),
+        { findByResidentId: jest.fn().mockResolvedValue([]) } as any,
+        mockOccurrence as any,
+        mockRedis,
+      );
+
+      const result = await service.execute({ id: 'td3', name: 'openPedestrianTagRequest', input: baseTagInput } as any, ctx as any);
+
+      expect(result.success).toBe(true);
+      expect((result.data as any).duplicate).toBe(true);
+      expect((result.data as any).occurrenceId).toBe('tag-existing');
+      expect(mockOccurrence.create).not.toHaveBeenCalled();
+      expect(mockRedis.del).toHaveBeenCalledWith(`collection:tag:${ctx.sessionId}`);
+    });
+
+    it('creates new when no open SOLICITACAO_TAG_PEDESTRE exists for resident', async () => {
+
+      const result = await service.execute(
+        { id: 'td4', name: 'openPedestrianTagRequest', input: baseTagInput } as any,
+        ctx as any,
+      );
+
+      expect(result.success).toBe(true);
+      expect((result.data as any).duplicate).toBeUndefined();
+      expect(mockOccurrence.create).toHaveBeenCalledTimes(1);
     });
   });
 
