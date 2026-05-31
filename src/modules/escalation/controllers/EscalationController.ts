@@ -14,7 +14,7 @@ class EscalationController {
         try {
 
             const { tenantId } = req as AuthenticatedRequest;
-            const validated = await createEscalationSchema.validate(req.body, { abortEarly: false, stripUnknown: false });
+            const validated = await createEscalationSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
             const escalation = await this.service.create({ ...validated, tenantId });
 
             return res.status(201).json(escalation);
@@ -179,7 +179,7 @@ class EscalationController {
             const { tenantId } = req as AuthenticatedRequest;
             const data = await createReviewSchema.validate(
                 { ...req.body, escalationId },
-                { abortEarly: false, stripUnknown: false }
+                { abortEarly: false, stripUnknown: true }
             );
             const review = await this.service.addReview(data, tenantId);
 
