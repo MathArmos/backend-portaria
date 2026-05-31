@@ -3,6 +3,8 @@ import { createAccessRequestSchema, updateAccessRequestSchema } from "./schemas/
 import AccessRequestService from "../services/AcessRequestService";
 import { AccessRequestStatus, CreateAccessRequestDTO, UpdateAccessRequestDTO } from "../models/AccessRequest";
 import { AuthenticatedRequest } from "../../../middlewares/authenticate";
+import { AppError } from "../../../lib/errors/AppError";
+import { ErrorHandler } from "../../../lib/errors/ErrorHandler";
 
 class AccessRequestController {
 
@@ -30,6 +32,11 @@ class AccessRequestController {
 
             if (err.message === 'guests cannot be empty' || err.message === 'scheduledEndAt is required for SERVICE_PROVIDER') {
                 return res.status(400).json({ message: err.message });
+            }
+
+            if (err instanceof AppError) {
+                ErrorHandler.handle(err, res);
+                return res;
             }
 
             return res.status(500).json({ message: err.message });

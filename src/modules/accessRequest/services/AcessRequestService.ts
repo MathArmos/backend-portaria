@@ -1,9 +1,13 @@
 import { AccessRequest, AccessRequestStatus, CreateAccessRequestDTO, UpdateAccessRequestDTO } from "../models/AccessRequest";
 import { IAccessRequestRepository } from "../repositories/IAccessRequestRepository";
+import { TenantReferenceValidator } from "../../../shared/validation/TenantReferenceValidator";
 
 class AccessRequestService {
 
-    constructor(private repository: IAccessRequestRepository) { }
+    constructor(
+        private repository: IAccessRequestRepository,
+        private referenceValidator: TenantReferenceValidator,
+    ) { }
 
     async create(data: CreateAccessRequestDTO): Promise<AccessRequest> {
 
@@ -14,6 +18,11 @@ class AccessRequestService {
         if (data.type === 'SERVICE_PROVIDER' && !data.scheduledEndAt) {
             throw new Error("scheduledEndAt is required for SERVICE_PROVIDER");
         }
+
+        await this.referenceValidator.assertReferences(
+            { residentId: data.residentId, condominiumId: data.condominiumId },
+            data.tenantId,
+        );
 
         return this.repository.create({ ...data, status: 'PENDING' });
     }
