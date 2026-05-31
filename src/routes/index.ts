@@ -37,19 +37,25 @@ router.post('/auth/operator/login', ...loginRateLimiter, authController.loginOpe
 router.post('/tenants', generalRateLimiter, requireAdminSecret, tenantController.create);
 
 // Protected CRUD routes (TM-002)
+// FIX-02 (tenant-V1): rate limiter runs BEFORE authenticate so floods are
+// rejected before incurring jwt.verify + the tokenVersionLookup DB query.
+// Mounted once at router level — do NOT re-add generalRateLimiter per route
+// (express-rate-limit increments the store per invocation; a duplicate would
+// halve the effective limit to 30/min).
+router.use(generalRateLimiter);
 router.use(authenticate);
 
-router.get('/tenants/:id',    generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.findById);
-router.put('/tenants/:id',    generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.update);
-router.delete('/tenants/:id', generalRateLimiter, requireRole(['tenant', 'super_admin']), tenantController.delete);
-router.post('/tenants/:id/change-password', generalRateLimiter, tenantController.changePassword);
+router.get('/tenants/:id',    requireRole(['tenant', 'super_admin']), tenantController.findById);
+router.put('/tenants/:id',    requireRole(['tenant', 'super_admin']), tenantController.update);
+router.delete('/tenants/:id', requireRole(['tenant', 'super_admin']), tenantController.delete);
+router.post('/tenants/:id/change-password', tenantController.changePassword);
 
-router.post('/apartments',                              generalRateLimiter, requireRole(['quality', 'tenant']),                  apartmentController.create);
-router.get('/apartments',                               generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),       apartmentController.findAll);
-router.get('/apartments/condominium/:condominiumId',    generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),       apartmentController.findByCondominiumId);
-router.get('/apartments/:id',                           generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),       apartmentController.findById);
-router.patch('/apartments/:id',                         generalRateLimiter, requireRole(['quality', 'tenant']),                  apartmentController.update);
-router.delete('/apartments/:id',                        generalRateLimiter, requireRole(['quality', 'tenant']),                  apartmentController.softDelete);
+router.post('/apartments',                              requireRole(['quality', 'tenant']),                  apartmentController.create);
+router.get('/apartments',                               requireRole(['operator', 'quality', 'tenant']),       apartmentController.findAll);
+router.get('/apartments/condominium/:condominiumId',    requireRole(['operator', 'quality', 'tenant']),       apartmentController.findByCondominiumId);
+router.get('/apartments/:id',                           requireRole(['operator', 'quality', 'tenant']),       apartmentController.findById);
+router.patch('/apartments/:id',                         requireRole(['quality', 'tenant']),                  apartmentController.update);
+router.delete('/apartments/:id',                        requireRole(['quality', 'tenant']),                  apartmentController.softDelete);
 
 router.post('/condominiums', condominiumController.create);
 router.get('/condominiums', condominiumController.findAll);
@@ -86,24 +92,24 @@ router.patch('/escalations/:id/expire', escalationController.expire);
 router.post('/escalations/:id/review', escalationController.addReview);
 router.get('/escalations/:id/review', escalationController.findReviewByEscalationId);
 
-router.post('/devices',                          generalRateLimiter, requireRole(['quality', 'tenant']),                    deviceController.create);
-router.get('/devices',                           generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.findAll);
-router.get('/devices/resident/:residentId',      generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.findByResidentId);
-router.get('/devices/apartment/:apartmentId',    generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.findByApartmentId);
-router.get('/devices/:id',                       generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.findById);
-router.patch('/devices/:id',                     generalRateLimiter, requireRole(['quality', 'tenant']),                    deviceController.update);
-router.patch('/devices/:id/advance',             generalRateLimiter, requireRole(['quality', 'tenant']),                    deviceController.advanceStatus);
-router.patch('/devices/:id/activate',            generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.activate);
-router.patch('/devices/:id/block',               generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.block);
-router.patch('/devices/:id/lost',                generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.markLost);
-router.patch('/devices/:id/returned',            generalRateLimiter, requireRole(['operator', 'quality', 'tenant']),         deviceController.markReturned);
+router.post('/devices',                          requireRole(['quality', 'tenant']),                    deviceController.create);
+router.get('/devices',                           requireRole(['operator', 'quality', 'tenant']),         deviceController.findAll);
+router.get('/devices/resident/:residentId',      requireRole(['operator', 'quality', 'tenant']),         deviceController.findByResidentId);
+router.get('/devices/apartment/:apartmentId',    requireRole(['operator', 'quality', 'tenant']),         deviceController.findByApartmentId);
+router.get('/devices/:id',                       requireRole(['operator', 'quality', 'tenant']),         deviceController.findById);
+router.patch('/devices/:id',                     requireRole(['quality', 'tenant']),                    deviceController.update);
+router.patch('/devices/:id/advance',             requireRole(['quality', 'tenant']),                    deviceController.advanceStatus);
+router.patch('/devices/:id/activate',            requireRole(['operator', 'quality', 'tenant']),         deviceController.activate);
+router.patch('/devices/:id/block',               requireRole(['operator', 'quality', 'tenant']),         deviceController.block);
+router.patch('/devices/:id/lost',                requireRole(['operator', 'quality', 'tenant']),         deviceController.markLost);
+router.patch('/devices/:id/returned',            requireRole(['operator', 'quality', 'tenant']),         deviceController.markReturned);
 
-router.post('/operators',     generalRateLimiter, requireRole(['tenant']), operatorController.create);
-router.get('/operators',      generalRateLimiter, requireRole(['tenant']), operatorController.findAll);
-router.get('/operators/:id',  generalRateLimiter, requireRole(['tenant']), operatorController.findById);
-router.put('/operators/:id',  generalRateLimiter, requireRole(['tenant']), operatorController.update);
-router.delete('/operators/:id', generalRateLimiter, requireRole(['tenant']), operatorController.delete);
-router.post('/operators/:id/change-password', generalRateLimiter, operatorController.changePassword);
+router.post('/operators',     requireRole(['tenant']), operatorController.create);
+router.get('/operators',      requireRole(['tenant']), operatorController.findAll);
+router.get('/operators/:id',  requireRole(['tenant']), operatorController.findById);
+router.put('/operators/:id',  requireRole(['tenant']), operatorController.update);
+router.delete('/operators/:id', requireRole(['tenant']), operatorController.delete);
+router.post('/operators/:id/change-password', operatorController.changePassword);
 
 router.post('/syndics',       requireRole(['quality']), syndicController.create);
 router.get('/syndics',        requireRole(['quality']), syndicController.findAll);
@@ -111,21 +117,21 @@ router.get('/syndics/:id',    requireRole(['quality']), syndicController.findByI
 router.put('/syndics/:id',    requireRole(['quality']), syndicController.update);
 router.delete('/syndics/:id', requireRole(['quality']), syndicController.delete);
 
-router.post('/occurrences', generalRateLimiter, occurrenceController.create);
-router.get('/occurrences', generalRateLimiter, occurrenceController.findAll);
-router.get('/occurrences/resident/:residentId', generalRateLimiter, occurrenceController.findByResidentId);
-router.get('/occurrences/condominium/:condominiumId', generalRateLimiter, occurrenceController.findByCondominiumId);
-router.get('/occurrences/:id', generalRateLimiter, occurrenceController.findById);
-router.patch('/occurrences/:id', generalRateLimiter, occurrenceController.update);
-router.patch('/occurrences/:id/resolve', generalRateLimiter, occurrenceController.resolve);
-router.patch('/occurrences/:id/progress', generalRateLimiter, occurrenceController.startProgress);
-router.patch('/occurrences/:id/execute-block', generalRateLimiter, requireRole(['operator', 'quality']), occurrenceController.executeBlock);
-router.post('/occurrences/:id/attachments', generalRateLimiter, multer({ storage: multer.memoryStorage() }).single('file'), occurrenceController.uploadAttachment);
+router.post('/occurrences', occurrenceController.create);
+router.get('/occurrences', occurrenceController.findAll);
+router.get('/occurrences/resident/:residentId', occurrenceController.findByResidentId);
+router.get('/occurrences/condominium/:condominiumId', occurrenceController.findByCondominiumId);
+router.get('/occurrences/:id', occurrenceController.findById);
+router.patch('/occurrences/:id', occurrenceController.update);
+router.patch('/occurrences/:id/resolve', occurrenceController.resolve);
+router.patch('/occurrences/:id/progress', occurrenceController.startProgress);
+router.patch('/occurrences/:id/execute-block', requireRole(['operator', 'quality']), occurrenceController.executeBlock);
+router.post('/occurrences/:id/attachments', multer({ storage: multer.memoryStorage() }).single('file'), occurrenceController.uploadAttachment);
 
 router.get('/metrics/summary', requireRole(['tenant', 'operator', 'quality']), metricsController.getSummary);
 
-router.get('/sessions', generalRateLimiter, requireRole(['operator', 'quality', 'tenant']), sessionController.findAll);
-router.get('/sessions/:id', generalRateLimiter, requireRole(['operator', 'quality', 'tenant']), sessionController.findById);
-router.patch('/sessions/:id/close', generalRateLimiter, requireRole(['operator', 'quality']), sessionController.close);
+router.get('/sessions', requireRole(['operator', 'quality', 'tenant']), sessionController.findAll);
+router.get('/sessions/:id', requireRole(['operator', 'quality', 'tenant']), sessionController.findById);
+router.patch('/sessions/:id/close', requireRole(['operator', 'quality']), sessionController.close);
 
 export default router;
