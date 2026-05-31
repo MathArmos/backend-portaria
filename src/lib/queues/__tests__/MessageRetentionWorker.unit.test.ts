@@ -11,6 +11,11 @@ jest.mock('../../logger', () => ({
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
+jest.mock('../MessageRetentionHeartbeat', () => ({
+  recordPurgeSuccess: jest.fn().mockResolvedValue(undefined),
+  checkRetentionHeartbeatOnBoot: jest.fn().mockResolvedValue(undefined),
+}));
+
 import '../MessageRetentionWorker';
 import { Worker } from 'bullmq';
 
@@ -43,5 +48,15 @@ describe('MessageRetentionWorker', () => {
       expect.objectContaining({ deletedCount: 5 }),
       expect.any(String),
     );
+  });
+
+  it('[T8] processador grava o heartbeat via recordPurgeSuccess(deletedCount)', async () => {
+
+    const { recordPurgeSuccess } = require('../MessageRetentionHeartbeat');
+    const processorFn = MockWorker.mock.calls[0][1] as Function;
+
+    await processorFn({});
+
+    expect(recordPurgeSuccess).toHaveBeenCalledWith(5);
   });
 });
