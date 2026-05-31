@@ -5,6 +5,7 @@ import { authenticate } from '../../../middlewares/authenticate';
 import { requireRole } from '../../../middlewares/requireRole';
 import { generalRateLimiter } from '../../../middlewares/generalRateLimiter';
 import { createOccurrenceSchema, executeBlockSchema } from '../controllers/schemas/OccurrenceSchema';
+import { AppError } from '../../../lib/errors/AppError';
 
 jest.mock('../../../lib/logger', () => ({
   __esModule: true,
@@ -30,10 +31,12 @@ describe('OccurrenceController — Security', () => {
   let repository: InMemoryOccurrenceRepository;
   let mockService: jest.Mocked<Pick<OccurrenceService, 'findById' | 'resolve' | 'create' | 'executeBlock'>>;
   let controller: OccurrenceController;
+  let mockValidator: { assertReferences: jest.Mock };
 
   beforeEach(() => {
 
     repository = new InMemoryOccurrenceRepository();
+    mockValidator = { assertReferences: jest.fn().mockResolvedValue(undefined) };
 
     mockService = {
       findById:     jest.fn(),
@@ -159,5 +162,51 @@ describe('OccurrenceController — Security', () => {
   it('generalRateLimiter é uma função (middleware registrado nas rotas)', () => {
 
     expect(typeof generalRateLimiter).toBe('function');
+  });
+});
+
+// ─── Service-level: FK cross-tenant → repo.create never called ──────────────
+
+describe('OccurrenceService — FK cross-tenant validation', () => {
+
+  let mockRepo: { create: jest.Mock };
+  let mockValidator: { assertReferences: jest.Mock };
+  let service: OccurrenceService;
+
+  beforeEach(() => {
+    mockRepo      = { create: jest.fn() };
+    mockValidator = { assertReferences: jest.fn() };
+    service = new OccurrenceService(
+      mockRepo as any,
+      {} as any,
+      {} as any,
+      mockValidator as any,
+    );
+  });
+
+  const BASE_DTO = {
+    tenantId:      'tenant-A',
+    residentId:    '00000000-0000-0000-0000-000000000001',
+    condominiumId: 'condo-A',
+    type:          'ADMINISTRATIVO_INTERNO' as const,
+    createdBy:     'OPERATOR' as const,
+  };
+
+  it('cross-tenant residentId → AppError 404, repository.create não chamado', async () => {
+
+    mockValidator.assertReferences.mockRejectedValue(new AppError(404, 'Resident not found'));
+
+    await expect(service.create(BASE_DTO)).rejects.toBeInstanceOf(AppError);
+
+    expect(mockRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('cross-tenant condominiumId → AppError 404, repository.create não chamado', async () => {
+
+    mockValidator.assertReferences.mockRejectedValue(new AppError(404, 'Condominium not found'));
+
+    await expect(service.create({ ...BASE_DTO, condominiumId: 'condo-foreign' })).rejects.toBeInstanceOf(AppError);
+
+    expect(mockRepo.create).not.toHaveBeenCalled();
   });
 });

@@ -10,6 +10,7 @@ import { IOccurrenceRepository } from '../repositories/IOccurrenceRepository';
 import { ISituatorRepository } from '../../situator/interfaces/ISituatorRepository';
 import { ICondominiumRepository } from '../../condominium/repositories/ICondominium';
 import { IOccurrenceGateway } from '../../../shared/contracts/IOccurrenceGateway';
+import { TenantReferenceValidator } from '../../../shared/validation/TenantReferenceValidator';
 
 const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -19,6 +20,7 @@ class OccurrenceService implements IOccurrenceGateway {
     private repository: IOccurrenceRepository,
     private situatorRepository: ISituatorRepository,
     private condominiumRepository: ICondominiumRepository,
+    private referenceValidator: TenantReferenceValidator,
   ) {}
 
   // Translates the Prisma INCLUDE shape (resident.apartment.identifier) back to the
@@ -34,6 +36,11 @@ class OccurrenceService implements IOccurrenceGateway {
   }
 
   async create(data: CreateOccurrenceDTO): Promise<Occurrence> {
+
+    await this.referenceValidator.assertReferences(
+      { residentId: data.residentId, condominiumId: data.condominiumId },
+      data.tenantId,
+    );
 
     const occurrence = await this.repository.create({ ...data, status: 'OPEN', metadata: data.metadata ?? null });
 

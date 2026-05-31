@@ -37,8 +37,9 @@ function makeController() {
   const repo = new InMemoryOccurrenceRepository();
   const situatorRepo = { deletePerson: jest.fn().mockResolvedValue(undefined) };
   const condominiumRepo = { findById: jest.fn() };
+  const referenceValidator = { assertReferences: jest.fn().mockResolvedValue(undefined) };
   const spacesService = { upload: jest.fn() };
-  const service = new OccurrenceService(repo, situatorRepo as any, condominiumRepo as any);
+  const service = new OccurrenceService(repo, situatorRepo as any, condominiumRepo as any, referenceValidator as any);
   const controller = new OccurrenceController(service, spacesService as any);
 
   return { controller, repo, service, situatorRepo, condominiumRepo, spacesService };
