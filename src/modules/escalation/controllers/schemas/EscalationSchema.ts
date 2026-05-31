@@ -18,10 +18,10 @@ export const createEscalationSchema = object({
         .required(),
     contextSummary: string().min(5).required(),
     learning: string().optional(),
-});
+}).strict(true).noUnknown(true);
 
 export const createReviewSchema = object({
     escalationId: string().uuid().required(),
     rating: number().integer().min(1).max(5).required(),
     comment: string().optional(),
-});
+}).strict(true).noUnknown(true);
