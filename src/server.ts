@@ -2,7 +2,8 @@ import "dotenv/config";
 import express, { Request, Response, NextFunction } from "express";
 import helmet from "helmet";
 import cors from "cors";
-import "./lib/config"; // Validate required env vars at startup
+import { config } from "./lib/config"; // Validate required env vars at startup
+import logger from "./lib/logger";
 import routes from "./routes";
 import "./lib/queues/SituatorEventsWorker"; // Start Situator events worker
 import "./lib/queues/WhatsAppWorker";      // Start WhatsApp messages worker
@@ -28,6 +29,11 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 const PORT = process.env.PORT || 3000;
+
+logger.info(
+    { lgpdRetentionDays: config.lgpdRetentionDaysMessages },
+    "[Startup] LGPD message retention window (days)",
+);
 
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);

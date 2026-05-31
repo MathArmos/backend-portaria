@@ -12,7 +12,7 @@ const required = (name: string, minLength?: number): string => {
     return value;
 };
 
-const requiredIntMin = (name: string, defaultValue: number, min: number): number => {
+const requiredIntMin = (name: string, defaultValue: number, min: number, max?: number): number => {
     const raw = process.env[name] ?? String(defaultValue);
     const value = parseInt(raw, 10);
     if (Number.isNaN(value)) {
@@ -20,6 +20,9 @@ const requiredIntMin = (name: string, defaultValue: number, min: number): number
     }
     if (value < min) {
         throw new Error(`${name} must be at least ${min} (LGPD floor)`);
+    }
+    if (max !== undefined && value > max) {
+        throw new Error(`${name} must be at most ${max} (LGPD ceiling)`);
     }
     return value;
 };
@@ -30,5 +33,5 @@ export const config = {
     situatorWebhookToken: required('SITUATOR_WEBHOOK_TOKEN'),
     situatorToken: required('SITUATOR_TOKEN'),
     situatorBaseUrl: required('SITUATOR_BASE_URL'),
-    lgpdRetentionDaysMessages: requiredIntMin('LGPD_RETENTION_DAYS_MESSAGES', 90, 30),
+    lgpdRetentionDaysMessages: requiredIntMin('LGPD_RETENTION_DAYS_MESSAGES', 90, 30, 3650),
 };
