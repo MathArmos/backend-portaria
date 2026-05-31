@@ -7,4 +7,4 @@ const sessionRepository = new PrismaSessionRepository(prisma);
 const sessionService = new SessionService(sessionRepository);
 const sessionController = new SessionController(sessionService);
 
-export { sessionService, sessionController };
+export { sessionService, sessionController, sessionRepository };

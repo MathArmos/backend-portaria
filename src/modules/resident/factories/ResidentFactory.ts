@@ -8,4 +8,4 @@ const residentRepository = new PrismaResidentRepository(prisma);
 const residentService = new ResidentService(residentRepository, apartmentRepository);
 const residentController = new ResidentController(residentService);
 
-export { residentController, residentService };
+export { residentController, residentService, residentRepository };
