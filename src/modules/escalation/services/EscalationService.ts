@@ -11,9 +11,9 @@ class EscalationService implements IEscalationGateway {
         return this.repository.create({ ...data, status: 'PENDING' });
     }
 
-    async findById(id: string): Promise<Escalation> {
+    async findById(id: string, tenantId: string): Promise<Escalation> {
 
-        const escalation = await this.repository.findById(id);
+        const escalation = await this.repository.findById(id, tenantId);
 
         if (!escalation) {
             throw new Error("Escalation not found");
@@ -31,9 +31,9 @@ class EscalationService implements IEscalationGateway {
         return this.repository.findAll(tenantId);
     }
 
-    async findByResidentId(residentId: string): Promise<Escalation[]> {
+    async findByResidentId(residentId: string, tenantId: string): Promise<Escalation[]> {
 
-        return this.repository.findByResidentId(residentId);
+        return this.repository.findByResidentId(residentId, tenantId);
     }
 
     async findBySessionId(sessionId: string): Promise<Escalation[]> {
@@ -41,9 +41,9 @@ class EscalationService implements IEscalationGateway {
         return this.repository.findBySessionId(sessionId);
     }
 
-    async activate(id: string): Promise<Escalation> {
+    async activate(id: string, tenantId: string): Promise<Escalation> {
 
-        const existing = await this.repository.findById(id);
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) {
             throw new Error("Escalation not found");
@@ -56,9 +56,9 @@ class EscalationService implements IEscalationGateway {
         return this.repository.update(id, { status: 'IN_PROGRESS' });
     }
 
-    async resolve(id: string, learning?: string): Promise<Escalation> {
+    async resolve(id: string, tenantId: string, learning?: string): Promise<Escalation> {
 
-        const existing = await this.repository.findById(id);
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) {
             throw new Error("Escalation not found");
@@ -71,9 +71,9 @@ class EscalationService implements IEscalationGateway {
         return this.repository.update(id, { status: 'RESOLVED', resolvedAt: new Date(), learning });
     }
 
-    async expire(id: string): Promise<Escalation> {
+    async expire(id: string, tenantId: string): Promise<Escalation> {
 
-        const existing = await this.repository.findById(id);
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) {
             throw new Error("Escalation not found");
@@ -86,13 +86,13 @@ class EscalationService implements IEscalationGateway {
         return this.repository.update(id, { status: 'EXPIRED' });
     }
 
-    async addReview(data: CreateReviewDTO): Promise<Review> {
+    async addReview(data: CreateReviewDTO, tenantId: string): Promise<Review> {
 
         if (data.rating < 1 || data.rating > 5) {
             throw new Error("Rating must be between 1 and 5");
         }
 
-        const escalation = await this.repository.findById(data.escalationId);
+        const escalation = await this.repository.findById(data.escalationId, tenantId);
 
         if (!escalation) {
             throw new Error("Escalation not found");
@@ -101,7 +101,13 @@ class EscalationService implements IEscalationGateway {
         return this.repository.createReview(data);
     }
 
-    async findReviewByEscalationId(escalationId: string): Promise<Review> {
+    async findReviewByEscalationId(escalationId: string, tenantId: string): Promise<Review> {
+
+        const escalation = await this.repository.findById(escalationId, tenantId);
+
+        if (!escalation) {
+            throw new Error("Escalation not found");
+        }
 
         const review = await this.repository.findReviewByEscalationId(escalationId);
 

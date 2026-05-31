@@ -3,6 +3,8 @@ import { createEscalationSchema, createReviewSchema } from "./schemas/Escalation
 import EscalationService from "../services/EscalationService";
 import { EscalationStatus } from "../models/Escalation";
 import { AuthenticatedRequest } from "../../../middlewares/authenticate";
+import logger from "../../../lib/logger";
+import { ErrorHandler } from "../../../lib/errors/ErrorHandler";
 
 class EscalationController {
 
@@ -12,7 +14,7 @@ class EscalationController {
         try {
 
             const { tenantId } = req as AuthenticatedRequest;
-            const validated = await createEscalationSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const validated = await createEscalationSchema.validate(req.body, { abortEarly: false, stripUnknown: false });
             const escalation = await this.service.create({ ...validated, tenantId });
 
             return res.status(201).json(escalation);
@@ -22,7 +24,11 @@ class EscalationController {
                 return res.status(400).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'escalation_unexpected_error', message: err.message }, 'Unexpected error in EscalationController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -30,16 +36,22 @@ class EscalationController {
         try {
 
             const { id } = req.params as { id: string };
-            const escalation = await this.service.findById(id);
+            const { tenantId } = req as AuthenticatedRequest;
+            const escalation = await this.service.findById(id, tenantId);
 
             return res.status(200).json(escalation);
         } catch (err: any) {
 
             if (err.message === 'Escalation not found') {
+                logger.warn({ event: 'escalation_idor_miss', escalationId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId });
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'escalation_unexpected_error', message: err.message }, 'Unexpected error in EscalationController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -53,7 +65,11 @@ class EscalationController {
             return res.status(200).json(escalations);
         } catch (err: any) {
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'escalation_unexpected_error', message: err.message }, 'Unexpected error in EscalationController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -61,12 +77,17 @@ class EscalationController {
         try {
 
             const { residentId } = req.params as { residentId: string };
-            const escalations = await this.service.findByResidentId(residentId);
+            const { tenantId } = req as AuthenticatedRequest;
+            const escalations = await this.service.findByResidentId(residentId, tenantId);
 
             return res.status(200).json(escalations);
         } catch (err: any) {
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'escalation_unexpected_error', message: err.message }, 'Unexpected error in EscalationController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -74,12 +95,14 @@ class EscalationController {
         try {
 
             const { id } = req.params as { id: string };
-            const escalation = await this.service.activate(id);
+            const { tenantId } = req as AuthenticatedRequest;
+            const escalation = await this.service.activate(id, tenantId);
 
             return res.status(200).json(escalation);
         } catch (err: any) {
 
             if (err.message === 'Escalation not found') {
+                logger.warn({ event: 'escalation_idor_miss', escalationId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId });
                 return res.status(404).json({ message: err.message });
             }
 
@@ -87,7 +110,11 @@ class EscalationController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'escalation_unexpected_error', message: err.message }, 'Unexpected error in EscalationController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -95,12 +122,14 @@ class EscalationController {
         try {
 
             const { id } = req.params as { id: string };
-            const escalation = await this.service.resolve(id);
+            const { tenantId } = req as AuthenticatedRequest;
+            const escalation = await this.service.resolve(id, tenantId);
 
             return res.status(200).json(escalation);
         } catch (err: any) {
 
             if (err.message === 'Escalation not found') {
+                logger.warn({ event: 'escalation_idor_miss', escalationId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId });
                 return res.status(404).json({ message: err.message });
             }
 
@@ -108,7 +137,11 @@ class EscalationController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'escalation_unexpected_error', message: err.message }, 'Unexpected error in EscalationController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -116,12 +149,14 @@ class EscalationController {
         try {
 
             const { id } = req.params as { id: string };
-            const escalation = await this.service.expire(id);
+            const { tenantId } = req as AuthenticatedRequest;
+            const escalation = await this.service.expire(id, tenantId);
 
             return res.status(200).json(escalation);
         } catch (err: any) {
 
             if (err.message === 'Escalation not found') {
+                logger.warn({ event: 'escalation_idor_miss', escalationId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId });
                 return res.status(404).json({ message: err.message });
             }
 
@@ -129,7 +164,11 @@ class EscalationController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'escalation_unexpected_error', message: err.message }, 'Unexpected error in EscalationController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -137,11 +176,12 @@ class EscalationController {
         try {
 
             const { id: escalationId } = req.params as { id: string };
+            const { tenantId } = req as AuthenticatedRequest;
             const data = await createReviewSchema.validate(
                 { ...req.body, escalationId },
-                { abortEarly: false, stripUnknown: true }
+                { abortEarly: false, stripUnknown: false }
             );
-            const review = await this.service.addReview(data);
+            const review = await this.service.addReview(data, tenantId);
 
             return res.status(201).json(review);
         } catch (err: any) {
@@ -155,10 +195,15 @@ class EscalationController {
             }
 
             if (err.message === 'Escalation not found') {
+                logger.warn({ event: 'escalation_idor_miss', escalationId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId });
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'escalation_unexpected_error', message: err.message }, 'Unexpected error in EscalationController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -166,16 +211,26 @@ class EscalationController {
         try {
 
             const { id } = req.params as { id: string };
-            const review = await this.service.findReviewByEscalationId(id);
+            const { tenantId } = req as AuthenticatedRequest;
+            const review = await this.service.findReviewByEscalationId(id, tenantId);
 
             return res.status(200).json(review);
         } catch (err: any) {
+
+            if (err.message === 'Escalation not found') {
+                logger.warn({ event: 'escalation_idor_miss', escalationId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId });
+                return res.status(404).json({ message: err.message });
+            }
 
             if (err.message === 'Review not found') {
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'escalation_unexpected_error', message: err.message }, 'Unexpected error in EscalationController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 }

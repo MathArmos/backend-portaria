@@ -660,7 +660,7 @@ class ConversationService {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
 
     if (target) {
-      await this.escalationService.addReview({ escalationId: target.id, rating });
+      await this.escalationService.addReview({ escalationId: target.id, rating }, tenantId);
     }
 
     await this.metaSenderService.sendText(

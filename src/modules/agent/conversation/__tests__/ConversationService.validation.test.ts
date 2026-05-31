@@ -256,7 +256,7 @@ describe('handleReviewResponse', () => {
 
     await service.processMessage({ ...baseJob, text: '1' } as any);
 
-    expect(mocks.escalationService.addReview).toHaveBeenCalledWith({ escalationId: 'esc-1', rating: 1 });
+    expect(mocks.escalationService.addReview).toHaveBeenCalledWith({ escalationId: 'esc-1', rating: 1 }, 'tenant-test');
     expect(mocks.sessionService.updateStatus).toHaveBeenCalledWith('s1', 'tenant-test', 'CLOSED');
   });
 
@@ -266,7 +266,7 @@ describe('handleReviewResponse', () => {
 
     await service.processMessage({ ...baseJob, text: '5' } as any);
 
-    expect(mocks.escalationService.addReview).toHaveBeenCalledWith({ escalationId: 'esc-1', rating: 5 });
+    expect(mocks.escalationService.addReview).toHaveBeenCalledWith({ escalationId: 'esc-1', rating: 5 }, 'tenant-test');
     expect(mocks.sessionService.updateStatus).toHaveBeenCalledWith('s1', 'tenant-test', 'CLOSED');
   });
 

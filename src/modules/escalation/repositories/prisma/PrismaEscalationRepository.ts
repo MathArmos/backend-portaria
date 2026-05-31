@@ -26,9 +26,9 @@ export class PrismaEscalationRepository implements IEscalationRepository {
         }) as unknown as Escalation;
     }
 
-    async findById(id: string): Promise<Escalation | null> {
+    async findById(id: string, tenantId: string): Promise<Escalation | null> {
 
-        return this.prisma.escalation.findUnique({ where: { id } }) as unknown as Escalation | null;
+        return this.prisma.escalation.findFirst({ where: { id, tenantId } }) as unknown as Escalation | null;
     }
 
     async findAll(tenantId: string): Promise<Escalation[]> {
@@ -46,9 +46,9 @@ export class PrismaEscalationRepository implements IEscalationRepository {
         return this.prisma.escalation.findMany({ where: { sessionId } }) as unknown as Escalation[];
     }
 
-    async findByResidentId(residentId: string): Promise<Escalation[]> {
+    async findByResidentId(residentId: string, tenantId: string): Promise<Escalation[]> {
 
-        return this.prisma.escalation.findMany({ where: { residentId } }) as unknown as Escalation[];
+        return this.prisma.escalation.findMany({ where: { residentId, tenantId } }) as unknown as Escalation[];
     }
 
     async createReview(data: CreateReviewDTO): Promise<Review> {

@@ -44,9 +44,9 @@ class InMemoryEscalationRepository implements IEscalationRepository {
         return updated;
     }
 
-    async findById(id: string): Promise<Escalation | null> {
+    async findById(id: string, tenantId: string): Promise<Escalation | null> {
 
-        const escalation = this.storage.find((e) => e.id === id);
+        const escalation = this.storage.find((e) => e.id === id && e.tenantId === tenantId);
 
         return escalation ?? null;
     }
@@ -66,9 +66,9 @@ class InMemoryEscalationRepository implements IEscalationRepository {
         return this.storage.filter((e) => e.sessionId === sessionId);
     }
 
-    async findByResidentId(residentId: string): Promise<Escalation[]> {
+    async findByResidentId(residentId: string, tenantId: string): Promise<Escalation[]> {
 
-        return this.storage.filter((e) => e.residentId === residentId);
+        return this.storage.filter((e) => e.residentId === residentId && e.tenantId === tenantId);
     }
 
     async createReview(data: CreateReviewDTO): Promise<Review> {
