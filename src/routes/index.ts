@@ -82,15 +82,15 @@ router.get('/access-requests', acessRequestController.findAll);
 router.patch('/access-requests/:id/cancel', acessRequestController.cancel);
 router.patch('/access-requests/:id', acessRequestController.update);
 
-router.post('/escalations', escalationController.create);
-router.get('/escalations/resident/:residentId', escalationController.findByResidentId);
-router.get('/escalations/:id', escalationController.findById);
-router.get('/escalations', escalationController.findAll);
-router.patch('/escalations/:id/activate', escalationController.activate);
-router.patch('/escalations/:id/resolve', escalationController.resolve);
-router.patch('/escalations/:id/expire', escalationController.expire);
-router.post('/escalations/:id/review', escalationController.addReview);
-router.get('/escalations/:id/review', escalationController.findReviewByEscalationId);
+router.post('/escalations',                     requireRole(['operator', 'quality', 'tenant']), escalationController.create);
+router.get('/escalations/resident/:residentId', requireRole(['operator', 'quality', 'tenant']), escalationController.findByResidentId);
+router.get('/escalations/:id',                  requireRole(['operator', 'quality', 'tenant']), escalationController.findById);
+router.get('/escalations',                      requireRole(['operator', 'quality', 'tenant']), escalationController.findAll);
+router.patch('/escalations/:id/activate',       requireRole(['operator', 'quality']),           escalationController.activate);
+router.patch('/escalations/:id/resolve',        requireRole(['operator', 'quality']),           escalationController.resolve);
+router.patch('/escalations/:id/expire',         requireRole(['operator', 'quality']),           escalationController.expire);
+router.post('/escalations/:id/review',          requireRole(['operator', 'quality']),           escalationController.addReview);
+router.get('/escalations/:id/review',           requireRole(['operator', 'quality', 'tenant']), escalationController.findReviewByEscalationId);
 
 router.post('/devices',                          requireRole(['quality', 'tenant']),                    deviceController.create);
 router.get('/devices',                           requireRole(['operator', 'quality', 'tenant']),         deviceController.findAll);
