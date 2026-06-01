@@ -4,7 +4,7 @@ import { AccessRequestType, AccessRequestStatus } from "../../models/AccessReque
 const guestSchema = object({
     name: string().min(2).required(),
     document: string().optional(),
-});
+}).strict(true).noUnknown(true);
 
 export const createAccessRequestSchema = object({
     residentId: string().uuid().required(),
@@ -17,14 +17,10 @@ export const createAccessRequestSchema = object({
     scheduledEndAt: string().optional(),
     allowReentry: boolean().optional(),
     guests: array(guestSchema).min(1, "At least one guest is required").required(),
-});
+}).strict(true).noUnknown(true);
 
 export const updateAccessRequestSchema = object({
-    status: mixed<AccessRequestStatus>()
-        .oneOf(['PENDING', 'CONFIRMED', 'FAILED', 'CANCELLED'])
-        .optional(),
-    situatorRef: string().optional(),
     scheduledAt: string().optional(),
     scheduledEndAt: string().optional(),
     allowReentry: boolean().optional(),
-});
+}).strict(true).noUnknown(true);

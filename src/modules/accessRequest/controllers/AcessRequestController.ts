@@ -5,6 +5,7 @@ import { AccessRequestStatus, CreateAccessRequestDTO, UpdateAccessRequestDTO } f
 import { AuthenticatedRequest } from "../../../middlewares/authenticate";
 import { AppError } from "../../../lib/errors/AppError";
 import { ErrorHandler } from "../../../lib/errors/ErrorHandler";
+import logger from "../../../lib/logger";
 
 class AccessRequestController {
 
@@ -14,7 +15,7 @@ class AccessRequestController {
         try {
 
             const { tenantId } = req as AuthenticatedRequest;
-            const validated = await createAccessRequestSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const validated = await createAccessRequestSchema.validate(req.body, { abortEarly: false, stripUnknown: false });
 
             const accessRequest = await this.service.create({
                 ...validated,
@@ -34,12 +35,9 @@ class AccessRequestController {
                 return res.status(400).json({ message: err.message });
             }
 
-            if (err instanceof AppError) {
-                ErrorHandler.handle(err, res);
-                return res;
-            }
-
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'access_request_unexpected_error', message: err.message }, 'Unexpected error in AccessRequestController.create');
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -54,10 +52,13 @@ class AccessRequestController {
         } catch (err: any) {
 
             if (err.message === 'AccessRequest not found') {
+                logger.warn({ event: 'access_request_idor_miss', accessRequestId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'AccessRequest not found for tenant');
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'access_request_unexpected_error', message: err.message }, 'Unexpected error in AccessRequestController.findById');
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -71,7 +72,9 @@ class AccessRequestController {
             return res.status(200).json(accessRequests);
         } catch (err: any) {
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'access_request_unexpected_error', message: err.message }, 'Unexpected error in AccessRequestController.findByResidentId');
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -85,7 +88,9 @@ class AccessRequestController {
             return res.status(200).json(accessRequests);
         } catch (err: any) {
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'access_request_unexpected_error', message: err.message }, 'Unexpected error in AccessRequestController.findAll');
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -94,7 +99,7 @@ class AccessRequestController {
 
             const { id } = req.params as { id: string };
             const { tenantId } = req as AuthenticatedRequest;
-            const data = await updateAccessRequestSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const data = await updateAccessRequestSchema.validate(req.body, { abortEarly: false, stripUnknown: false });
 
             const accessRequest = await this.service.update(tenantId, id, {
                 ...data,
@@ -110,10 +115,13 @@ class AccessRequestController {
             }
 
             if (err.message === 'AccessRequest not found') {
+                logger.warn({ event: 'access_request_idor_miss', accessRequestId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'AccessRequest not found for tenant');
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'access_request_unexpected_error', message: err.message }, 'Unexpected error in AccessRequestController.update');
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 
@@ -128,6 +136,7 @@ class AccessRequestController {
         } catch (err: any) {
 
             if (err.message === 'AccessRequest not found') {
+                logger.warn({ event: 'access_request_idor_miss', accessRequestId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'AccessRequest not found for tenant');
                 return res.status(404).json({ message: err.message });
             }
 
@@ -135,7 +144,9 @@ class AccessRequestController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'access_request_unexpected_error', message: err.message }, 'Unexpected error in AccessRequestController.cancel');
+            ErrorHandler.handle(err, res);
+            return res;
         }
     }
 }

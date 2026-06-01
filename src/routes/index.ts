@@ -75,12 +75,12 @@ router.get('/residents/:id',                         requireRole(['operator', 'q
 router.put('/residents/:id',                         requireRole(['quality', 'tenant']),              residentController.update);
 router.delete('/residents/:id',                      requireRole(['quality', 'tenant']),              residentController.delete);
 
-router.post('/access-requests', acessRequestController.create);
-router.get('/access-requests/resident/:residentId', acessRequestController.findByResidentId);
-router.get('/access-requests/:id', acessRequestController.findById);
-router.get('/access-requests', acessRequestController.findAll);
-router.patch('/access-requests/:id/cancel', acessRequestController.cancel);
-router.patch('/access-requests/:id', acessRequestController.update);
+router.post('/access-requests',                              requireRole(['quality', 'tenant']),              acessRequestController.create);
+router.get('/access-requests/resident/:residentId',          requireRole(['operator', 'quality', 'tenant']),  acessRequestController.findByResidentId);
+router.get('/access-requests/:id',                           requireRole(['operator', 'quality', 'tenant']),  acessRequestController.findById);
+router.get('/access-requests',                               requireRole(['operator', 'quality', 'tenant']),  acessRequestController.findAll);
+router.patch('/access-requests/:id/cancel',                  requireRole(['operator', 'quality', 'tenant']),  acessRequestController.cancel);
+router.patch('/access-requests/:id',                         requireRole(['quality', 'tenant']),              acessRequestController.update);
 
 router.post('/escalations',                     requireRole(['operator', 'quality', 'tenant']), escalationController.create);
 router.get('/escalations/resident/:residentId', requireRole(['operator', 'quality', 'tenant']), escalationController.findByResidentId);

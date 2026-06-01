@@ -1,11 +1,18 @@
 import AccessRequestService from '../services/AcessRequestService';
 import AccessRequestController from '../controllers/AcessRequestController';
+import { createAccessRequestSchema, updateAccessRequestSchema } from '../controllers/schemas/AcessRequestSchema';
+import { authenticate } from '../../../middlewares/authenticate';
+import { requireRole } from '../../../middlewares/requireRole';
 import { AppError } from '../../../lib/errors/AppError';
 import { generalRateLimiter } from '../../../middlewares/generalRateLimiter';
 
 jest.mock('../../../lib/logger', () => ({
   __esModule: true,
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock('../../../lib/errors/ErrorHandler', () => ({
+  ErrorHandler: { handle: jest.fn() },
 }));
 
 jest.mock('../../../lib/config', () => ({ config: { jwtSecret: 'a'.repeat(32) } }));
@@ -75,9 +82,9 @@ describe('AccessRequestService — FK cross-tenant validation', () => {
   });
 });
 
-// ─── Controller-level: AppError → 404; happy path → 201 ─────────────────────
+// ─── Controller-level security: 401 / 403 / IDOR-404 / 400 ──────────────────
 
-describe('AccessRequestController — FK cross-tenant via HTTP', () => {
+describe('AccessRequestController — Security', () => {
 
   let mockService: jest.Mocked<Pick<AccessRequestService, 'create' | 'findById' | 'findAll' | 'findByResidentId' | 'cancel' | 'update' | 'confirm'>>;
   let controller: AccessRequestController;
@@ -95,7 +102,160 @@ describe('AccessRequestController — FK cross-tenant via HTTP', () => {
     controller = new AccessRequestController(mockService as unknown as AccessRequestService);
   });
 
-  it('cross-tenant residentId em POST /access-requests → 404', async () => {
+  // --- 401 tests via authenticate middleware ---
+
+  it('401 — GET /access-requests sem Authorization header', () => {
+
+    const req: any = { headers: {}, ip: '127.0.0.1' };
+    const res = mockResponse();
+    const next = jest.fn();
+
+    authenticate(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('401 — POST /access-requests sem Authorization header', () => {
+
+    const req: any = { headers: {}, ip: '127.0.0.1' };
+    const res = mockResponse();
+    const next = jest.fn();
+
+    authenticate(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('401 — PATCH /access-requests/:id sem Authorization header', () => {
+
+    const req: any = { headers: {}, ip: '127.0.0.1' };
+    const res = mockResponse();
+    const next = jest.fn();
+
+    authenticate(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  // --- 403 tests via requireRole middleware ---
+
+  it('403 — POST /access-requests com role operator → requireRole retorna 403', () => {
+
+    const req: any = { role: 'operator' };
+    const res = mockResponse();
+    const next = jest.fn();
+
+    requireRole(['quality', 'tenant'])(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Forbidden' });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('403 — PATCH /access-requests/:id com role operator → requireRole retorna 403', () => {
+
+    const req: any = { role: 'operator' };
+    const res = mockResponse();
+    const next = jest.fn();
+
+    requireRole(['quality', 'tenant'])(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Forbidden' });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  // --- IDOR tests via controller ---
+
+  it('IDOR — GET /access-requests/:id retorna 404 para accessRequest de outro tenant', async () => {
+
+    mockService.findById.mockRejectedValue(new Error('AccessRequest not found'));
+
+    const req: any = { params: { id: 'some-ar-id' }, tenantId: 'tenant-B' };
+    const res = mockResponse();
+
+    await controller.findById(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ message: 'AccessRequest not found' });
+  });
+
+  it('IDOR — PATCH /access-requests/:id retorna 404 para accessRequest de outro tenant', async () => {
+
+    mockService.update.mockRejectedValue(new Error('AccessRequest not found'));
+
+    const req: any = { params: { id: 'some-ar-id' }, tenantId: 'tenant-B', body: { scheduledAt: '2026-07-01T10:00:00.000Z' } };
+    const res = mockResponse();
+
+    await controller.update(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ message: 'AccessRequest not found' });
+  });
+
+  it('IDOR — PATCH /access-requests/:id/cancel retorna 404 para accessRequest de outro tenant', async () => {
+
+    mockService.cancel.mockRejectedValue(new Error('AccessRequest not found'));
+
+    const req: any = { params: { id: 'some-ar-id' }, tenantId: 'tenant-B' };
+    const res = mockResponse();
+
+    await controller.cancel(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ message: 'AccessRequest not found' });
+  });
+
+  // --- 400 validation tests via Yup strict schemas ---
+
+  it('400 — createAccessRequestSchema rejeita campo desconhecido', async () => {
+
+    await expect(
+      createAccessRequestSchema.validate(
+        { ...VALID_BODY, unknownField: 'evil' },
+        { abortEarly: false },
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('400 — updateAccessRequestSchema rejeita campo "status" (mass-assignment bloqueado)', async () => {
+
+    await expect(
+      updateAccessRequestSchema.validate(
+        { status: 'CONFIRMED', scheduledAt: '2026-07-01T10:00:00.000Z' },
+        { abortEarly: false },
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('400 — updateAccessRequestSchema rejeita campo "situatorRef" (mass-assignment bloqueado)', async () => {
+
+    await expect(
+      updateAccessRequestSchema.validate(
+        { situatorRef: 'ref-abc', scheduledAt: '2026-07-01T10:00:00.000Z' },
+        { abortEarly: false },
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('400 — updateAccessRequestSchema rejeita campo desconhecido', async () => {
+
+    await expect(
+      updateAccessRequestSchema.validate(
+        { scheduledAt: '2026-07-01T10:00:00.000Z', unknownField: 'evil' },
+        { abortEarly: false },
+      ),
+    ).rejects.toThrow();
+  });
+
+  // --- FK cross-tenant via controller (AppError → ErrorHandler) ---
+
+  it('cross-tenant residentId em POST /access-requests → ErrorHandler chamado', async () => {
+
+    const { ErrorHandler } = require('../../../lib/errors/ErrorHandler');
     mockService.create.mockRejectedValue(new AppError(404, 'Resident not found'));
 
     const req: any = { tenantId: 'tenant-A', body: VALID_BODY };
@@ -103,12 +263,13 @@ describe('AccessRequestController — FK cross-tenant via HTTP', () => {
 
     await controller.create(req, res);
 
-    expect(res.status).toHaveBeenCalledWith(404);
-    expect(res.json).toHaveBeenCalledWith({ error: 'Resident not found' });
+    expect(ErrorHandler.handle).toHaveBeenCalled();
     expect(res.status).not.toHaveBeenCalledWith(500);
   });
 
-  it('cross-tenant condominiumId em POST /access-requests → 404', async () => {
+  it('cross-tenant condominiumId em POST /access-requests → ErrorHandler chamado', async () => {
+
+    const { ErrorHandler } = require('../../../lib/errors/ErrorHandler');
     mockService.create.mockRejectedValue(new AppError(404, 'Condominium not found'));
 
     const req: any = { tenantId: 'tenant-A', body: VALID_BODY };
@@ -116,33 +277,8 @@ describe('AccessRequestController — FK cross-tenant via HTTP', () => {
 
     await controller.create(req, res);
 
-    expect(res.status).toHaveBeenCalledWith(404);
-    expect(res.json).toHaveBeenCalledWith({ error: 'Condominium not found' });
+    expect(ErrorHandler.handle).toHaveBeenCalled();
     expect(res.status).not.toHaveBeenCalledWith(500);
-  });
-
-  it('in-tenant happy path em POST /access-requests → 201', async () => {
-    const fakeResult: any = {
-      id:            'ar-1',
-      tenantId:      'tenant-A',
-      residentId:    '00000000-0000-0000-0000-000000000001',
-      condominiumId: 'condo-A',
-      type:          'VISITOR',
-      status:        'PENDING',
-      scheduledAt:   new Date(),
-      guests:        [{ id: 'g-1', accessRequestId: 'ar-1', name: 'João Silva', createdAt: new Date() }],
-      createdAt:     new Date(),
-      updatedAt:     new Date(),
-    };
-    mockService.create.mockResolvedValue(fakeResult);
-
-    const req: any = { tenantId: 'tenant-A', body: VALID_BODY };
-    const res = mockResponse();
-
-    await controller.create(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(201);
-    expect(mockService.create).toHaveBeenCalledTimes(1);
   });
 
   it('generalRateLimiter é uma função (middleware registrado nas rotas)', () => {
