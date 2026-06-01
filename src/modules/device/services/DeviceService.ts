@@ -1,9 +1,13 @@
 import { CreateDeviceDTO, Device, DeviceStatus, UpdateDeviceDTO } from '../models/Device';
 import { IDeviceRepository } from '../repositories/IDeviceRepository';
+import { TenantReferenceValidator } from '../../../shared/validation/TenantReferenceValidator';
 
 class DeviceService {
 
-    constructor(private repository: IDeviceRepository) { }
+    constructor(
+        private repository: IDeviceRepository,
+        private referenceValidator: TenantReferenceValidator,
+    ) { }
 
     async create(data: CreateDeviceDTO): Promise<Device> {
 
@@ -12,6 +16,11 @@ class DeviceService {
         if (existingSerial) {
             throw new Error('Serial number already exists for this tenant.');
         }
+
+        await this.referenceValidator.assertReferences(
+            { residentId: data.residentId, apartmentId: data.apartmentId, condominiumId: data.condominiumId },
+            data.tenantId,
+        );
 
         const requestedAt = new Date();
         const estimatedDeliveryAt = new Date(requestedAt);
@@ -58,6 +67,11 @@ class DeviceService {
         if (!existing) {
             throw new Error('Device not found');
         }
+
+        await this.referenceValidator.assertReferences(
+            { residentId: data.residentId, apartmentId: data.apartmentId },
+            tenantId,
+        );
 
         return this.repository.update(id, tenantId,data);
     }

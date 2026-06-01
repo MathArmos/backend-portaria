@@ -20,10 +20,12 @@ const BASE_DTO = {
     deliverySLADays: 3,
 };
 
+const noopValidator = { assertReferences: jest.fn().mockResolvedValue(undefined) };
+
 function makeService() {
 
     const repo = new InMemoryDeviceRepository();
-    const service = new DeviceService(repo);
+    const service = new DeviceService(repo, noopValidator as any);
 
     return { service, repo };
 }

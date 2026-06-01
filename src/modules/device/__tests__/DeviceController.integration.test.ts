@@ -33,10 +33,12 @@ const mockResponse = () => {
     return res;
 };
 
+const noopValidator = { assertReferences: jest.fn().mockResolvedValue(undefined) };
+
 function makeController() {
 
     const repo       = new InMemoryDeviceRepository();
-    const service    = new DeviceService(repo);
+    const service    = new DeviceService(repo, noopValidator as any);
     const controller = new DeviceController(service);
 
     return { controller, repo, service };

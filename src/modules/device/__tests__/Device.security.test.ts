@@ -1,5 +1,6 @@
 import DeviceController from '../controllers/DeviceController';
 import DeviceService from '../services/DeviceService';
+import { AppError } from '../../../lib/errors/AppError';
 import { authenticate } from '../../../middlewares/authenticate';
 import { requireRole } from '../../../middlewares/requireRole';
 import { generalRateLimiter } from '../../../middlewares/generalRateLimiter';
@@ -180,5 +181,85 @@ describe('DeviceController — Security', () => {
   it('generalRateLimiter é uma função (middleware registrado nas rotas)', () => {
 
     expect(typeof generalRateLimiter).toBe('function');
+  });
+});
+
+// ─── Service-level: FK cross-tenant → repo never called ─────────────────────
+
+describe('DeviceService — FK cross-tenant validation', () => {
+
+  const BASE_CREATE = {
+    tenantId:        'tenant-A',
+    condominiumId:   'condo-A',
+    apartmentId:     'apt-A',
+    residentId:      'res-A',
+    serial:          'SN-T5',
+    type:            'TAG' as const,
+    deliverySLADays: 3,
+  };
+
+  let mockRepo: { create: jest.Mock; findBySerial: jest.Mock; findById: jest.Mock; update: jest.Mock };
+  let mockValidator: { assertReferences: jest.Mock };
+  let service: DeviceService;
+
+  beforeEach(() => {
+    mockRepo = {
+      create:        jest.fn(),
+      findBySerial:  jest.fn().mockResolvedValue(null),
+      findById:      jest.fn(),
+      update:        jest.fn(),
+    };
+    mockValidator = { assertReferences: jest.fn() };
+    service = new DeviceService(mockRepo as any, mockValidator as any);
+  });
+
+  // --- create ---
+
+  it('create: cross-tenant residentId → AppError 404, repository.create não chamado', async () => {
+    mockValidator.assertReferences.mockRejectedValue(new AppError(404, 'Resident not found'));
+
+    await expect(service.create(BASE_CREATE)).rejects.toBeInstanceOf(AppError);
+
+    expect(mockRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('create: cross-tenant condominiumId → AppError 404, repository.create não chamado', async () => {
+    mockValidator.assertReferences.mockRejectedValue(new AppError(404, 'Condominium not found'));
+
+    await expect(service.create({ ...BASE_CREATE, condominiumId: 'condo-foreign' })).rejects.toBeInstanceOf(AppError);
+
+    expect(mockRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('create: cross-tenant apartmentId → AppError 404, repository.create não chamado', async () => {
+    mockValidator.assertReferences.mockRejectedValue(new AppError(404, 'Apartment not found'));
+
+    await expect(service.create({ ...BASE_CREATE, apartmentId: 'apt-foreign' })).rejects.toBeInstanceOf(AppError);
+
+    expect(mockRepo.create).not.toHaveBeenCalled();
+  });
+
+  // --- update ---
+
+  it('update: cross-tenant residentId → AppError 404, repository.update não chamado', async () => {
+    mockRepo.findById.mockResolvedValue({ id: 'dev-1', tenantId: 'tenant-A' });
+    mockValidator.assertReferences.mockRejectedValue(new AppError(404, 'Resident not found'));
+
+    await expect(
+      service.update('dev-1', 'tenant-A', { residentId: 'res-foreign' }),
+    ).rejects.toBeInstanceOf(AppError);
+
+    expect(mockRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('update: cross-tenant apartmentId → AppError 404, repository.update não chamado', async () => {
+    mockRepo.findById.mockResolvedValue({ id: 'dev-1', tenantId: 'tenant-A' });
+    mockValidator.assertReferences.mockRejectedValue(new AppError(404, 'Apartment not found'));
+
+    await expect(
+      service.update('dev-1', 'tenant-A', { apartmentId: 'apt-foreign' }),
+    ).rejects.toBeInstanceOf(AppError);
+
+    expect(mockRepo.update).not.toHaveBeenCalled();
   });
 });
