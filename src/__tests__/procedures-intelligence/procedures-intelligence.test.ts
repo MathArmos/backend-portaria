@@ -1,6 +1,7 @@
 import SystemPromptBuilder from '../../modules/agent/prompt/services/SystemPromptBuilder';
 import CondominiumRulesService from '../../modules/condominium/services/CondominiumRulesService';
 import InMemoryCondominiumRulesRepository from '../../modules/condominium/repositories/in-memory/InMemoryCondominiumRulesRepository';
+import InMemoryCondominiumRepository from '../../modules/condominium/repositories/in-memory/InMemoryCondominiumRepository';
 
 jest.mock('../../lib/logger', () => ({
     __esModule: true,
@@ -72,9 +73,9 @@ async function buildEdgePrompt(
         realEstateAgentHours: overrides.realEstateAgentHours ?? null,
     });
 
-    const service = new CondominiumRulesService(repo);
+    const service = new CondominiumRulesService(repo, new InMemoryCondominiumRepository());
     const procedures = await service.buildProceduresForPrompt(TENANT_ID, condId);
-    const rules = await repo.findByCondominiumId(condId);
+    const rules = await repo.findByCondominiumId(condId, TENANT_ID);
 
     return builder.build(mockResident, mockCondominium, rules, procedures);
 }
@@ -105,11 +106,11 @@ describe('Bateria de Perguntas-Chave — Procedures Intelligence (D6.a)', () => 
             realEstateAgentHours: { start: '08:00', end: '18:00' },
         });
 
-        const service = new CondominiumRulesService(repo);
+        const service = new CondominiumRulesService(repo, new InMemoryCondominiumRepository());
         builder = new SystemPromptBuilder();
 
         const procedures = await service.buildProceduresForPrompt(TENANT_ID, COND_ID);
-        const rules = await repo.findByCondominiumId(COND_ID);
+        const rules = await repo.findByCondominiumId(COND_ID, TENANT_ID);
 
         systemPrompt = builder.build(mockResident, mockCondominium, rules, procedures);
     });

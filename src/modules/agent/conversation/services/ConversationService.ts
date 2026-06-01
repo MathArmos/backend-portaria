@@ -136,7 +136,7 @@ class ConversationService {
     // 2. Resolve condominium
     const resolvedCondominiumId = resident?.condominiumId ?? activeSyndics[0]?.condominiumId ?? '';
 
-    const condominium = await this.condominiumService.findById(resolvedCondominiumId);
+    const condominium = await this.condominiumService.findById(resolvedCondominiumId, tenantId);
 
     // 3. Find or create session (any non-CLOSED status)
     let session = await this.sessionService.findOpenByPhone(tenantId, job.from);
@@ -226,7 +226,7 @@ class ConversationService {
     let rules: CondominiumRules | null = null;
 
     try {
-      rules = await this.condominiumRulesService.findByCondominiumId(resolvedCondominiumId);
+      rules = await this.condominiumRulesService.findByCondominiumId(resolvedCondominiumId, tenantId);
     } catch {
       // Rules not configured — proceed without them
     }

@@ -28,10 +28,10 @@ export class TenantReferenceValidator {
     }
   }
 
-  // findById(id) is NOT tenant-scoped → fetch then compare .tenantId
+  // findById(id, tenantId) IS tenant-scoped (FIX-05) → null-check only
   async assertCondominium(condominiumId: string, tenantId: string): Promise<void> {
-    const condominium = await this.condominiumRepository.findById(condominiumId);
-    if (!condominium || condominium.tenantId !== tenantId) {
+    const condominium = await this.condominiumRepository.findById(condominiumId, tenantId);
+    if (!condominium) {
       throw new AppError(404, 'Condominium not found');
     }
   }

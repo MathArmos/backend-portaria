@@ -156,7 +156,7 @@ class OccurrenceService implements IOccurrenceGateway {
       throw new Error('Occurrence must be OPEN or IN_PROGRESS to execute block');
     }
 
-    const condominium = await this.condominiumRepository.findById(occurrence.condominiumId);
+    const condominium = await this.condominiumRepository.findById(occurrence.condominiumId, tenantId);
 
     if (!condominium?.situatorAccountId) {
       throw new Error('Condominium does not have a Situator account configured');

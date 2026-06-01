@@ -86,7 +86,8 @@ describe('TenantReferenceValidator', () => {
     });
 
     it('throws AppError(404) when condominium belongs to another tenant', async () => {
-      const findById = jest.fn().mockResolvedValue(makeCondominium(TENANT_B));
+      // tenant-scoped findById returns null when condominiumId belongs to a different tenant
+      const findById = jest.fn().mockResolvedValue(null);
       const { residentRepo, condominiumRepo, apartmentRepo, sessionRepo } = makeRepos({ condominiumFindById: findById });
       const validator = new TenantReferenceValidator(residentRepo, condominiumRepo, apartmentRepo, sessionRepo);
 
@@ -174,7 +175,7 @@ describe('TenantReferenceValidator', () => {
 
       await validator.assertReferences({ condominiumId: 'cond-1', residentId: null }, TENANT_A);
 
-      expect(condominiumFindById).toHaveBeenCalledWith('cond-1');
+      expect(condominiumFindById).toHaveBeenCalledWith('cond-1', TENANT_A);
       expect(residentFindById).not.toHaveBeenCalled();
     });
 
@@ -195,7 +196,7 @@ describe('TenantReferenceValidator', () => {
         ),
       ).resolves.toBeUndefined();
 
-      expect(condominiumFindById).toHaveBeenCalledWith('cond-1');
+      expect(condominiumFindById).toHaveBeenCalledWith('cond-1', TENANT_A);
       expect(apartmentFindById).toHaveBeenCalledWith('apt-1', TENANT_A);
       expect(residentFindById).toHaveBeenCalledWith('res-1', TENANT_A);
       expect(sessionFindById).toHaveBeenCalledWith('sess-1', TENANT_A);

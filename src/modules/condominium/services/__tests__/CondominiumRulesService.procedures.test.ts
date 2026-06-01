@@ -44,7 +44,8 @@ const BASE_RULES_DTO = {
 
 function makeService() {
   const rulesRepo = new InMemoryCondominiumRulesRepository();
-  const service = new CondominiumRulesService(rulesRepo);
+  const condoRepo = new InMemoryCondominiumRepository();
+  const service = new CondominiumRulesService(rulesRepo, condoRepo);
 
   return { service, rulesRepo };
 }
@@ -314,14 +315,14 @@ describe('buildProceduresForPrompt — tenant isolation (PROD-TEN-02, PROD-TEN-0
     tenantAId = seed.tenantA.id;
     tenantBId = seed.tenantB.id;
 
-    service = new CondominiumRulesService(rulesRepo);
+    service = new CondominiumRulesService(rulesRepo, condominiumRepo);
   });
 
   describe('[PROD-TEN-02] condoA scope must not leak condoB data', () => {
 
     it('findByCondominiumId(condoA.id) returns condoA rules with faqContent FAQ_A', async () => {
 
-      const rules = await rulesRepo.findByCondominiumId(condoAId);
+      const rules = await rulesRepo.findByCondominiumId(condoAId, tenantAId);
 
       expect(rules).not.toBeNull();
       expect(rules!.faqContent).toBe('FAQ_A');
@@ -331,7 +332,7 @@ describe('buildProceduresForPrompt — tenant isolation (PROD-TEN-02, PROD-TEN-0
 
     it('findByCondominiumId(condoB.id) returns condoB rules with faqContent FAQ_B', async () => {
 
-      const rules = await rulesRepo.findByCondominiumId(condoBId);
+      const rules = await rulesRepo.findByCondominiumId(condoBId, tenantBId);
 
       expect(rules).not.toBeNull();
       expect(rules!.faqContent).toBe('FAQ_B');
@@ -377,14 +378,14 @@ describe('buildProceduresForPrompt — tenant isolation (PROD-TEN-02, PROD-TEN-0
 
     it('findByCondominiumId(null as any) returns null — no cross-tenant data', async () => {
 
-      const result = await rulesRepo.findByCondominiumId(null as any);
+      const result = await rulesRepo.findByCondominiumId(null as any, tenantAId);
 
       expect(result).toBeNull();
     });
 
     it('findByCondominiumId(undefined as any) returns null — no cross-tenant data', async () => {
 
-      const result = await rulesRepo.findByCondominiumId(undefined as any);
+      const result = await rulesRepo.findByCondominiumId(undefined as any, tenantAId);
 
       expect(result).toBeNull();
     });

@@ -23,9 +23,9 @@ export class PrismaCondominiumRepository implements ICondominiumRepository {
         await this.prisma.condominium.delete({ where: { id } });
     }
 
-    async findById(id: string): Promise<Condominium | null> {
+    async findById(id: string, tenantId: string): Promise<Condominium | null> {
 
-        return this.prisma.condominium.findUnique({ where: { id } }) as unknown as Condominium | null;
+        return this.prisma.condominium.findFirst({ where: { id, tenantId } }) as unknown as Condominium | null;
     }
 
     async findByTenantId(tenantId: string): Promise<Condominium[]> {

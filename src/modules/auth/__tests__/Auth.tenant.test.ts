@@ -142,13 +142,13 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
   // ── PROD-TEN-05-b ────────────────────────────────────────────────────────
 
   /**
-   * SPEC_DEVIATION — PROD-TEN-05-b
-   * CondominiumService.findById does NOT filter by tenantId — cross-tenant
-   * data leaks through.  Documented as a known gap pending a future fix.
+   * FIX-05 applied — PROD-TEN-05-b
+   * CondominiumService.findById now filters by tenantId (tenant-scoped).
+   * Cross-tenant requests correctly return 404.
    */
   describe('[PROD-TEN-05-b] operatorA (tenantA) requests condoB resource by ID', () => {
 
-    it('SPEC_DEVIATION: currently returns 200 with tenantB data (MUST be 404 after fix)', async () => {
+    it('returns 404 — tenant-scoped findById blocks cross-tenant access (FIX-05)', async () => {
       const req: any = {
         headers: { authorization: `Bearer ${signToken({ tenantId: seed.tenantA.id, role: 'tenant' })}` },
         params:  { id: seed.condoB.id },
@@ -161,7 +161,7 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
 
       await condoController.findById(req, res);
 
-      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.status).toHaveBeenCalledWith(404);
     });
   });
 

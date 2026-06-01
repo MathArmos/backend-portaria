@@ -1,4 +1,5 @@
 import { ICondominiumRulesRepository } from "../repositories/ICondominiumRules"
+import { ICondominiumRepository } from "../repositories/ICondominium"
 import { CondominiumRules, CreateCondominiumRulesDTO, UpdateCondominiumRulesDTO } from "../models/CondominiumRules"
 import { SituatorCondominiumProcedures } from "../models/CondominiumProcedures"
 
@@ -14,13 +15,22 @@ export const DEFAULT_PROCEDURES: SituatorCondominiumProcedures = {
 
 class CondominiumRulesService {
 
-    constructor(private repository: ICondominiumRulesRepository) {
+    constructor(
+        private repository: ICondominiumRulesRepository,
+        private condominiumRepository: ICondominiumRepository,
+    ) {
 
     }
 
     async create(data: CreateCondominiumRulesDTO): Promise<CondominiumRules> {
 
-        const existingCondominium = await this.repository.findByCondominiumId(data.condominiumId);
+        const condo = await this.condominiumRepository.findById(data.condominiumId, data.tenantId);
+
+        if (!condo) {
+            throw new Error('Condominium not found');
+        }
+
+        const existingCondominium = await this.repository.findByCondominiumId(data.condominiumId, data.tenantId);
 
         if (existingCondominium) {
             throw new Error('Rules already exist for this condominium');
@@ -31,9 +41,9 @@ class CondominiumRulesService {
         return condominium;
     }
 
-    async update(condominiumId: string, data: UpdateCondominiumRulesDTO): Promise<CondominiumRules> {
+    async update(condominiumId: string, tenantId: string, data: UpdateCondominiumRulesDTO): Promise<CondominiumRules> {
 
-        const existing = await this.repository.findByCondominiumId(condominiumId);
+        const existing = await this.repository.findByCondominiumId(condominiumId, tenantId);
 
         if (!existing) {
             throw new Error('Condominium rules not found');
@@ -42,9 +52,9 @@ class CondominiumRulesService {
         return this.repository.update(existing.id, data);
     }
 
-    async delete(condominiumId: string): Promise<void> {
+    async delete(condominiumId: string, tenantId: string): Promise<void> {
 
-        const existing = await this.repository.findByCondominiumId(condominiumId);
+        const existing = await this.repository.findByCondominiumId(condominiumId, tenantId);
 
         if (!existing) {
             throw new Error('Condominium rules not found');
@@ -53,23 +63,23 @@ class CondominiumRulesService {
         return this.repository.delete(existing.id);
     }
 
-    async findByCondominiumId(condominiumId: string): Promise<CondominiumRules> {
+    async findByCondominiumId(condominiumId: string, tenantId: string): Promise<CondominiumRules> {
 
-        const existing = await this.repository.findByCondominiumId(condominiumId);
+        const existing = await this.repository.findByCondominiumId(condominiumId, tenantId);
 
         if (!existing) {
-            throw new Error('Condominium not found');
+            throw new Error('Condominium rules not found');
         }
 
         return existing;
     }
 
     async buildProceduresForPrompt(
-        _tenantId: string,
+        tenantId: string,
         condominiumId: string,
     ): Promise<SituatorCondominiumProcedures> {
 
-        const rules = await this.repository.findByCondominiumId(condominiumId);
+        const rules = await this.repository.findByCondominiumId(condominiumId, tenantId);
 
         const isHoursShape = (v: unknown): v is { start: string; end: string } =>
             typeof v === 'object' && v !== null && 'start' in v && 'end' in v;

@@ -38,8 +38,8 @@ class InMemoryCondominiumRulesRepository implements ICondominiumRulesRepository 
         this.storage = this.storage.filter((item) => item.id !== id);
     }
 
-    async findByCondominiumId(condominiumId: string): Promise<CondominiumRules | null> {
-        return this.storage.find((item) => item.condominiumId === condominiumId) || null;
+    async findByCondominiumId(condominiumId: string, tenantId: string): Promise<CondominiumRules | null> {
+        return this.storage.find((item) => item.condominiumId === condominiumId && item.tenantId === tenantId) || null;
     }
 }
 

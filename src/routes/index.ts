@@ -57,16 +57,16 @@ router.get('/apartments/:id',                           requireRole(['operator',
 router.patch('/apartments/:id',                         requireRole(['quality', 'tenant']),                  apartmentController.update);
 router.delete('/apartments/:id',                        requireRole(['quality', 'tenant']),                  apartmentController.softDelete);
 
-router.post('/condominiums', condominiumController.create);
-router.get('/condominiums', condominiumController.findAll);
-router.get('/condominiums/:id', condominiumController.findById);
-router.put('/condominiums/:id', condominiumController.update);
-router.delete('/condominiums/:id', condominiumController.delete);
+router.post('/condominiums',      requireRole(['quality', 'tenant']),              condominiumController.create);
+router.get('/condominiums',       requireRole(['operator', 'quality', 'tenant']),  condominiumController.findAll);
+router.get('/condominiums/:id',   requireRole(['operator', 'quality', 'tenant']),  condominiumController.findById);
+router.put('/condominiums/:id',   requireRole(['quality', 'tenant']),              condominiumController.update);
+router.delete('/condominiums/:id', requireRole(['quality', 'tenant']),             condominiumController.delete);
 
-router.post('/condominium-rules', condominiumRulesController.create);
-router.get('/condominium-rules/:condominiumId', condominiumRulesController.findByCondominiumId);
-router.put('/condominium-rules/:condominiumId', condominiumRulesController.update);
-router.delete('/condominium-rules/:condominiumId', condominiumRulesController.delete);
+router.post('/condominium-rules',                requireRole(['quality', 'tenant']),              condominiumRulesController.create);
+router.get('/condominium-rules/:condominiumId',  requireRole(['operator', 'quality', 'tenant']),  condominiumRulesController.findByCondominiumId);
+router.put('/condominium-rules/:condominiumId',  requireRole(['quality', 'tenant']),              condominiumRulesController.update);
+router.delete('/condominium-rules/:condominiumId', requireRole(['quality', 'tenant']),            condominiumRulesController.delete);
 
 router.post('/residents',                            requireRole(['quality', 'tenant']),              residentController.create);
 router.get('/residents/condominium/:condominiumId',  requireRole(['operator', 'quality', 'tenant']),  residentController.findByCondominiumId);

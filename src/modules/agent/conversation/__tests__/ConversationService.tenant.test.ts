@@ -67,7 +67,7 @@ function buildConversationService(overrides: Record<string, any> = {}) {
 
   const residentService = new ResidentService(residentRepo, apartmentRepo);
   const condominiumService = new CondominiumService(condoRepo);
-  const condominiumRulesService = new CondominiumRulesService(rulesRepo);
+  const condominiumRulesService = new CondominiumRulesService(rulesRepo, condoRepo);
   const sessionService = new SessionService(sessionRepo);
 
   // Real SystemPromptBuilder — NOT mocked
@@ -260,7 +260,7 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
   // CURRENT (insecure) behavior: the prompt contains tenantB's FAQ_B even though
   // TENANT_ID is tenantA.
   // -------------------------------------------------------------------------
-  it('[PROD-TEN-04-c] cross-tenant leak: leaked residentB → prompt contains tenantB FAQ (SPEC_DEVIATION: no guard in ConversationService)', async () => {
+  it('[PROD-TEN-04-c] cross-tenant condominium access blocked by FIX-05 — tenant-scoped findById prevents FAQ leak', async () => {
 
     const { repos } = buildConversationService();
     const seed = await seedTwoTenants(repos);
@@ -273,7 +273,7 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
 
     // Use real CondominiumService and CondominiumRulesService backed by the same repos
     const condominiumService = new CondominiumService(repos.condominiumRepo);
-    const condominiumRulesService = new CondominiumRulesService(repos.rulesRepo);
+    const condominiumRulesService = new CondominiumRulesService(repos.rulesRepo, repos.condominiumRepo);
     const sessionService = new SessionService(repos.sessionRepo);
     const systemPromptBuilder = new SystemPromptBuilder();
 
@@ -329,26 +329,21 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
     // TENANT_ID is tenantA — but the leaky residentService returns residentB
     process.env.TENANT_ID = seed.tenantA.id;
 
+    let thrown: Error | undefined;
+
     try {
       await leakyService.processMessage(makeJob(seed.residentA.phone));
+    } catch (err: any) {
+      thrown = err;
     } finally {
       delete process.env.TENANT_ID;
       leakyBuildSpy.mockRestore();
     }
 
-    // SPEC_DEVIATION: ConversationService has NO guard to verify that
-    // resident.tenantId matches the active tenantId. When a cross-tenant
-    // resident is returned by the repository, the service blindly uses
-    // resident.condominiumId (which belongs to tenantB), fetches tenantB's
-    // CondominiumRules, and injects FAQ_B into the prompt.
-    //
-    // Current (insecure) behavior — the prompt leaks FAQ_B:
-    expect(leakyCaptured.prompt).toContain('FAQ_B');
-    // And correctly does NOT contain FAQ_A (since condoA rules were never fetched):
-    expect(leakyCaptured.prompt).not.toContain('FAQ_A');
-
-    // Recommendation: ConversationService should assert
-    //   resident.tenantId === tenantId
-    // immediately after findByPhone returns, and reject/log if they differ.
+    // FIX-05: tenant-scoped findById returns null for condoB when queried with tenantA.
+    // ConversationService throws 'Condominium not found' — the cross-tenant lookup is blocked.
+    expect(thrown?.message).toBe('Condominium not found');
+    // FAQ_B is NOT leaked — the prompt was never built with cross-tenant data:
+    expect(leakyCaptured.prompt).not.toContain('FAQ_B');
   });
 });

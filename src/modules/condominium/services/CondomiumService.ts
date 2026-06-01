@@ -25,9 +25,9 @@ class CondominiumService {
         return condominium;
     }
 
-    async update(id: string, data: UpdateCondominiumRequestDTO): Promise<Condominium> {
+    async update(id: string, tenantId: string, data: UpdateCondominiumRequestDTO): Promise<Condominium> {
 
-        const existing = await this.repository.findById(id);
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) {
             throw new Error('Condominium not found');
@@ -43,9 +43,9 @@ class CondominiumService {
         return this.repository.update(id, repoData);
     }
 
-    async delete(id: string): Promise<void> {
+    async delete(id: string, tenantId: string): Promise<void> {
 
-        const existing = await this.repository.findById(id);
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) {
             throw new Error('Condominium not found');
@@ -54,9 +54,9 @@ class CondominiumService {
         return this.repository.delete(id);
     }
 
-    async findById(id: string): Promise<Condominium> {
+    async findById(id: string, tenantId: string): Promise<Condominium> {
 
-        const condominium = await this.repository.findById(id);
+        const condominium = await this.repository.findById(id, tenantId);
 
         if (!condominium) {
             throw new Error('Condominium not found');
@@ -73,7 +73,6 @@ class CondominiumService {
 }
 
 export default CondominiumService;
-
 
 
 

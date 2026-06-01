@@ -10,7 +10,7 @@ export const createCondominiumRulesSchema = object({
     faqContent: string().nullable().optional(),
     serviceProviderHours: object().nullable().optional(),
     realEstateAgentHours: object().nullable().optional(),
-});
+}).strict(true).noUnknown(true);
 
 export const updateCondominiumRulesSchema = object({
     requiresVisitorDocument: boolean().optional(),
@@ -21,4 +21,4 @@ export const updateCondominiumRulesSchema = object({
     faqContent: string().nullable().optional(),
     serviceProviderHours: object().nullable().optional(),
     realEstateAgentHours: object().nullable().optional(),
-});
+}).strict(true).noUnknown(true);

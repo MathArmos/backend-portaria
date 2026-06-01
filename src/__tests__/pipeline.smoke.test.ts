@@ -204,7 +204,7 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
   // Domain services (real)
   const residentService = new ResidentService(residentRepo, apartmentRepo);
   const condominiumService = new CondominiumService(condominiumRepo);
-  const condominiumRulesService = new CondominiumRulesService(rulesRepo);
+  const condominiumRulesService = new CondominiumRulesService(rulesRepo, condominiumRepo);
   const sessionService = new SessionService(sessionRepo);
   const messageService = new MessageService(messageRepo);
   const frequentVisitorService = new FrequentVisitorService(frequentVisitorRepo);
