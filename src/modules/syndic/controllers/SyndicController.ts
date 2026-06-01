@@ -3,6 +3,8 @@ import { createSyndicSchema, updateSyndicSchema } from './schemas/SyndicSchema';
 import SyndicService from '../services/SyndicService';
 import { CreateSyndicDTO, UpdateSyndicDTO } from '../models/Syndic';
 import { AuthenticatedRequest } from '../../../middlewares/authenticate';
+import { AppError } from '../../../lib/errors/AppError';
+import { ErrorHandler } from '../../../lib/errors/ErrorHandler';
 
 class SyndicController {
 
@@ -29,6 +31,11 @@ class SyndicController {
 
             if (err.name === 'ValidationError') {
                 return res.status(400).json({ message: err.message });
+            }
+
+            if (err instanceof AppError) {
+                ErrorHandler.handle(err, res);
+                return res;
             }
 
             return res.status(500).json({ message: err.message });
@@ -88,6 +95,11 @@ class SyndicController {
 
             if (err.message === 'Syndic not found') {
                 return res.status(404).json({ message: err.message });
+            }
+
+            if (err instanceof AppError) {
+                ErrorHandler.handle(err, res);
+                return res;
             }
 
             return res.status(500).json({ message: err.message });

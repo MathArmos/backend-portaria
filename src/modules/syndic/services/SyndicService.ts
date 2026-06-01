@@ -1,11 +1,20 @@
 import { Syndic, CreateSyndicDTO, UpdateSyndicDTO } from '../models/Syndic';
 import { ISyndicRepository } from '../repositories/ISyndicRepository';
+import { TenantReferenceValidator } from '../../../shared/validation/TenantReferenceValidator';
 
 class SyndicService {
 
-    constructor(private repository: ISyndicRepository) {}
+    constructor(
+        private repository: ISyndicRepository,
+        private referenceValidator: TenantReferenceValidator,
+    ) {}
 
     async create(data: CreateSyndicDTO): Promise<Syndic> {
+
+        await this.referenceValidator.assertReferences(
+            { condominiumId: data.condominiumId, residentId: data.residentId },
+            data.tenantId,
+        );
 
         return this.repository.create(data);
     }
@@ -38,6 +47,11 @@ class SyndicService {
     async update(id: string, tenantId: string, data: UpdateSyndicDTO): Promise<Syndic> {
 
         await this.findById(id, tenantId);
+
+        await this.referenceValidator.assertReferences(
+            { residentId: data.residentId },
+            tenantId,
+        );
 
         return this.repository.update(id, data);
     }
