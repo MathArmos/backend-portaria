@@ -197,7 +197,7 @@ describe('TenantReferenceValidator', () => {
 
       expect(condominiumFindById).toHaveBeenCalledWith('cond-1');
       expect(apartmentFindById).toHaveBeenCalledWith('apt-1', TENANT_A);
-      expect(residentFindById).toHaveBeenCalledWith('res-1');
+      expect(residentFindById).toHaveBeenCalledWith('res-1', TENANT_A);
       expect(sessionFindById).toHaveBeenCalledWith('sess-1', TENANT_A);
     });
   });

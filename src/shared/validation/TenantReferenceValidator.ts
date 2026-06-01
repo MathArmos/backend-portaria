@@ -20,9 +20,9 @@ export class TenantReferenceValidator {
     private sessionRepository: ISessionRepository,
   ) {}
 
-  // findById(id) is NOT tenant-scoped → fetch then compare .tenantId
+  // findById(id, tenantId) IS tenant-scoped (FIX-05) → defensive .tenantId compare retained
   async assertResident(residentId: string, tenantId: string): Promise<void> {
-    const resident = await this.residentRepository.findById(residentId);
+    const resident = await this.residentRepository.findById(residentId, tenantId);
     if (!resident || resident.tenantId !== tenantId) {
       throw new AppError(404, 'Resident not found');
     }

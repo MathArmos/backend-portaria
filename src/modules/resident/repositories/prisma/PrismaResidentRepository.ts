@@ -23,9 +23,9 @@ export class PrismaResidentRepository implements IResidentRepository {
         await this.prisma.resident.delete({ where: { id } });
     }
 
-    async findById(id: string): Promise<Resident | null> {
+    async findById(id: string, tenantId: string): Promise<Resident | null> {
 
-        return this.prisma.resident.findUnique({ where: { id } });
+        return this.prisma.resident.findFirst({ where: { id, tenantId } });
     }
 
     async findByPhone(tenantId: string, phone: string): Promise<Resident | null> {

@@ -68,12 +68,12 @@ router.get('/condominium-rules/:condominiumId', condominiumRulesController.findB
 router.put('/condominium-rules/:condominiumId', condominiumRulesController.update);
 router.delete('/condominium-rules/:condominiumId', condominiumRulesController.delete);
 
-router.post('/residents', residentController.create);
-router.get('/residents/condominium/:condominiumId', residentController.findByCondominiumId);
-router.get('/residents/phone/:phone', residentController.findByPhone);
-router.get('/residents/:id', residentController.findById);
-router.put('/residents/:id', residentController.update);
-router.delete('/residents/:id', residentController.delete);
+router.post('/residents',                            requireRole(['quality', 'tenant']),              residentController.create);
+router.get('/residents/condominium/:condominiumId',  requireRole(['operator', 'quality', 'tenant']),  residentController.findByCondominiumId);
+router.get('/residents/phone/:phone',                requireRole(['operator', 'quality', 'tenant']),  residentController.findByPhone);
+router.get('/residents/:id',                         requireRole(['operator', 'quality', 'tenant']),  residentController.findById);
+router.put('/residents/:id',                         requireRole(['quality', 'tenant']),              residentController.update);
+router.delete('/residents/:id',                      requireRole(['quality', 'tenant']),              residentController.delete);
 
 router.post('/access-requests', acessRequestController.create);
 router.get('/access-requests/resident/:residentId', acessRequestController.findByResidentId);

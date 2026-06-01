@@ -19,8 +19,8 @@ class ResidentService {
         return this.repository.create({ ...data, phone: normalizedPhone });
     }
 
-    async update(id: string, data: UpdateResidentDTO) {
-        const existing = await this.repository.findById(id);
+    async update(id: string, tenantId: string, data: UpdateResidentDTO) {
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) throw new Error("Resident not found");
 
@@ -38,16 +38,16 @@ class ResidentService {
         return this.repository.update(id, data);
     }
 
-    async delete(id: string): Promise<void> {
-        const existing = await this.repository.findById(id);
+    async delete(id: string, tenantId: string): Promise<void> {
+        const existing = await this.repository.findById(id, tenantId);
 
         if (!existing) throw new Error("Resident not found");
 
         await this.repository.delete(id);
     }
 
-    async findById(id: string): Promise<Resident> {
-        const resident = await this.repository.findById(id);
+    async findById(id: string, tenantId: string): Promise<Resident> {
+        const resident = await this.repository.findById(id, tenantId);
 
         if (!resident) throw new Error("Resident not found");
 

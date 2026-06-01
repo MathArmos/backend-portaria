@@ -31,8 +31,8 @@ class InMemoryResidentRepository implements IResidentRepository {
         this.storage[index] = { ...this.storage[index], active: false, updatedAt: new Date() };
     }
 
-    async findById(id: string): Promise<Resident | null> {
-        return this.storage.find((item) => item.id === id) || null;
+    async findById(id: string, tenantId: string): Promise<Resident | null> {
+        return this.storage.find((item) => item.id === id && item.tenantId === tenantId) || null;
     }
 
     async findByPhone(tenantId: string, phone: string): Promise<Resident | null> {

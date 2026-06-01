@@ -3,6 +3,8 @@ import { createResidentSchema, updateResidentSchema } from "./schemas/residentSc
 import ResidentService from "../services/ResidentService";
 import { CreateResidentDTO, UpdateResidentDTO } from "../models/Resident";
 import { AuthenticatedRequest } from "../../../middlewares/authenticate";
+import logger from "../../../lib/logger";
+import { ErrorHandler } from "../../../lib/errors/ErrorHandler";
 
 class ResidentController {
 
@@ -11,7 +13,7 @@ class ResidentController {
     create = async (req: Request, res: Response): Promise<Response> => {
         try {
             const { tenantId } = req as AuthenticatedRequest;
-            const validated = await createResidentSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
+            const validated = await createResidentSchema.validate(req.body, { abortEarly: false, stripUnknown: false });
             const data = { ...validated, tenantId } as CreateResidentDTO;
             const resident = await this.service.create(data);
 
@@ -26,23 +28,34 @@ class ResidentController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'resident_unexpected_error', message: err.message }, 'Unexpected error in ResidentController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
     findById = async (req: Request, res: Response): Promise<Response> => {
         try {
             const { id } = req.params as { id: string };
-            const resident = await this.service.findById(id);
+            const { tenantId } = req as AuthenticatedRequest;
+            const resident = await this.service.findById(id, tenantId);
 
             return res.status(200).json(resident);
 
         } catch (err: any) {
             if (err.message === "Resident not found") {
+                logger.warn({ event: 'resident_idor_miss', residentId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Resident not found for tenant');
+
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'resident_unexpected_error', message: err.message }, 'Unexpected error in ResidentController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -55,7 +68,11 @@ class ResidentController {
             return res.status(200).json(residents);
 
         } catch (err: any) {
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'resident_unexpected_error', message: err.message }, 'Unexpected error in ResidentController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
@@ -72,15 +89,20 @@ class ResidentController {
             return res.status(200).json(resident);
 
         } catch (err: any) {
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'resident_unexpected_error', message: err.message }, 'Unexpected error in ResidentController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
     update = async (req: Request, res: Response): Promise<Response> => {
         try {
             const { id } = req.params as { id: string };
-            const data = await updateResidentSchema.validate(req.body, { abortEarly: false, stripUnknown: true }) as UpdateResidentDTO;
-            const resident = await this.service.update(id, data);
+            const { tenantId } = req as AuthenticatedRequest;
+            const data = await updateResidentSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as UpdateResidentDTO;
+            const resident = await this.service.update(id, tenantId, data);
 
             return res.status(200).json(resident);
 
@@ -90,6 +112,8 @@ class ResidentController {
             }
 
             if (err.message === "Resident not found") {
+                logger.warn({ event: 'resident_idor_miss', residentId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Resident not found for tenant');
+
                 return res.status(404).json({ message: err.message });
             }
 
@@ -97,23 +121,34 @@ class ResidentController {
                 return res.status(409).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'resident_unexpected_error', message: err.message }, 'Unexpected error in ResidentController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 
     delete = async (req: Request, res: Response): Promise<Response> => {
         try {
             const { id } = req.params as { id: string };
-            await this.service.delete(id);
+            const { tenantId } = req as AuthenticatedRequest;
+            await this.service.delete(id, tenantId);
 
             return res.status(204).send();
 
         } catch (err: any) {
             if (err.message === "Resident not found") {
+                logger.warn({ event: 'resident_idor_miss', residentId: req.params.id, tenantId: (req as AuthenticatedRequest).tenantId }, 'Resident not found for tenant');
+
                 return res.status(404).json({ message: err.message });
             }
 
-            return res.status(500).json({ message: err.message });
+            logger.warn({ event: 'resident_unexpected_error', message: err.message }, 'Unexpected error in ResidentController');
+
+            ErrorHandler.handle(err, res);
+
+            return res;
         }
     }
 }
