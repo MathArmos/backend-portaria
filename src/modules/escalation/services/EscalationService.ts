@@ -1,12 +1,18 @@
 import { CreateEscalationDTO, CreateReviewDTO, Escalation, EscalationStatus, Review } from "../models/Escalation";
 import { IEscalationRepository } from "../repositories/IEscalationRepository";
 import { IEscalationGateway } from "../../../shared/contracts/IEscalationGateway";
+import { TenantReferenceValidator } from "../../../shared/validation/TenantReferenceValidator";
 
 class EscalationService implements IEscalationGateway {
 
-    constructor(private repository: IEscalationRepository) { }
+    constructor(
+        private repository: IEscalationRepository,
+        private referenceValidator: TenantReferenceValidator,
+    ) { }
 
     async create(data: CreateEscalationDTO): Promise<Escalation> {
+
+        await this.referenceValidator.assertReferences({ residentId: data.residentId, sessionId: data.sessionId }, data.tenantId);
 
         return this.repository.create({ ...data, status: 'PENDING' });
     }

@@ -208,7 +208,8 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
   const sessionService = new SessionService(sessionRepo);
   const messageService = new MessageService(messageRepo);
   const frequentVisitorService = new FrequentVisitorService(frequentVisitorRepo);
-  const escalationService = new EscalationService(escalationRepo);
+  const referenceValidatorStub = { assertReferences: jest.fn().mockResolvedValue(undefined) } as any;
+  const escalationService = new EscalationService(escalationRepo, referenceValidatorStub);
 
   // Stubs
   const metaSenderStub = {
