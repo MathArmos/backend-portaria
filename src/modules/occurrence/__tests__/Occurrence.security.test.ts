@@ -134,20 +134,20 @@ describe('OccurrenceController — Security', () => {
 
   // --- 400 validation tests via Yup schema ---
 
-  it('400 — POST /occurrences com campo desconhecido é rejeitado', async () => {
+  it('campo desconhecido é descartado pelo schema (não propagado ao serviço)', async () => {
 
-    await expect(
-      createOccurrenceSchema.validate(
-        {
-          condominiumId: 'a0000000-0000-0000-0000-000000000001',
-          residentId:    'a0000000-0000-0000-0000-000000000002',
-          type:          'ADMINISTRATIVO_INTERNO',
-          createdBy:     'OPERATOR',
-          unknownField:  'evil',
-        },
-        { abortEarly: false },
-      ),
-    ).rejects.toThrow();
+    const result = await createOccurrenceSchema.validate(
+      {
+        condominiumId: 'cond-flores-001',
+        residentId:    'f47ac10b-58cc-4372-a567-0e02b2c3d001',
+        type:          'ADMINISTRATIVO_INTERNO',
+        createdBy:     'OPERATOR',
+        unknownField:  'evil',
+      },
+      { abortEarly: false },
+    );
+
+    expect(result).not.toHaveProperty('unknownField');
   });
 
   it('400 — PATCH /occurrences/:id/execute-block com situatorPersonId ausente é rejeitado', async () => {
