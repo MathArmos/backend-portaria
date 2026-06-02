@@ -16,13 +16,13 @@ import MetaSenderService from '../../whatsapp/services/MetaSenderService';
 import SystemPromptBuilder from '../prompt/services/SystemPromptBuilder';
 import MessageDispatcherService from '../conversation/services/MessageDispatcherService';
 import ConversationService from '../conversation/services/ConversationService';
-import OpenAIService from '../llm/services/OpenAIService';
+import GeminiService from '../llm/services/GeminiService';
 import ToolExecutorService from '../tools/services/ToolExecutorService';
 
 const situatorRepository = makeSituatorRepository();
 const metaSenderService = new MetaSenderService();
 const systemPromptBuilder = new SystemPromptBuilder();
-const llmService = new OpenAIService();
+const llmService = new GeminiService();
 const messageDispatcherService = new MessageDispatcherService(metaSenderService);
 const toolExecutorService = new ToolExecutorService(
   frequentVisitorService,

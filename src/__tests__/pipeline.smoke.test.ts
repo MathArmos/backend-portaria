@@ -12,7 +12,7 @@
  *   - Meta sender: jest.fn() stub
  *   - Situator: SituatorMockRepository
  *   - BullMQ: queue.add stub (directly calls processor)
- *   - fetch / openai: spied / mocked → assert 0 calls
+ *   - fetch / @google/genai: spied / mocked → assert 0 calls
  */
 
 // ── Module-level mocks (hoisted) ─────────────────────────────────────────────
@@ -35,9 +35,9 @@ jest.mock('../database/prisma', () => ({
   prisma: { action: { create: jest.fn().mockResolvedValue({ id: 'action-1' }) } },
 }));
 
-jest.mock('openai', () => ({
-  default: jest.fn().mockImplementation(() => ({
-    chat: { completions: { create: jest.fn() } },
+jest.mock('@google/genai', () => ({
+  GoogleGenAI: jest.fn().mockImplementation(() => ({
+    models: { generateContent: jest.fn() },
   })),
 }));
 
@@ -402,11 +402,11 @@ describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', (
 
   // ── PROD-SMOKE-04 ───────────────────────────────────────────────────────────
 
-  it('[PROD-SMOKE-04] no real network calls — fetch and openai.create are never invoked', async () => {
+  it('[PROD-SMOKE-04] no real network calls — fetch and generateContent are never invoked', async () => {
 
     const fetchSpy = jest.spyOn(global, 'fetch' as any).mockResolvedValue({} as any);
-    const { default: OpenAI } = require('openai');
-    const openaiInstance = new OpenAI();
+    const { GoogleGenAI } = require('@google/genai');
+    const geminiInstance = new GoogleGenAI({} as any);
 
     const llm = new FakeLLMService(textThenStructured('Tudo certo!'));
     const { conversationService, repos } = buildServiceTree(llm);
@@ -426,7 +426,7 @@ describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', (
 
     // Zero real outbound calls
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(openaiInstance.chat.completions.create).not.toHaveBeenCalled();
+    expect(geminiInstance.models.generateContent).not.toHaveBeenCalled();
 
     fetchSpy.mockRestore();
   });
