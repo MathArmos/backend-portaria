@@ -138,7 +138,7 @@ describe('OccurrenceController — Security', () => {
 
     const result = await createOccurrenceSchema.validate(
       {
-        condominiumId: 'cond-flores-001',
+        condominiumId: '550e8400-e29b-41d4-a716-446655440000',
         residentId:    'f47ac10b-58cc-4372-a567-0e02b2c3d001',
         type:          'ADMINISTRATIVO_INTERNO',
         createdBy:     'OPERATOR',
