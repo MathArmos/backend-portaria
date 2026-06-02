@@ -1,7 +1,7 @@
 /**
- * PROD-CB-06 — OpenAIService circuit-breaker propagation
+ * PROD-CB-06 — GeminiService circuit-breaker propagation
  *
- * Proves that OpenAIService delegates to CircuitBreaker (real implementation)
+ * Proves that GeminiService delegates to CircuitBreaker (real implementation)
  * and surfaces CircuitOpenError to callers instead of swallowing it.
  */
 
@@ -11,20 +11,13 @@ import { CircuitOpenError } from '../../../../lib/errors/CircuitOpenError';
 // Mocks — must be declared before any import that triggers module evaluation
 // ---------------------------------------------------------------------------
 
-const mockCreate = jest.fn();
+const mockGenerateContent = jest.fn();
 
-jest.mock('openai', () => {
-  return {
-    __esModule: true,
-    default: jest.fn().mockImplementation(() => ({
-      chat: {
-        completions: {
-          create: mockCreate,
-        },
-      },
-    })),
-  };
-});
+jest.mock('@google/genai', () => ({
+  GoogleGenAI: jest.fn().mockImplementation(() => ({
+    models: { generateContent: mockGenerateContent },
+  })),
+}));
 
 jest.mock('../../../../lib/logger', () => ({
   __esModule: true,
@@ -40,27 +33,28 @@ jest.mock('../../../../lib/logger', () => ({
 // SUT — imported AFTER mocks are hoisted
 // ---------------------------------------------------------------------------
 
-import OpenAIService from '../services/OpenAIService';
+import GeminiService from '../services/GeminiService';
 import { LLMMessage } from '../../models/AgentDTOs';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Minimal valid arguments for OpenAIService.chat */
+/** Minimal valid arguments for GeminiService.chat */
 const SYSTEM_PROMPT = 'You are a test assistant.';
 const MESSAGES: LLMMessage[] = [{ role: 'user', content: 'hello' }];
 
-/** A valid (non-empty) OpenAI chat response that keeps the breaker CLOSED */
+/** A valid (non-empty) Gemini response that keeps the breaker CLOSED */
 function makeSuccessResponse() {
   return {
-    choices: [
-      {
-        finish_reason: 'stop',
-        message: { content: 'ok', tool_calls: [] },
-      },
-    ],
-    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+    text: 'ok',
+    functionCalls: [] as { name: string; args?: Record<string, unknown> }[],
+    usageMetadata: {
+      promptTokenCount: 1,
+      candidatesTokenCount: 1,
+      thoughtsTokenCount: 0,
+      totalTokenCount: 2,
+    },
   };
 }
 
@@ -68,14 +62,14 @@ function makeSuccessResponse() {
 // Tests
 // ---------------------------------------------------------------------------
 
-describe('OpenAIService — CircuitBreaker integration [PROD-CB-06]', () => {
+describe('GeminiService — CircuitBreaker integration [PROD-CB-06]', () => {
 
   // Read the same default the CircuitBreaker constructor reads so the test is
   // not hard-coded to a magic number.
   const FAILURE_THRESHOLD = parseInt(process.env.CB_FAILURE_THRESHOLD ?? '3', 10);
 
   beforeEach(() => {
-    mockCreate.mockReset();
+    mockGenerateContent.mockReset();
     // Restore env in case a previous test mutated it
     delete process.env.CB_COOLDOWN_MS;
   });
@@ -86,9 +80,9 @@ describe('OpenAIService — CircuitBreaker integration [PROD-CB-06]', () => {
     process.env.CB_COOLDOWN_MS = '60000';
 
     // Each failed call must throw so the breaker increments failureCount.
-    mockCreate.mockRejectedValue(new Error('provider error'));
+    mockGenerateContent.mockRejectedValue(new Error('provider error'));
 
-    const svc = new OpenAIService();
+    const svc = new GeminiService();
 
     // --- Phase 1: exhaust the failure budget ---
     for (let i = 0; i < FAILURE_THRESHOLD; i++) {
@@ -96,22 +90,22 @@ describe('OpenAIService — CircuitBreaker integration [PROD-CB-06]', () => {
     }
 
     // The mock must have been called exactly failureThreshold times so far.
-    expect(mockCreate).toHaveBeenCalledTimes(FAILURE_THRESHOLD);
+    expect(mockGenerateContent).toHaveBeenCalledTimes(FAILURE_THRESHOLD);
 
     // --- Phase 2: the next call must be rejected by the breaker itself ---
     await expect(svc.chat(SYSTEM_PROMPT, MESSAGES)).rejects.toThrow(CircuitOpenError);
 
     // The mock must NOT have been called again — the breaker short-circuited.
-    expect(mockCreate).toHaveBeenCalledTimes(FAILURE_THRESHOLD);
+    expect(mockGenerateContent).toHaveBeenCalledTimes(FAILURE_THRESHOLD);
   });
 
   it(`[PROD-CB-06] does not open the circuit when failures are below the threshold`, async () => {
 
-    mockCreate
+    mockGenerateContent
       .mockRejectedValueOnce(new Error('transient'))
       .mockResolvedValue(makeSuccessResponse());
 
-    const svc = new OpenAIService();
+    const svc = new GeminiService();
 
     // First call fails — below threshold.
     await expect(svc.chat(SYSTEM_PROMPT, MESSAGES)).rejects.toThrow('transient');
@@ -125,9 +119,9 @@ describe('OpenAIService — CircuitBreaker integration [PROD-CB-06]', () => {
 
     process.env.CB_COOLDOWN_MS = '60000';
 
-    mockCreate.mockRejectedValue(new Error('provider error'));
+    mockGenerateContent.mockRejectedValue(new Error('provider error'));
 
-    const svc = new OpenAIService();
+    const svc = new GeminiService();
 
     for (let i = 0; i < FAILURE_THRESHOLD; i++) {
       await expect(svc.chat(SYSTEM_PROMPT, MESSAGES)).rejects.toThrow(Error);
