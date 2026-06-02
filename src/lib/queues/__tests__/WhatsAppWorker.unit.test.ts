@@ -3,7 +3,10 @@ jest.mock('bullmq');
 jest.mock('../../redis', () => ({}));
 
 jest.mock('../../../modules/agent/factories/AgentFactory', () => ({
-  conversationService: { processMessage: jest.fn().mockResolvedValue(undefined) },
+  conversationService: {
+    processMessage: jest.fn().mockResolvedValue(undefined),
+    escalateFailedJob: jest.fn().mockResolvedValue(undefined),
+  },
 }));
 
 jest.mock('../../logger', () => ({
@@ -49,5 +52,17 @@ describe('WhatsAppWorker', () => {
     const processorFn = MockWorker.mock.calls[0][1] as Function;
 
     await expect(processorFn({ data: undefined })).resolves.not.toThrow();
+  });
+
+  it('[WW-d] handler failed aciona escalateFailedJob quando job.data está presente', async () => {
+
+    const { conversationService } = require('../../../modules/agent/factories/AgentFactory');
+    const workerInstance = MockWorker.mock.instances[0];
+    const onCalls = (workerInstance.on as jest.Mock).mock.calls;
+    const [, failedHandler] = onCalls.find(([event]: [string]) => event === 'failed')!;
+
+    await failedHandler({ id: 'j1', data: mockJobData }, new Error('boom'));
+
+    expect(conversationService.escalateFailedJob).toHaveBeenCalledWith(mockJobData);
   });
 });

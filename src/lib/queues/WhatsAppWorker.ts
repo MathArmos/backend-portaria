@@ -1,5 +1,6 @@
 import { Worker, Job } from 'bullmq';
 import redisConnection from '../redis';
+import logger from '../logger';
 import { WHATSAPP_QUEUE, WhatsAppJobData } from './WhatsAppQueue';
 import { conversationService } from '../../modules/agent/factories/AgentFactory';
 
@@ -14,11 +15,14 @@ const whatsAppWorker = new Worker<WhatsAppJobData>(
   { connection: redisConnection, concurrency, lockDuration: 120_000 },
 );
 
-console.log(`[WhatsAppWorker] Starting with concurrency=${concurrency}`);
+logger.info({ concurrency }, '[WhatsAppWorker] Starting');
 
-whatsAppWorker.on('failed', (job, err) => {
+whatsAppWorker.on('failed', async (job, err) => {
 
-  console.error(`[WhatsAppWorker] Job ${job?.id} failed: ${err.message}`);
+  logger.error({ jobId: job?.id, err: err.message }, '[WhatsAppWorker] Job failed');
+  if (job?.data) {
+    await conversationService.escalateFailedJob(job.data);
+  }
 });
 
 export default whatsAppWorker;
