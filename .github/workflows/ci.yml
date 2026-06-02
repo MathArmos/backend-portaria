@@ -27,6 +27,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Build
+        run: npm run build
+
       - name: Security audit (HIGH+ blocker)
         run: npm audit --audit-level=high
 
