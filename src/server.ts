@@ -2,13 +2,11 @@ import "dotenv/config";
 import express, { Request, Response, NextFunction } from "express";
 import helmet from "helmet";
 import cors from "cors";
-import { config } from "./lib/config"; // Validate required env vars at startup
+import { config } from "./lib/config";
 import logger from "./lib/logger";
 import routes from "./routes";
-import "./lib/queues/SituatorEventsWorker"; // Start Situator events worker
-import "./lib/queues/WhatsAppWorker";      // Start WhatsApp messages worker
-import "./lib/queues/ReviewWorker";        // Start Review dispatch worker
-import "./lib/queues/MessageRetentionWorker"; // Start LGPD message retention purge worker
+import healthRouter from "./routes/health";
+import { registerGracefulShutdown } from "./lib/shutdown";
 import { ErrorHandler } from "./lib/errors/ErrorHandler";
 
 const app = express();
@@ -22,6 +20,7 @@ app.use(express.json({
     (req as any).rawBody = buf;
   },
 }));
+app.use(healthRouter);
 app.use(routes);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
@@ -35,6 +34,8 @@ logger.info(
     "[Startup] LGPD message retention window (days)",
 );
 
-app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+const httpServer = app.listen(PORT, () => {
+    logger.info({ port: PORT }, 'API server listening');
 });
+
+registerGracefulShutdown({ httpServer, closables: [] });
