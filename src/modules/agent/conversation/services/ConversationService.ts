@@ -64,6 +64,39 @@ class ConversationService {
     private whatsAppQueue: Queue<WhatsAppJobData>,
   ) {}
 
+  async escalateFailedJob(job: WhatsAppJobData): Promise<void> {
+
+    logger.warn({ phone: `****${job.from.slice(-4)}`, wamid: job.wamid }, '[ConversationService] WHATSAPP_JOB_FAILED');
+
+    const tenantId = job.tenantId || (process.env.TENANT_ID ?? '');
+
+    try {
+
+      const session = await this.sessionService.findOpenByPhone(tenantId, job.from);
+
+      if (session) {
+        await this.escalate(job.from, tenantId, session.id, '', 'worker_failure');
+      }
+
+    } catch (err: unknown) {
+
+      logger.error({ err }, '[ConversationService] escalateFailedJob — escalate step failed, suppressed');
+    }
+
+    try {
+
+      await this.metaSenderService.sendTextOrFallback(
+        job.from,
+        'Tivemos um problema ao processar sua mensagem. Um atendente irá ajudá-lo em breve.',
+        this.redis,
+      );
+
+    } catch (err: unknown) {
+
+      logger.error({ err }, '[ConversationService] escalateFailedJob — sendTextOrFallback failed, suppressed');
+    }
+  }
+
   async processMessage(job: WhatsAppJobData): Promise<void> {
 
     const lockKey = `lock:phone:${job.from}`;
@@ -603,6 +636,7 @@ class ConversationService {
       tool_error: 'OUT_OF_FLOW',
       keyword: 'OUT_OF_FLOW',
       llm_error: 'OUT_OF_FLOW',
+      worker_failure: 'OUT_OF_FLOW',
     };
 
     const escalation = await this.escalationService.create({

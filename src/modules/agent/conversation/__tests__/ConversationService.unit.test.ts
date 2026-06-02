@@ -40,6 +40,7 @@ function makeService(overrides: Record<string, any> = {}) {
     },
     metaSenderService: {
       sendText: jest.fn().mockResolvedValue(undefined),
+      sendTextOrFallback: jest.fn().mockResolvedValue(undefined),
     },
     systemPromptBuilder: {
       build: jest.fn().mockReturnValue('system prompt mock'),
@@ -240,5 +241,70 @@ describe('ConversationService — Guards', () => {
     await expect(service.processMessage(baseJob as any)).rejects.toThrow('DB down');
 
     expect(mocks.redis.del).toHaveBeenCalledWith('lock:phone:5511999');
+  });
+});
+
+describe('ConversationService — escalateFailedJob', () => {
+
+  const failedJob = {
+    tenantId: 'tenant-test',
+    from: '5511999',
+    wamid: 'wamid-fail-1',
+    type: 'text',
+    timestamp: '1234567890',
+    phoneNumberId: 'phone-123',
+  };
+
+  it('[EFJ-001] com sessão aberta → cria escalation e envia reassurance', async () => {
+
+    const { service, mocks } = makeService();
+
+    await service.escalateFailedJob(failedJob as any);
+
+    expect(mocks.escalationService.create).toHaveBeenCalled();
+    expect(mocks.metaSenderService.sendTextOrFallback).toHaveBeenCalledWith(
+      failedJob.from,
+      expect.any(String),
+      mocks.redis,
+    );
+  });
+
+  it('[EFJ-002] sem sessão aberta → não cria escalation, apenas envia reassurance', async () => {
+
+    const { service, mocks } = makeService({
+      sessionService: {
+        findOpenByPhone: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue(undefined),
+        updateStatus: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    await service.escalateFailedJob(failedJob as any);
+
+    expect(mocks.escalationService.create).not.toHaveBeenCalled();
+    expect(mocks.metaSenderService.sendTextOrFallback).toHaveBeenCalledWith(
+      failedJob.from,
+      expect.any(String),
+      mocks.redis,
+    );
+  });
+
+  it('[EFJ-003] erro interno em findOpenByPhone → nunca lança e ainda envia reassurance', async () => {
+
+    const { service, mocks } = makeService({
+      sessionService: {
+        findOpenByPhone: jest.fn().mockRejectedValue(new Error('DB down')),
+        create: jest.fn().mockResolvedValue(undefined),
+        updateStatus: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    await expect(service.escalateFailedJob(failedJob as any)).resolves.toBeUndefined();
+
+    expect(mocks.metaSenderService.sendTextOrFallback).toHaveBeenCalledWith(
+      failedJob.from,
+      expect.any(String),
+      mocks.redis,
+    );
   });
 });
