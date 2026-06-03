@@ -24,7 +24,7 @@ agent/
 │   ├── interfaces/
 │   │   └── ILLMService.ts               # contrato agnóstico de provider
 │   ├── services/
-│   │   └── OpenAIService.ts
+│   │   └── GeminiService.ts
 │   └── __tests__/
 ├── review/         ← despacho de HSM de avaliação (pós-escalação, D+1)
 │   ├── services/
