@@ -3,55 +3,127 @@ import bcrypt from 'bcrypt';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, OperatorRole } from '@prisma/client';
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-const prisma = new PrismaClient({ adapter });
+function requireEnv(k: string): string {
+    const v = process.env[k];
+    if (!v) throw new Error(`Seed prod requires env ${k}`);
+    return v;
+}
 
-async function main() {
-    console.log('🌱 Seeding...');
+function createPrismaClient(): PrismaClient {
+    const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+    return new PrismaClient({ adapter });
+}
 
-    // -------------------------------------------------------
-    // TENANT — Portaria Exemplo
-    // -------------------------------------------------------
-    const tenant = await prisma.tenant.upsert({
-        where: { slug: 'portaria-exemplo' },
+export async function seedRealCondominiums(prisma: PrismaClient, tenantId: string): Promise<void> {
+    const condExemplo = await prisma.condominium.upsert({
+        where: { id: 'cond-exemplo-001' },
         update: {},
         create: {
-            document: '12.345.678/0001-99',
-            name: 'Portaria Exemplo',
-            email: 'admin@portaria.example',
-            slug: 'portaria-exemplo',
+            id: 'cond-exemplo-001',
+            tenantId,
+            name: 'Residencial Exemplo',
+            address: 'Rua das Acácias, 100 — Centro',
+            situatorAccountId: null,
             active: true,
         },
     });
 
-    console.log(`✅ Tenant: ${tenant.name} (${tenant.id})`);
+    const exemploCustomProcedures = [
+        'Condomínio Residencial Exemplo — Rua das Acácias, 100 — Centro',
+        '80 apartamentos | Portaria 24h/7d',
+        '',
+        'CADASTRO DE VISITANTES (papel do agent)',
+        '- O agent NÃO libera entrada nem abre portão. Apenas cadastra o visitante antecipadamente no sistema.',
+        '- Quando o visitante chegar à portaria, o sistema reconhece o cadastro, a portaria libera fisicamente e o morador é notificado automaticamente.',
+        '- Se NÃO houver cadastro prévio e o visitante já estiver chegando: o agent cadastra na hora pelo nome completo. A portaria recebe o cadastro em tempo real e libera a entrada.',
+        '- Sem cadastro e sem resposta do morador em 2 minutos: a portaria nega o acesso e orienta o visitante a contatar o morador diretamente.',
+        '',
+        'CADASTRO DE PRESTADORES DE SERVIÇO (DENTRO do apartamento — eletricista, encanador, internet, manutenção doméstica, ar-condicionado, marido de aluguel, etc.)',
+        '- Zeladora NÃO acompanha. Morador recebe diretamente no apartamento.',
+        '- Horário padrão de atendimento na portaria: 08:00 às 11:30 e 13:00 às 16:30 (tolerância de 30 minutos).',
+        '- O agent cadastra o prestador antecipadamente. Quando o prestador chegar dentro do horário, a portaria libera fisicamente.',
+        '- Se o prestador chegar sem cadastro prévio: o agent cadastra na hora; a portaria libera após confirmação do sistema.',
+        '',
+        'PRESTADORES FORA DO HORÁRIO PADRÃO',
+        '- Cadastro fora do horário NÃO garante liberação na chegada, exceto:',
+        '  a) Autorização do síndico Ricardo — (44) 90000-0001: morador contata síndico, síndico autoriza e comunica à portaria.',
+        '  b) Serviços emergenciais: chaveiro, encanador, internet, chuveiro, mecânico, elétrica essencial.',
+        '     Nesses casos: a portaria libera fora do horário, desde que o morador informe o síndico formalizando a vinda do prestador.',
+        '',
+        'SERVIÇOS EM ÁREAS COMUNS (salão, churrasqueira, garagem, hall, corredores)',
+        '- ATENÇÃO: aplica-se APENAS a áreas comuns. Serviços DENTRO do apartamento seguem o procedimento de ACESSO DE PRESTADORES DE SERVIÇO — sem acompanhamento da zeladora.',
+        '- Prestadores em áreas comuns (buffet, decorador, DJ instalando equipamento, manutenção, limpeza pós-evento) NÃO podem ser recebidos pelo morador.',
+        '- Acompanhamento OBRIGATÓRIO da zeladora Marta — (44) 90000-0002. O agent cadastra o prestador; a presença da zeladora é organizada pela portaria.',
+        '- Disponibilidade: 08:00–11:30 e 13:00–16:30. Fora desse horário, prestador NÃO acessa área comum.',
+        '- Manutenção/reforma das próprias áreas comuns (pintura, reparo de equipamentos) é responsabilidade do condomínio/administradora — morador não contrata.',
+        '',
+        'ENCOMENDAS',
+        '- Prioridade: armário inteligente. Notificar morador via WhatsApp com número da porta.',
+        '- Em casos que exijam código de retirada: morador deve informar à portaria com antecedência via WhatsApp.',
+        '- Se armário indisponível: notificar morador para retirada ou autorização de pessoa de confiança.',
+        '- ATENÇÃO: zeladora Marta NÃO recebe encomendas.',
+        '- Correspondências: recebidas pelo zelador e depositadas no escaninho do morador.',
+        '',
+        'TECNOLOGIA DE ACESSO',
+        '- Facial: cadastro liberado para novos moradores e visitantes autorizados. Seguir procedimento do condomínio.',
+        '- Controle Nice: valor R$ 60,00, cobrado via boleto do condomínio.',
+        '',
+        'RESERVAS DE ÁREAS COMUNS',
+        '- Áreas comuns no térreo. Reservas feitas com a administradora Exemplo — (44) 3000-0003 (WhatsApp disponível).',
+        '- Com reserva confirmada: morador encaminha lista de convidados (nomes completos) pelo app ou WhatsApp com horário e local. O agent cadastra todos antecipadamente.',
+        '',
+        'REGISTRO DE OCORRÊNCIAS',
+        '- Registrar: data, hora, unidade reclamante e descrição.',
+        '- Orientar morador a comunicar também o síndico Ricardo.',
+        '- Relatório consolidado encaminhado ao síndico ao final do dia.',
+        '',
+        'EMERGÊNCIAS',
+        '- Orientar imediatamente: Bombeiros 193 | SAMU 192 | Polícia Militar 190.',
+        '- Notificar síndico Ricardo imediatamente: (44) 90000-0001.',
+        '- Acionar zeladora Marta se disponível no horário.',
+        '',
+        'CADASTRO DE NOVOS MORADORES',
+        '- Dados necessários via WhatsApp: nome completo, CPF ou RG, telefone, data de nascimento.',
+        '- Cadastro facial liberado. Verificar necessidade de autorização do síndico em casos específicos.',
+        '- Controle Nice: R$ 60,00 via boleto do condomínio.',
+        '',
+        'CONTATOS DE REFERÊNCIA',
+        '- Síndico Ricardo: (44) 90000-0001 (contato pode ser repassado aos moradores)',
+        '- Administradora Exemplo: (44) 3000-0003 (WhatsApp disponível)',
+        '- Zeladora Marta: (44) 90000-0002',
+        '- Elevadores (manutenção): (44) 3000-0004 | 0800 000 0000',
+    ].join('\n');
 
-    // -------------------------------------------------------
-    // OPERATOR
-    // -------------------------------------------------------
-    const passwordHash = await bcrypt.hash('Operador@123', 10);
-    const qualityHash = await bcrypt.hash('Quality@123', 10);
-
-    const operator = await prisma.operator.upsert({
-        where: { tenantId_phone: { tenantId: tenant.id, phone: '5511999990001' } },
-        update: { email: 'carlos@portaria.example', passwordHash },
+    await prisma.condominiumRules.upsert({
+        where: { condominiumId: condExemplo.id },
+        update: { customProcedures: exemploCustomProcedures },
         create: {
-            tenantId: tenant.id,
-            name: 'Carlos Operador',
-            email: 'carlos@portaria.example',
-            passwordHash,
-            phone: '5511999990001',
-            active: true,
+            tenantId,
+            condominiumId: condExemplo.id,
+            requiresVisitorDocument: false,
+            requiresProviderDocument: true,
+            allowsRemoteAuthorization: true,
+            maxSimultaneousVisitors: null,
+            serviceProviderHours: { start: '08:00', end: '16:30' },
+            faqContent: null,
+            customProcedures: exemploCustomProcedures,
         },
     });
 
-    console.log(`✅ Operator: ${operator.name}`);
+    console.log(`✅ Condomínio: ${condExemplo.name}`);
+}
+
+export async function seedDevFixtures(prisma: PrismaClient, tenantId: string): Promise<void> {
+    // -------------------------------------------------------
+    // QUALITY OPERATOR (dev fixture — hardcoded password)
+    // -------------------------------------------------------
+    const qualityHash = await bcrypt.hash('Quality@123', Number(process.env.BCRYPT_ROUNDS ?? 10));
 
     const qualityOperator = await prisma.operator.upsert({
-        where: { tenantId_phone: { tenantId: tenant.id, phone: '5511999990002' } },
+        where: { tenantId_phone: { tenantId, phone: '5511999990002' } },
         update: { email: 'ana.quality@portaria.example', passwordHash: qualityHash },
         create: {
-            tenantId: tenant.id,
+            tenantId,
             name: 'Ana Quality',
             email: 'ana.quality@portaria.example',
             passwordHash: qualityHash,
@@ -71,7 +143,7 @@ async function main() {
         update: {},
         create: {
             id: 'cond-flores-001',
-            tenantId: tenant.id,
+            tenantId,
             name: 'Residencial das Flores',
             address: 'Rua das Flores, 100 — São Paulo/SP',
             situatorAccountId: null,
@@ -83,7 +155,7 @@ async function main() {
         where: { condominiumId: condFlores.id },
         update: {},
         create: {
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condFlores.id,
             requiresVisitorDocument: false,
             requiresProviderDocument: true,
@@ -114,7 +186,7 @@ async function main() {
         update: {},
         create: {
             id: 'cond-central-001',
-            tenantId: tenant.id,
+            tenantId,
             name: 'Edifício Central',
             address: 'Av. Paulista, 1000 — São Paulo/SP',
             situatorAccountId: null,
@@ -126,7 +198,7 @@ async function main() {
         where: { condominiumId: condCentral.id },
         update: {},
         create: {
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condCentral.id,
             requiresVisitorDocument: true,
             requiresProviderDocument: true,
@@ -140,115 +212,15 @@ async function main() {
     console.log(`✅ Condomínio: ${condCentral.name}`);
 
     // -------------------------------------------------------
-    // CONDOMINIUM 3 — Residencial Exemplo
-    // -------------------------------------------------------
-    const condExemplo = await prisma.condominium.upsert({
-        where: { id: 'cond-exemplo-001' },
-        update: {},
-        create: {
-            id: 'cond-exemplo-001',
-            tenantId: tenant.id,
-            name: 'Residencial Exemplo',
-            address: 'Rua das Acácias, 100 — Centro',
-            situatorAccountId: null,
-            active: true,
-        },
-    });
-
-    const exemploCustomProcedures = [
-                'Condomínio Residencial Exemplo — Rua das Acácias, 100 — Centro',
-                '80 apartamentos | Portaria 24h/7d',
-                '',
-                'CADASTRO DE VISITANTES (papel do agent)',
-                '- O agent NÃO libera entrada nem abre portão. Apenas cadastra o visitante antecipadamente no sistema.',
-                '- Quando o visitante chegar à portaria, o sistema reconhece o cadastro, a portaria libera fisicamente e o morador é notificado automaticamente.',
-                '- Se NÃO houver cadastro prévio e o visitante já estiver chegando: o agent cadastra na hora pelo nome completo. A portaria recebe o cadastro em tempo real e libera a entrada.',
-                '- Sem cadastro e sem resposta do morador em 2 minutos: a portaria nega o acesso e orienta o visitante a contatar o morador diretamente.',
-                '',
-                'CADASTRO DE PRESTADORES DE SERVIÇO (DENTRO do apartamento — eletricista, encanador, internet, manutenção doméstica, ar-condicionado, marido de aluguel, etc.)',
-                '- Zeladora NÃO acompanha. Morador recebe diretamente no apartamento.',
-                '- Horário padrão de atendimento na portaria: 08:00 às 11:30 e 13:00 às 16:30 (tolerância de 30 minutos).',
-                '- O agent cadastra o prestador antecipadamente. Quando o prestador chegar dentro do horário, a portaria libera fisicamente.',
-                '- Se o prestador chegar sem cadastro prévio: o agent cadastra na hora; a portaria libera após confirmação do sistema.',
-                '',
-                'PRESTADORES FORA DO HORÁRIO PADRÃO',
-                '- Cadastro fora do horário NÃO garante liberação na chegada, exceto:',
-                '  a) Autorização do síndico Ricardo — (44) 90000-0001: morador contata síndico, síndico autoriza e comunica à portaria.',
-                '  b) Serviços emergenciais: chaveiro, encanador, internet, chuveiro, mecânico, elétrica essencial.',
-                '     Nesses casos: a portaria libera fora do horário, desde que o morador informe o síndico formalizando a vinda do prestador.',
-                '',
-                'SERVIÇOS EM ÁREAS COMUNS (salão, churrasqueira, garagem, hall, corredores)',
-                '- ATENÇÃO: aplica-se APENAS a áreas comuns. Serviços DENTRO do apartamento seguem o procedimento de ACESSO DE PRESTADORES DE SERVIÇO — sem acompanhamento da zeladora.',
-                '- Prestadores em áreas comuns (buffet, decorador, DJ instalando equipamento, manutenção, limpeza pós-evento) NÃO podem ser recebidos pelo morador.',
-                '- Acompanhamento OBRIGATÓRIO da zeladora Marta — (44) 90000-0002. O agent cadastra o prestador; a presença da zeladora é organizada pela portaria.',
-                '- Disponibilidade: 08:00–11:30 e 13:00–16:30. Fora desse horário, prestador NÃO acessa área comum.',
-                '- Manutenção/reforma das próprias áreas comuns (pintura, reparo de equipamentos) é responsabilidade do condomínio/administradora — morador não contrata.',
-                '',
-                'ENCOMENDAS',
-                '- Prioridade: armário inteligente. Notificar morador via WhatsApp com número da porta.',
-                '- Em casos que exijam código de retirada: morador deve informar à portaria com antecedência via WhatsApp.',
-                '- Se armário indisponível: notificar morador para retirada ou autorização de pessoa de confiança.',
-                '- ATENÇÃO: zeladora Marta NÃO recebe encomendas.',
-                '- Correspondências: recebidas pelo zelador e depositadas no escaninho do morador.',
-                '',
-                'TECNOLOGIA DE ACESSO',
-                '- Facial: cadastro liberado para novos moradores e visitantes autorizados. Seguir procedimento do condomínio.',
-                '- Controle Nice: valor R$ 60,00, cobrado via boleto do condomínio.',
-                '',
-                'RESERVAS DE ÁREAS COMUNS',
-                '- Áreas comuns no térreo. Reservas feitas com a administradora Exemplo — (44) 3000-0003 (WhatsApp disponível).',
-                '- Com reserva confirmada: morador encaminha lista de convidados (nomes completos) pelo app ou WhatsApp com horário e local. O agent cadastra todos antecipadamente.',
-                '',
-                'REGISTRO DE OCORRÊNCIAS',
-                '- Registrar: data, hora, unidade reclamante e descrição.',
-                '- Orientar morador a comunicar também o síndico Ricardo.',
-                '- Relatório consolidado encaminhado ao síndico ao final do dia.',
-                '',
-                'EMERGÊNCIAS',
-                '- Orientar imediatamente: Bombeiros 193 | SAMU 192 | Polícia Militar 190.',
-                '- Notificar síndico Ricardo imediatamente: (44) 90000-0001.',
-                '- Acionar zeladora Marta se disponível no horário.',
-                '',
-                'CADASTRO DE NOVOS MORADORES',
-                '- Dados necessários via WhatsApp: nome completo, CPF ou RG, telefone, data de nascimento.',
-                '- Cadastro facial liberado. Verificar necessidade de autorização do síndico em casos específicos.',
-                '- Controle Nice: R$ 60,00 via boleto do condomínio.',
-                '',
-                'CONTATOS DE REFERÊNCIA',
-                '- Síndico Ricardo: (44) 90000-0001 (contato pode ser repassado aos moradores)',
-                '- Administradora Exemplo: (44) 3000-0003 (WhatsApp disponível)',
-                '- Zeladora Marta: (44) 90000-0002',
-                '- Elevadores (manutenção): (44) 3000-0004 | 0800 000 0000',
-    ].join('\n');
-
-    await prisma.condominiumRules.upsert({
-        where: { condominiumId: condExemplo.id },
-        update: { customProcedures: exemploCustomProcedures },
-        create: {
-            tenantId: tenant.id,
-            condominiumId: condExemplo.id,
-            requiresVisitorDocument: false,
-            requiresProviderDocument: true,
-            allowsRemoteAuthorization: true,
-            maxSimultaneousVisitors: null,
-            serviceProviderHours: { start: '08:00', end: '16:30' },
-            faqContent: null,
-            customProcedures: exemploCustomProcedures,
-        },
-    });
-
-    console.log(`✅ Condomínio: ${condExemplo.name}`);
-
-    // -------------------------------------------------------
-    // APARTMENTS — criar antes dos Residents (Task 15)
+    // APARTMENTS
     // -------------------------------------------------------
     const aptExemplo101 = await prisma.apartment.upsert({
         where: { id: 'apt-exemplo-101' },
         update: {},
         create: {
             id: 'apt-exemplo-101',
-            tenantId: tenant.id,
-            condominiumId: condExemplo.id,
+            tenantId,
+            condominiumId: 'cond-exemplo-001',
             identifier: '101',
             block: null,
             floor: 1,
@@ -256,14 +228,14 @@ async function main() {
             active: true,
         },
     });
-    console.log(`✅ Apartment: ${condExemplo.name} — ${aptExemplo101.identifier}`);
+    console.log(`✅ Apartment: Residencial Exemplo — ${aptExemplo101.identifier}`);
 
     const aptFlores202 = await prisma.apartment.upsert({
         where: { id: 'apt-flores-202' },
         update: {},
         create: {
             id: 'apt-flores-202',
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condFlores.id,
             identifier: '202',
             block: null,
@@ -279,7 +251,7 @@ async function main() {
         update: {},
         create: {
             id: 'apt-flores-305',
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condFlores.id,
             identifier: '305',
             block: 'B',
@@ -295,7 +267,7 @@ async function main() {
         update: {},
         create: {
             id: 'apt-central-305',
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condCentral.id,
             identifier: '305',
             block: null,
@@ -306,34 +278,33 @@ async function main() {
     });
     console.log(`✅ Apartment: ${condCentral.name} — ${aptCentral305.identifier}`);
 
-
     // -------------------------------------------------------
     // RESIDENTS — substituir phones pelos números reais de teste
     // -------------------------------------------------------
     const residentsData = [
         {
-            tenantId: tenant.id,
-            condominiumId: condExemplo.id,
+            tenantId,
+            condominiumId: 'cond-exemplo-001',
             name: 'Matheus Ramos',
             apartmentId: aptExemplo101.id,
             phone: '554490000001',
         },
         {
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condFlores.id,
             name: 'Ana Souza',
             apartmentId: aptFlores202.id,
             phone: '5511999990002',
         },
         {
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condCentral.id,
             name: 'Roberto Lima',
             apartmentId: aptCentral305.id,
             phone: '5511999990003',
         },
         {
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condFlores.id,
             name: 'Carlos Mendes',
             apartmentId: aptFlores305.id,
@@ -341,7 +312,7 @@ async function main() {
         },
     ];
 
-    const createdResidents: Record<string, string> = {}; // name → id
+    const createdResidents: Record<string, string> = {};
 
     for (const data of residentsData) {
         const r = await prisma.resident.upsert({
@@ -362,7 +333,7 @@ async function main() {
     const frequentVisitorsData = [
         {
             id: `fv-${matheusId}-mae`,
-            tenantId: tenant.id,
+            tenantId,
             residentId: matheusId,
             name: 'Maria Ramos',
             alias: 'mãe',
@@ -371,7 +342,7 @@ async function main() {
         },
         {
             id: `fv-${matheusId}-diarista`,
-            tenantId: tenant.id,
+            tenantId,
             residentId: matheusId,
             name: 'Claudinha Diarista',
             alias: 'diarista',
@@ -396,8 +367,8 @@ async function main() {
     const devicesData = [
         {
             id: 'dev-001',
-            tenantId: tenant.id,
-            condominiumId: condExemplo.id,
+            tenantId,
+            condominiumId: 'cond-exemplo-001',
             apartmentId: aptExemplo101.id,
             residentId: matheusId,
             serial: 'TAG-1001',
@@ -410,8 +381,8 @@ async function main() {
         },
         {
             id: 'dev-002',
-            tenantId: tenant.id,
-            condominiumId: condExemplo.id,
+            tenantId,
+            condominiumId: 'cond-exemplo-001',
             apartmentId: aptExemplo101.id,
             residentId: matheusId,
             serial: 'CTRL-2001',
@@ -428,7 +399,7 @@ async function main() {
         },
         {
             id: 'dev-003',
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condFlores.id,
             apartmentId: aptFlores202.id,
             residentId: createdResidents['Ana Souza'],
@@ -444,7 +415,7 @@ async function main() {
         },
         {
             id: 'dev-004',
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condFlores.id,
             apartmentId: aptFlores305.id,
             residentId: createdResidents['Carlos Mendes'],
@@ -458,7 +429,7 @@ async function main() {
         },
         {
             id: 'dev-005',
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condCentral.id,
             apartmentId: aptCentral305.id,
             residentId: createdResidents['Roberto Lima'],
@@ -488,8 +459,8 @@ async function main() {
     const occurrencesData = [
         {
             id: 'occ-001',
-            tenantId: tenant.id,
-            condominiumId: condExemplo.id,
+            tenantId,
+            condominiumId: 'cond-exemplo-001',
             residentId: matheusId,
             type: 'RECLAMACAO_BARULHO',
             reason: 'Barulho excessivo no apartamento de cima após as 22h',
@@ -499,8 +470,8 @@ async function main() {
         },
         {
             id: 'occ-002',
-            tenantId: tenant.id,
-            condominiumId: condExemplo.id,
+            tenantId,
+            condominiumId: 'cond-exemplo-001',
             residentId: matheusId,
             type: 'SOLICITACAO_CONTROLE',
             reason: 'Morador solicitou um novo controle de garagem',
@@ -510,7 +481,7 @@ async function main() {
         },
         {
             id: 'occ-003',
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condFlores.id,
             residentId: createdResidents['Ana Souza'],
             type: 'PROBLEMA_TAG_VEICULAR',
@@ -520,7 +491,7 @@ async function main() {
         },
         {
             id: 'occ-004',
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condFlores.id,
             residentId: createdResidents['Carlos Mendes'],
             type: 'CHAMADO_TECNICO',
@@ -530,7 +501,7 @@ async function main() {
         },
         {
             id: 'occ-005',
-            tenantId: tenant.id,
+            tenantId,
             condominiumId: condCentral.id,
             residentId: createdResidents['Roberto Lima'],
             type: 'ADMINISTRATIVO_INTERNO',
@@ -549,15 +520,80 @@ async function main() {
         });
         console.log(`✅ Ocorrência: ${occ.type} - ${occ.status}`);
     }
-
-    console.log('\n🎉 Seed concluído!');
-    console.log(`\nTENANT_ID=${tenant.id}`);
-    console.log('👆 Copie esse valor para o seu .env\n');
 }
 
-main()
-    .catch((e) => {
+export async function main(prismaOverride?: PrismaClient): Promise<void> {
+    const isProd = process.env.SEED_ENV === 'prod';
+    console.log(`🌱 Seeding (${isProd ? 'PROD — enxuto' : 'DEV — fixtures'})...`);
+
+    const prisma = prismaOverride ?? createPrismaClient();
+
+    try {
+        // -------------------------------------------------------
+        // TENANT — Portaria Exemplo
+        // -------------------------------------------------------
+        const tenant = await prisma.tenant.upsert({
+            where: { slug: 'portaria-exemplo' },
+            update: {},
+            create: {
+                document: '12.345.678/0001-99',
+                name: 'Portaria Exemplo',
+                email: 'admin@portaria.example',
+                slug: 'portaria-exemplo',
+                active: true,
+            },
+        });
+
+        console.log(`✅ Tenant: ${tenant.name} (${tenant.id})`);
+
+        // -------------------------------------------------------
+        // OPERATOR — password from env in prod, hardcoded in dev
+        // -------------------------------------------------------
+        const operatorPassword = isProd
+            ? requireEnv('SEED_OPERATOR_PASSWORD')
+            : 'Operador@123';
+        const passwordHash = await bcrypt.hash(operatorPassword, Number(process.env.BCRYPT_ROUNDS ?? 10));
+
+        const operator = await prisma.operator.upsert({
+            where: { tenantId_phone: { tenantId: tenant.id, phone: '5511999990001' } },
+            update: { email: 'carlos@portaria.example', passwordHash },
+            create: {
+                tenantId: tenant.id,
+                name: 'Carlos Operador',
+                email: 'carlos@portaria.example',
+                passwordHash,
+                phone: '5511999990001',
+                active: true,
+            },
+        });
+
+        console.log(`✅ Operator: ${operator.name}`);
+
+        // -------------------------------------------------------
+        // REAL CONDOMINIUMS — always seeded (essential for operation)
+        // -------------------------------------------------------
+        await seedRealCondominiums(prisma, tenant.id);
+
+        // -------------------------------------------------------
+        // DEV FIXTURES — only in non-prod environments
+        // -------------------------------------------------------
+        if (!isProd) {
+            await seedDevFixtures(prisma, tenant.id);
+        }
+
+        console.log('\n🎉 Seed concluído!');
+        console.log(`\nTENANT_ID=${tenant.id}`);
+        console.log('👆 Copie esse valor para o seu .env\n');
+    } finally {
+        if (!prismaOverride) {
+            await prisma.$disconnect();
+        }
+    }
+}
+
+if (require.main === module) {
+    main().catch((e) => {
         console.error(e);
         process.exit(1);
-    })
-    .finally(() => prisma.$disconnect());
+    });
+}
