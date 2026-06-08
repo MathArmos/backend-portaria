@@ -11,6 +11,8 @@ import { ISituatorRepository } from '../../situator/interfaces/ISituatorReposito
 import { ICondominiumRepository } from '../../condominium/repositories/ICondominium';
 import { IOccurrenceGateway } from '../../../shared/contracts/IOccurrenceGateway';
 import { TenantReferenceValidator } from '../../../shared/validation/TenantReferenceValidator';
+import SpacesService from '../../../lib/spaces/SpacesService';
+import logger from '../../../lib/logger';
 
 const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -21,15 +23,38 @@ class OccurrenceService implements IOccurrenceGateway {
     private situatorRepository: ISituatorRepository,
     private condominiumRepository: ICondominiumRepository,
     private referenceValidator: TenantReferenceValidator,
+    private spaces: SpacesService,
   ) {}
+
+  private async resolveAttachmentUrl(value: string): Promise<string> {
+    if (/^https?:\/\//.test(value)) {
+      return value;
+    }
+    try {
+      return await this.spaces.getReadUrl(value);
+    } catch (err) {
+      logger.error({ event: 'attachment_sign_failed', key: value, err }, 'Failed to sign attachment URL');
+      throw err;
+    }
+  }
 
   // Translates the Prisma INCLUDE shape (resident.apartment.identifier) back to the
   // public DTO shape (resident.unit) so the frontend contract stays unchanged.
-  private mapToPublicDTO(raw: any): Occurrence {
+  // Expands attachment keys to fresh V4 signed URLs; absolute URLs pass through.
+  private async mapToPublicDTO(raw: any): Promise<Occurrence> {
 
     if (raw?.resident?.apartment) {
       raw.resident.unit = raw.resident.apartment.identifier;
       delete raw.resident.apartment;
+    }
+
+    if (raw?.attachments?.length > 0) {
+      raw.attachments = await Promise.all(
+        raw.attachments.map(async (att: any) => ({
+          ...att,
+          url: await this.resolveAttachmentUrl(att.url),
+        })),
+      );
     }
 
     return raw as Occurrence;
@@ -62,14 +87,14 @@ class OccurrenceService implements IOccurrenceGateway {
 
     const results = await this.repository.findAll(tenantId);
 
-    return results.map((r) => this.mapToPublicDTO(r));
+    return Promise.all(results.map((r) => this.mapToPublicDTO(r)));
   }
 
   async findByResidentId(residentId: string, tenantId: string): Promise<Occurrence[]> {
 
     const results = await this.repository.findByResidentId(residentId, tenantId);
 
-    return results.map((r) => this.mapToPublicDTO(r));
+    return Promise.all(results.map((r) => this.mapToPublicDTO(r)));
   }
 
   async findOpenByResident(residentId: string, type: OccurrenceType, tenantId: string): Promise<Occurrence | null> {
@@ -83,7 +108,7 @@ class OccurrenceService implements IOccurrenceGateway {
 
     const results = await this.repository.findByCondominiumId(condominiumId, tenantId);
 
-    return results.map((r) => this.mapToPublicDTO(r));
+    return Promise.all(results.map((r) => this.mapToPublicDTO(r)));
   }
 
   async update(id: string, tenantId: string, data: UpdateOccurrenceDTO): Promise<Occurrence> {

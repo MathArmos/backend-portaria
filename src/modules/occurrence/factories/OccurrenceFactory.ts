@@ -9,8 +9,8 @@ import { prisma } from '../../../database/prisma';
 
 const occurrenceRepository = new PrismaOccurrenceRepository(prisma);
 const situatorRepository = makeSituatorRepository();
-const occurrenceService = new OccurrenceService(occurrenceRepository, situatorRepository, condominiumRepository, tenantReferenceValidator);
 const spacesService = new SpacesService();
+const occurrenceService = new OccurrenceService(occurrenceRepository, situatorRepository, condominiumRepository, tenantReferenceValidator, spacesService);
 const occurrenceController = new OccurrenceController(occurrenceService, spacesService);
 
 export { occurrenceController, occurrenceService };

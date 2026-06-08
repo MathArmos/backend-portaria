@@ -24,9 +24,10 @@ function makeService() {
   const situatorRepo = { deletePerson: jest.fn().mockResolvedValue(undefined) };
   const condominiumRepo = { findById: jest.fn() };
   const referenceValidator = { assertReferences: jest.fn().mockResolvedValue(undefined) };
-  const service = new OccurrenceService(repo, situatorRepo as any, condominiumRepo as any, referenceValidator as any);
+  const spacesService = { getReadUrl: jest.fn().mockResolvedValue('https://signed.url/key') };
+  const service = new OccurrenceService(repo, situatorRepo as any, condominiumRepo as any, referenceValidator as any, spacesService as any);
 
-  return { service, repo, situatorRepo, condominiumRepo };
+  return { service, repo, situatorRepo, condominiumRepo, spacesService };
 }
 
 describe('create', () => {
@@ -389,5 +390,60 @@ describe('addAttachment', () => {
     });
 
     expect(result.occurrenceId).toBe(occurrenceId);
+  });
+});
+
+describe('attachment URL expansion', () => {
+
+  it('12. expands attachment key to signed URL on findById', async () => {
+
+    const { service, repo, spacesService } = makeService();
+    const created = await service.create(BASE_DTO);
+
+    repo.storage[0].attachments = [{
+      id: 'att-1',
+      occurrenceId: created.id,
+      url: 'occurrences/occ-1/uuid.jpg',
+      fileType: 'image' as const,
+      sizeBytes: 1024,
+      createdAt: new Date(),
+    }];
+
+    const result = await service.findById(created.id, BASE_DTO.tenantId);
+
+    expect(spacesService.getReadUrl).toHaveBeenCalledWith('occurrences/occ-1/uuid.jpg');
+    expect(result.attachments![0].url).toBe('https://signed.url/key');
+  });
+
+  it('13. passes through legacy absolute URL without calling getReadUrl', async () => {
+
+    const { service, repo, spacesService } = makeService();
+    const created = await service.create(BASE_DTO);
+    const legacyUrl = 'https://legacy.example.com/file.jpg';
+
+    repo.storage[0].attachments = [{
+      id: 'att-2',
+      occurrenceId: created.id,
+      url: legacyUrl,
+      fileType: 'image' as const,
+      sizeBytes: 1024,
+      createdAt: new Date(),
+    }];
+
+    const result = await service.findById(created.id, BASE_DTO.tenantId);
+
+    expect(spacesService.getReadUrl).not.toHaveBeenCalled();
+    expect(result.attachments![0].url).toBe(legacyUrl);
+  });
+
+  it('14. returns occurrence unchanged when attachments array is empty', async () => {
+
+    const { service, spacesService } = makeService();
+    const created = await service.create(BASE_DTO);
+
+    const result = await service.findById(created.id, BASE_DTO.tenantId);
+
+    expect(spacesService.getReadUrl).not.toHaveBeenCalled();
+    expect(result.attachments).toEqual([]);
   });
 });

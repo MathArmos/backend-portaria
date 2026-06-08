@@ -38,8 +38,8 @@ function makeController() {
   const situatorRepo = { deletePerson: jest.fn().mockResolvedValue(undefined) };
   const condominiumRepo = { findById: jest.fn() };
   const referenceValidator = { assertReferences: jest.fn().mockResolvedValue(undefined) };
-  const spacesService = { upload: jest.fn() };
-  const service = new OccurrenceService(repo, situatorRepo as any, condominiumRepo as any, referenceValidator as any);
+  const spacesService = { upload: jest.fn(), getReadUrl: jest.fn().mockResolvedValue('https://signed.url/key') };
+  const service = new OccurrenceService(repo, situatorRepo as any, condominiumRepo as any, referenceValidator as any, spacesService as any);
   const controller = new OccurrenceController(service, spacesService as any);
 
   return { controller, repo, service, situatorRepo, condominiumRepo, spacesService };

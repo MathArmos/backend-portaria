@@ -181,6 +181,7 @@ describe('OccurrenceService — FK cross-tenant validation', () => {
       {} as any,
       {} as any,
       mockValidator as any,
+      { getReadUrl: jest.fn() } as any,
     );
   });
 
