@@ -6,12 +6,12 @@ class SpacesService {
 
   private storage: Storage;
   private bucketName: string;
-  private publicBaseUrl: string;
+  private ttlSeconds: number;
 
   constructor() {
 
     this.bucketName = process.env.GCS_BUCKET ?? '';
-    this.publicBaseUrl = process.env.GCS_PUBLIC_BASE_URL ?? '';
+    this.ttlSeconds = parseInt(process.env.GCS_SIGNED_URL_TTL_SECONDS ?? '900', 10);
     this.storage = new Storage();
   }
 
@@ -25,7 +25,17 @@ class SpacesService {
       .file(key)
       .save(file.buffer, { contentType: file.mimetype, resumable: false });
 
-    return `${this.publicBaseUrl}/${key}`;
+    return key;
+  }
+
+  async getReadUrl(key: string): Promise<string> {
+
+    const [url] = await this.storage
+      .bucket(this.bucketName)
+      .file(key)
+      .getSignedUrl({ version: 'v4', action: 'read', expires: Date.now() + this.ttlSeconds * 1000 });
+
+    return url;
   }
 }
 
