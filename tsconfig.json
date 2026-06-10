@@ -25,5 +25,13 @@
     "skipLibCheck": true
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "src/**/__tests__"]
+  "exclude": ["node_modules", "dist", "src/**/__tests__"],
+  "ts-node": {
+    "transpileOnly": true,
+    "compilerOptions": {
+      "module": "commonjs",
+      "moduleResolution": "node10",
+      "ignoreDeprecations": "6.0"
+    }
+  }
 }
