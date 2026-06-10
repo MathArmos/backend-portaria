@@ -9,9 +9,19 @@ import { PrismaClient } from '@prisma/client';
 // PG_POOL_MAX × max-instances must stay < 100. Default 10 is safe for Tier 1;
 // recalibrate once --max-instances is fixed (M5).
 export function buildPoolConfig() {
+  // Cloud SQL (private IP) serves TLS with a Google-managed CA not in the system
+  // trust store. The migration engine treats sslmode=require as "encrypt, don't
+  // verify", but the node pg adapter verifies by default → TlsConnectionError.
+  // On a private VPC we encrypt without CA verification. Scoped to the DB pool so
+  // outbound TLS (Meta/Vertex) keeps full verification. Only enabled when the URL
+  // requests SSL, so local dev (no sslmode) is unaffected.
+  const url = process.env.DATABASE_URL ?? '';
+  const needsSsl = /sslmode=(require|no-verify|verify-ca|verify-full)/.test(url);
+
   return {
-    connectionString: process.env.DATABASE_URL,
+    connectionString: url,
     max: Number(process.env.PG_POOL_MAX ?? 10),
+    ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
   };
 }
 

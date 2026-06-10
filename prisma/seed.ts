@@ -10,7 +10,16 @@ function requireEnv(k: string): string {
 }
 
 function createPrismaClient(): PrismaClient {
-    const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+    // Cloud SQL (private IP) serves TLS with a Google-managed CA not in the system
+    // trust store. On a private VPC we encrypt without CA verification. Mirrors
+    // src/database/prisma.ts buildPoolConfig(). Only when the URL requests SSL, so
+    // local dev (no sslmode) is unaffected.
+    const url = process.env.DATABASE_URL ?? '';
+    const needsSsl = /sslmode=(require|no-verify|verify-ca|verify-full)/.test(url);
+    const adapter = new PrismaPg({
+        connectionString: url,
+        ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+    });
     return new PrismaClient({ adapter });
 }
 

@@ -5,8 +5,10 @@ import IORedis, { RedisOptions } from 'ioredis';
  *
  * TLS in-transit is opt-in via `REDIS_TLS=true` (Memorystore transit
  * encryption / M4-R7). Default off → local dev (docker-compose redis without
- * TLS) and CI are unchanged. `tls: {}` uses the system CA; if Memorystore
- * requires a specific server CA, extend to `tls: { ca: ... }`.
+ * TLS) and CI are unchanged. Memorystore presents Google's CA, whose leaf the
+ * container trust store can't verify (UNABLE_TO_VERIFY_LEAF_SIGNATURE), so we
+ * encrypt without CA verification — safe because Redis is only reachable over
+ * the private VPC connector. Mirrors the DB TLS handling in `prisma.ts`.
  */
 export function buildRedisOptions(): RedisOptions {
   const useTls = process.env.REDIS_TLS === 'true';
@@ -16,7 +18,7 @@ export function buildRedisOptions(): RedisOptions {
     port: Number(process.env.REDIS_PORT ?? 6379),
     password: process.env.REDIS_PASSWORD || undefined,
     maxRetriesPerRequest: null, // Required by BullMQ
-    ...(useTls ? { tls: {} } : {}), // Memorystore transit encryption (M4-R7)
+    ...(useTls ? { tls: { rejectUnauthorized: false } } : {}), // Memorystore transit encryption (M4-R7)
   };
 }
 
