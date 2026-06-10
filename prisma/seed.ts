@@ -122,6 +122,86 @@ export async function seedRealCondominiums(prisma: PrismaClient, tenantId: strin
     console.log(`✅ Condomínio: ${condExemplo.name}`);
 }
 
+/**
+ * Operadores QUALITY do CLIENTE (Portaria Exemplo) — staff que opera o
+ * painel web. Distinto dos sócios (ver scripts/create-partner-operators.ts).
+ * Roda sempre (prod e dev); cada operador é pulado se a senha (env) não existir,
+ * então o seed prod normal não quebra quando as envs não estão presentes.
+ * Idempotente: upsert por (tenantId, phone). Login no painel é por email.
+ */
+interface ClientOperatorSeed {
+    name: string;
+    title: string; // descritivo (logs); a role é sempre QUALITY
+    email: string;
+    phone: string;
+    passwordEnv: string;
+}
+
+const CLIENT_OPERATORS: ClientOperatorSeed[] = [
+    { name: 'Bruno', title: 'Diretor', email: 'diretor@portaria.example', phone: '5511900000201', passwordEnv: 'CLIENT_ALAN_PASSWORD' },
+    { name: 'Diego', title: 'Técnico', email: 'tecnico@portaria.example', phone: '5511900000202', passwordEnv: 'CLIENT_MARCO_PASSWORD' },
+];
+
+export async function seedClientOperators(prisma: PrismaClient, tenantId: string): Promise<void> {
+    const rounds = Number(process.env.BCRYPT_ROUNDS ?? 12);
+
+    for (const op of CLIENT_OPERATORS) {
+        const pwd = process.env[op.passwordEnv];
+        if (!pwd) {
+            console.log(`⏭️  Operador cliente ${op.name} (${op.title}) pulado — env ${op.passwordEnv} ausente`);
+            continue;
+        }
+
+        const passwordHash = await bcrypt.hash(pwd, rounds);
+        const created = await prisma.operator.upsert({
+            where: { tenantId_phone: { tenantId, phone: op.phone } },
+            update: { name: op.name, email: op.email, passwordHash, role: OperatorRole.QUALITY, active: true },
+            create: { tenantId, name: op.name, email: op.email, passwordHash, phone: op.phone, role: OperatorRole.QUALITY, active: true },
+        });
+
+        console.log(`✅ ${created.role} (cliente/${op.title}): ${created.name} — ${created.email}`);
+    }
+}
+
+/**
+ * Operadores QUALITY dos SÓCIOS da Portaria Exemplo (para conhecerem o sistema).
+ * Mesmo padrão do seedClientOperators: roda sempre, pula se a senha-env ausente,
+ * idempotente por (tenantId, phone). Login no painel por email.
+ */
+interface PartnerOperatorSeed {
+    name: string;
+    email: string;
+    phone: string;
+    passwordEnv: string;
+}
+
+const PARTNER_OPERATORS: PartnerOperatorSeed[] = [
+    { name: 'Paula Andrade', email: 'socia.a@portaria.example', phone: '5511900000101', passwordEnv: 'PARTNER_PRISCILA_PASSWORD' },
+    { name: 'João Moreira', email: 'socio.b@portaria.example', phone: '5511900000102', passwordEnv: 'PARTNER_JOSE_PASSWORD' },
+    { name: 'Lucas Ferreira', email: 'socio.c@portaria.example', phone: '5511900000103', passwordEnv: 'PARTNER_LUCAS_PASSWORD' },
+];
+
+export async function seedPartnerOperators(prisma: PrismaClient, tenantId: string): Promise<void> {
+    const rounds = Number(process.env.BCRYPT_ROUNDS ?? 12);
+
+    for (const op of PARTNER_OPERATORS) {
+        const pwd = process.env[op.passwordEnv];
+        if (!pwd) {
+            console.log(`⏭️  Sócio ${op.name} pulado — env ${op.passwordEnv} ausente`);
+            continue;
+        }
+
+        const passwordHash = await bcrypt.hash(pwd, rounds);
+        const created = await prisma.operator.upsert({
+            where: { tenantId_phone: { tenantId, phone: op.phone } },
+            update: { name: op.name, email: op.email, passwordHash, role: OperatorRole.QUALITY, active: true },
+            create: { tenantId, name: op.name, email: op.email, passwordHash, phone: op.phone, role: OperatorRole.QUALITY, active: true },
+        });
+
+        console.log(`✅ ${created.role} (sócio): ${created.name} — ${created.email}`);
+    }
+}
+
 export async function seedDevFixtures(prisma: PrismaClient, tenantId: string): Promise<void> {
     // -------------------------------------------------------
     // QUALITY OPERATOR (dev fixture — hardcoded password)
@@ -582,6 +662,12 @@ export async function main(prismaOverride?: PrismaClient): Promise<void> {
         // REAL CONDOMINIUMS — always seeded (essential for operation)
         // -------------------------------------------------------
         await seedRealCondominiums(prisma, tenant.id);
+
+        // -------------------------------------------------------
+        // CLIENT QUALITY OPERATORS — always (skips per-operator if env absent)
+        // -------------------------------------------------------
+        await seedClientOperators(prisma, tenant.id);
+        await seedPartnerOperators(prisma, tenant.id);
 
         // -------------------------------------------------------
         // DEV FIXTURES — only in non-prod environments

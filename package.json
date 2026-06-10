@@ -16,6 +16,7 @@
     "test:integration": "jest --runInBand --testPathPatterns=\"(integration|cb|lgpd|smoke)\"",
     "setup:webhook": "ts-node-dev --transpile-only scripts/setup-situator-webhook.ts",
     "seed": "ts-node --transpile-only prisma/seed.ts",
+    "seed:partners": "ts-node --transpile-only scripts/create-partner-operators.ts",
     "dev:reset-session": "ts-node --transpile-only scripts/reset-session.ts"
   },
   "repository": {
