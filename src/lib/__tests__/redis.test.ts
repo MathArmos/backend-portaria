@@ -15,9 +15,9 @@ describe('redis — REDIS_TLS in-transit toggle (M4-R7)', () => {
     }
   });
 
-  it('includes tls:{} when REDIS_TLS=true', () => {
+  it('includes tls with rejectUnauthorized:false when REDIS_TLS=true', () => {
     process.env.REDIS_TLS = 'true';
-    expect(buildRedisOptions().tls).toEqual({});
+    expect(buildRedisOptions().tls).toEqual({ rejectUnauthorized: false });
   });
 
   it('omits tls when REDIS_TLS=false', () => {
