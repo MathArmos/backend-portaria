@@ -27,7 +27,7 @@ const mockResponse = () => {
 
 const VALID_BODY = {
   residentId:    '550e8400-e29b-41d4-a716-446655440001',
-  condominiumId: 'condo-A',
+  condominiumId: '550e8400-e29b-41d4-a716-446655440002',
   type:          'VISITOR',
   scheduledAt:   '2026-06-01T10:00:00.000Z',
   guests:        [{ name: 'João Silva' }],
