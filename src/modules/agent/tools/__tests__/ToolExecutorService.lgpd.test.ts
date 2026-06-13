@@ -101,7 +101,7 @@ describe('ToolExecutorService — LGPD', () => {
 
   it('[TM-005] execute() com input vazio — retorna ToolResult de erro sem lançar exceção', async () => {
 
-    const toolCall = { id: 'tc1', name: 'registerAccess', input: {} };
+    const toolCall = { id: 'tc1', name: 'preregisterVisitor', input: {} };
 
     const result = await service.execute(toolCall as any, ctx as any);
 

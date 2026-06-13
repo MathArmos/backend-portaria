@@ -79,18 +79,18 @@ describe('ToolExecutorService — Security', () => {
     expect(mockDevice.findByResidentId).not.toHaveBeenCalledWith('999', expect.anything());
   });
 
-  it('[FUNC-01] registerAccess VISITOR — happy path — retorna success true e situatorRef', async () => {
+  it('[FUNC-01] preregisterVisitor VISITOR — happy path — retorna success true e preregistrationId', async () => {
 
     const toolCall = {
       id: 'tc3',
-      name: 'registerAccess',
-      input: { visitorType: 'VISITOR', visitorName: 'João Silva', unit: 'Apto 101' },
+      name: 'preregisterVisitor',
+      input: { visitorType: 'VISITOR', visitorName: 'João Silva' },
     };
 
     const result = await service.execute(toolCall as any, ctx as any);
 
     expect(result.success).toBe(true);
-    expect((result.data as any).situatorRef).toEqual(expect.any(String));
+    expect((result.data as any).preregistrationId).toEqual(expect.any(String));
   });
 
   it('[FUNC-03] execute com tool desconhecida — retorna success false com mensagem de erro', async () => {
