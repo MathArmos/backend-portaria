@@ -2,8 +2,8 @@ import { mixed, number, object, string } from 'yup';
 import { DeviceType } from '../../models/Device';
 
 export const createDeviceSchema = object({
-    condominiumId: string().required(),
-    apartmentId: string().required(),
+    condominiumId: string().uuid().required(),
+    apartmentId: string().uuid().required(),
     residentId: string().uuid().required(),
     serial: string().required(),
     type: mixed<DeviceType>()

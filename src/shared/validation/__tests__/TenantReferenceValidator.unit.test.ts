@@ -202,4 +202,46 @@ describe('TenantReferenceValidator', () => {
       expect(sessionFindById).toHaveBeenCalledWith('sess-1', TENANT_A);
     });
   });
+
+  describe('assertReferences — parent-child consistency', () => {
+
+    it('throws AppError(422) when resident belongs to a different condominium', async () => {
+      const residentFindById = jest.fn().mockResolvedValue({ ...makeResident(TENANT_A), condominiumId: 'cond-2' });
+      const condominiumFindById = jest.fn().mockResolvedValue(makeCondominium(TENANT_A));
+      const { residentRepo, condominiumRepo, apartmentRepo, sessionRepo } = makeRepos({ residentFindById, condominiumFindById });
+      const validator = new TenantReferenceValidator(residentRepo, condominiumRepo, apartmentRepo, sessionRepo);
+
+      await expect(validator.assertReferences({ condominiumId: 'cond-1', residentId: 'res-1' }, TENANT_A))
+        .rejects.toMatchObject({ statusCode: 422, message: 'Resident does not belong to the given condominium' });
+    });
+
+    it('resolves when resident belongs to the given condominium', async () => {
+      const residentFindById = jest.fn().mockResolvedValue(makeResident(TENANT_A)); // condominiumId: 'cond-1'
+      const condominiumFindById = jest.fn().mockResolvedValue(makeCondominium(TENANT_A));
+      const { residentRepo, condominiumRepo, apartmentRepo, sessionRepo } = makeRepos({ residentFindById, condominiumFindById });
+      const validator = new TenantReferenceValidator(residentRepo, condominiumRepo, apartmentRepo, sessionRepo);
+
+      await expect(validator.assertReferences({ condominiumId: 'cond-1', residentId: 'res-1' }, TENANT_A))
+        .resolves.toBeUndefined();
+    });
+
+    it('throws AppError(422) when apartment belongs to a different condominium', async () => {
+      const apartmentFindById = jest.fn().mockResolvedValue({ ...makeApartment(), condominiumId: 'cond-2' });
+      const condominiumFindById = jest.fn().mockResolvedValue(makeCondominium(TENANT_A));
+      const { residentRepo, condominiumRepo, apartmentRepo, sessionRepo } = makeRepos({ apartmentFindById, condominiumFindById });
+      const validator = new TenantReferenceValidator(residentRepo, condominiumRepo, apartmentRepo, sessionRepo);
+
+      await expect(validator.assertReferences({ condominiumId: 'cond-1', apartmentId: 'apt-1' }, TENANT_A))
+        .rejects.toMatchObject({ statusCode: 422, message: 'Apartment does not belong to the given condominium' });
+    });
+
+    it('skips the consistency check when no condominiumId is passed', async () => {
+      const residentFindById = jest.fn().mockResolvedValue({ ...makeResident(TENANT_A), condominiumId: 'cond-2' });
+      const { residentRepo, condominiumRepo, apartmentRepo, sessionRepo } = makeRepos({ residentFindById });
+      const validator = new TenantReferenceValidator(residentRepo, condominiumRepo, apartmentRepo, sessionRepo);
+
+      await expect(validator.assertReferences({ residentId: 'res-1' }, TENANT_A))
+        .resolves.toBeUndefined();
+    });
+  });
 });
