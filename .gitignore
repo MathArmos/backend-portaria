@@ -20,10 +20,12 @@ prisma/migrations/
 # Editor
 .vscode/
 .idea/
+.claude/settings.local.json
+.cursor/
+.windsurf/
 
 # SO
 .DS_Store
 Thumbs.db
 
-# Claude Code
-.claude/
+

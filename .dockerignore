@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+dist/
+build/
+
+# Environment — never in image
+.env
+.env.*
+
+# Git
+.git/
+.gitignore
+.github/
+
+# Dev tooling / IDE
+.claude/
+.cursor/
+.windsurf/
+.vscode/
+.idea/
+
+# Feature specs / project planning
+.specs/
+
+# Tests
+**/__tests__/
+**/*.test.ts
+**/*.spec.ts
+jest.config.js
+
+# Compose & deploy scripts
+docker-compose.yml
+scripts/
+
+# Docs / misc
+CHANGELOG.md
+postman_collection.json
+
+# Logs & OS artifacts
+*.log
+logs/
+.DS_Store
+Thumbs.db

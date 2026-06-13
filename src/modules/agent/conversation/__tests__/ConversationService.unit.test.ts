@@ -1,0 +1,310 @@
+import ConversationService from '../services/ConversationService';
+import { MessageSequence } from '../../models/AgentDTOs';
+import { DEFAULT_PROCEDURES } from '../../../condominium/services/CondominiumRulesService';
+
+jest.mock('../../../../lib/logger', () => ({
+  __esModule: true,
+  default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock('../../../../lib/errors/ErrorHandler', () => ({
+  ErrorHandler: { handle: jest.fn() },
+}));
+
+jest.mock('../../../../lib/queues/ReviewQueue', () => ({
+  __esModule: true,
+  default: { add: jest.fn().mockResolvedValue(undefined) },
+}));
+
+function makeService(overrides: Record<string, any> = {}) {
+
+  const mocks = {
+    residentService: {
+      findByPhone: jest.fn().mockResolvedValue({ id: 'r1', name: 'Ana', apartmentId: 'apt-1', condominiumId: 'c1' }),
+    },
+    condominiumService: {
+      findById: jest.fn().mockResolvedValue({ id: 'c1', name: 'Cond. Teste', personalityJson: null, situatorAccountId: null }),
+    },
+    condominiumRulesService: {
+      findByCondominiumId: jest.fn().mockRejectedValue(new Error('not configured')),
+      buildProceduresForPrompt: jest.fn().mockResolvedValue(DEFAULT_PROCEDURES),
+    },
+    sessionService: {
+      findOpenByPhone: jest.fn().mockResolvedValue({ id: 's1', status: 'ACTIVE' }),
+      create: jest.fn().mockResolvedValue({ id: 's1', status: 'ACTIVE' }),
+      updateStatus: jest.fn().mockResolvedValue(undefined),
+    },
+    messageService: {
+      create: jest.fn().mockResolvedValue({ id: 'msg1' }),
+      findBySessionId: jest.fn().mockResolvedValue([]),
+    },
+    metaSenderService: {
+      sendText: jest.fn().mockResolvedValue(undefined),
+      sendTextOrFallback: jest.fn().mockResolvedValue(undefined),
+    },
+    systemPromptBuilder: {
+      build: jest.fn().mockReturnValue('system prompt mock'),
+    },
+    llmService: {
+      chat: jest.fn().mockResolvedValue({
+        stopReason: 'end_turn',
+        text: '{"messages":[{"text":"Olá!"}],"awaitingConfirmation":false}',
+        toolCalls: [],
+      }),
+    },
+    toolExecutorService: {
+      execute: jest.fn(),
+    },
+    escalationService: {
+      create: jest.fn().mockResolvedValue({ id: 'esc-1' }),
+      findBySessionId: jest.fn().mockResolvedValue([]),
+      addReview: jest.fn().mockResolvedValue(undefined),
+    },
+    messageDispatcherService: {
+      dispatch: jest.fn().mockResolvedValue(undefined),
+    },
+    syndicService: {
+      findActiveByPhone: jest.fn().mockResolvedValue([]),
+    },
+    apartmentRepository: {
+      findById: jest.fn().mockResolvedValue({ id: 'apt-1', tenantId: 'tenant-test', condominiumId: 'c1', identifier: '101', block: null, floor: null, type: 'APARTMENT', active: true, createdAt: new Date(), updatedAt: new Date() }),
+    },
+    redis: {
+      set: jest.fn().mockResolvedValue('OK'),
+      get: jest.fn().mockResolvedValue(null),
+      del: jest.fn().mockResolvedValue(1),
+      exists: jest.fn().mockResolvedValue(0),
+      incr: jest.fn().mockResolvedValue(1),
+      expire: jest.fn().mockResolvedValue(1),
+    },
+    whatsAppQueue: {
+      add: jest.fn().mockResolvedValue(undefined),
+    },
+    ...overrides,
+  };
+
+  const service = new ConversationService(
+    mocks.residentService as any,
+    mocks.condominiumService as any,
+    mocks.condominiumRulesService as any,
+    mocks.sessionService as any,
+    mocks.messageService as any,
+    mocks.metaSenderService as any,
+    mocks.systemPromptBuilder as any,
+    mocks.llmService as any,
+    mocks.toolExecutorService as any,
+    mocks.escalationService as any,
+    mocks.messageDispatcherService as any,
+    mocks.syndicService as any,
+    mocks.apartmentRepository as any,
+    mocks.redis as any,
+    mocks.whatsAppQueue as any,
+  );
+
+  return { service, mocks };
+}
+
+const baseJob = {
+  from: '5511999',
+  wamid: 'wamid-1',
+  text: 'Oi portaria',
+  type: 'text',
+  timestamp: Date.now(),
+  phoneNumberId: 'phone-123',
+};
+
+describe('ConversationService — Dispatch', () => {
+
+  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
+  afterAll(() => { delete process.env.TENANT_ID; });
+
+  it('[DISP-001] MessageSequence com múltiplas mensagens é despachada sem colapso', async () => {
+
+    const splitJson = JSON.stringify({
+      messages: [
+        { text: 'Olá, Matheus! Vamos solicitar seu controle.' },
+        { text: 'Preencha os campos abaixo:' },
+        { text: '1. Já possui controle/tag? ...' },
+      ],
+      awaitingConfirmation: true,
+    });
+
+    const { service, mocks } = makeService({
+      llmService: {
+        chat: jest.fn()
+          .mockResolvedValueOnce({ stopReason: 'end_turn', text: 'preview', toolCalls: [] })
+          .mockResolvedValue({ stopReason: 'end_turn', text: splitJson, toolCalls: [] }),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    const dispatchArg = (mocks.messageDispatcherService.dispatch as jest.Mock).mock.calls[0][0];
+    const sequence = dispatchArg.sequence as MessageSequence;
+
+    expect(sequence.messages).toHaveLength(3);
+    expect(sequence.awaitingConfirmation).toBe(true);
+  });
+
+  it('[DISP-002] MessageSequence normal com múltiplas mensagens é preservada intacta', async () => {
+
+    const normalJson = JSON.stringify({
+      messages: [
+        { text: 'Olá, Matheus!' },
+        { text: 'Como posso ajudá-lo hoje?' },
+      ],
+      awaitingConfirmation: false,
+    });
+
+    const { service, mocks } = makeService({
+      llmService: {
+        chat: jest.fn()
+          .mockResolvedValueOnce({ stopReason: 'end_turn', text: 'hello', toolCalls: [] })
+          .mockResolvedValue({ stopReason: 'end_turn', text: normalJson, toolCalls: [] }),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    const dispatchArg = (mocks.messageDispatcherService.dispatch as jest.Mock).mock.calls[0][0];
+    const sequence = dispatchArg.sequence as MessageSequence;
+
+    expect(sequence.messages).toHaveLength(2);
+  });
+});
+
+describe('ConversationService — Guards', () => {
+
+  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
+  afterAll(() => { delete process.env.TENANT_ID; });
+
+  it('[GUARD-01] sessão ESCALATED — retorna sem chamar llmService.chat', async () => {
+
+    const { service, mocks } = makeService({
+      sessionService: {
+        findOpenByPhone: jest.fn().mockResolvedValue({ id: 's1', status: 'ESCALATED' }),
+        create: jest.fn().mockResolvedValue({ id: 's1', status: 'ESCALATED' }),
+        updateStatus: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    expect(mocks.llmService.chat).not.toHaveBeenCalled();
+    expect(mocks.messageDispatcherService.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('[GUARD-02] wamid duplicado — messageService.create lança erro → retorna sem dispatch', async () => {
+
+    const { service, mocks } = makeService({
+      messageService: {
+        create: jest.fn().mockRejectedValue(new Error('Message with this wamid already exists.')),
+        findBySessionId: jest.fn().mockResolvedValue([]),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    expect(mocks.llmService.chat).not.toHaveBeenCalled();
+  });
+
+  it('[GUARD-03] keyword escalation — "quero falar com atendente" → escalationService.create chamado', async () => {
+
+    const keywordJob = { ...baseJob, text: 'quero falar com atendente' };
+    const { service, mocks } = makeService();
+
+    await service.processMessage(keywordJob as any);
+
+    expect(mocks.escalationService.create).toHaveBeenCalledTimes(1);
+    expect(mocks.llmService.chat).not.toHaveBeenCalled();
+  });
+
+  it('[GUARD-04] redis.set chamado com lockKey, wamid, EX e NX antes do processamento', async () => {
+
+    const { service, mocks } = makeService();
+
+    await service.processMessage(baseJob as any);
+
+    expect(mocks.redis.set).toHaveBeenCalledWith('lock:phone:5511999', 'wamid-1', 'EX', 120, 'NX');
+  });
+
+  it('[GUARD-05] redis.del chamado no finally mesmo quando sessionService lança erro', async () => {
+
+    const { service, mocks } = makeService({
+      sessionService: {
+        findOpenByPhone: jest.fn().mockRejectedValue(new Error('DB down')),
+        create: jest.fn(),
+        updateStatus: jest.fn(),
+      },
+    });
+
+    await expect(service.processMessage(baseJob as any)).rejects.toThrow('DB down');
+
+    expect(mocks.redis.del).toHaveBeenCalledWith('lock:phone:5511999');
+  });
+});
+
+describe('ConversationService — escalateFailedJob', () => {
+
+  const failedJob = {
+    tenantId: 'tenant-test',
+    from: '5511999',
+    wamid: 'wamid-fail-1',
+    type: 'text',
+    timestamp: '1234567890',
+    phoneNumberId: 'phone-123',
+  };
+
+  it('[EFJ-001] com sessão aberta → cria escalation e envia reassurance', async () => {
+
+    const { service, mocks } = makeService();
+
+    await service.escalateFailedJob(failedJob as any);
+
+    expect(mocks.escalationService.create).toHaveBeenCalled();
+    expect(mocks.metaSenderService.sendTextOrFallback).toHaveBeenCalledWith(
+      failedJob.from,
+      expect.any(String),
+      mocks.redis,
+    );
+  });
+
+  it('[EFJ-002] sem sessão aberta → não cria escalation, apenas envia reassurance', async () => {
+
+    const { service, mocks } = makeService({
+      sessionService: {
+        findOpenByPhone: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue(undefined),
+        updateStatus: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    await service.escalateFailedJob(failedJob as any);
+
+    expect(mocks.escalationService.create).not.toHaveBeenCalled();
+    expect(mocks.metaSenderService.sendTextOrFallback).toHaveBeenCalledWith(
+      failedJob.from,
+      expect.any(String),
+      mocks.redis,
+    );
+  });
+
+  it('[EFJ-003] erro interno em findOpenByPhone → nunca lança e ainda envia reassurance', async () => {
+
+    const { service, mocks } = makeService({
+      sessionService: {
+        findOpenByPhone: jest.fn().mockRejectedValue(new Error('DB down')),
+        create: jest.fn().mockResolvedValue(undefined),
+        updateStatus: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    await expect(service.escalateFailedJob(failedJob as any)).resolves.toBeUndefined();
+
+    expect(mocks.metaSenderService.sendTextOrFallback).toHaveBeenCalledWith(
+      failedJob.from,
+      expect.any(String),
+      mocks.redis,
+    );
+  });
+});

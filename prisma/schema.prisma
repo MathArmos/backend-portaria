@@ -1,0 +1,545 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Tenant {
+  id           String   @id @default(uuid())
+  document     String   @unique
+  name         String
+  email        String
+  slug         String   @unique
+  active       Boolean  @default(true)
+  tokenVersion Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  condominiums            Condominium[]
+  condoRules              CondominiumRules[]
+  residents               Resident[]
+  frequentVisitors        FrequentVisitor[]
+  sessions                Session[]
+  messages                Message[]
+  actions                 Action[]
+  accessRequests          AccessRequest[]
+  escalations             Escalation[]
+  operators               Operator[]
+  occurrences             Occurrence[]
+  syndics                 Syndic[]
+  apartments              Apartment[]
+  devices                 Device[]
+  visitorPreregistrations VisitorPreregistration[]
+}
+
+model Condominium {
+  id                String   @id @default(uuid())
+  tenantId          String
+  name              String
+  address           String?
+  situatorAccountId String?
+  personalityJson   Json?
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id])
+  rules                   CondominiumRules?
+  residents               Resident[]
+  accessRequests          AccessRequest[]
+  syndics                 Syndic[]
+  apartments              Apartment[]
+  devices                 Device[]
+  occurrences             Occurrence[]
+  visitorPreregistrations VisitorPreregistration[]
+
+  @@index([tenantId])
+}
+
+model CondominiumRules {
+  id            String @id @default(uuid())
+  tenantId      String
+  condominiumId String @unique
+
+  requiresVisitorDocument   Boolean @default(false)
+  requiresProviderDocument  Boolean @default(true)
+  allowsRemoteAuthorization Boolean @default(true)
+  maxSimultaneousVisitors   Int?
+  /// Regras imperativas que o agente DEVE obedecer (ex: "Após 22h exige autorização via WhatsApp"). Delimitado em <procedures> no prompt.
+  customProcedures          String?
+  /// Conteúdo informacional Q&A que o agente CITA (ex: "Academia: 6h-22h"). Delimitado em <faq> no prompt. Cap: LLM_MAX_FAQ_CHARS.
+  faqContent                String? @map("faq_content")
+  serviceProviderHours      Json?   @map("service_provider_hours")
+  realEstateAgentHours      Json?   @map("real_estate_agent_hours")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+
+  @@index([tenantId])
+}
+
+enum ApartmentType {
+  APARTMENT
+  HOUSE
+  COMMERCIAL
+}
+
+model Apartment {
+  id            String        @id @default(uuid())
+  tenantId      String
+  condominiumId String
+  identifier    String
+  block         String?
+  floor         Int?
+  type          ApartmentType @default(APARTMENT)
+  active        Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Restrict)
+  residents   Resident[]
+  devices     Device[]
+
+  @@unique([condominiumId, identifier])
+  @@index([tenantId])
+  @@index([tenantId, condominiumId])
+}
+
+model Resident {
+  id            String   @id @default(uuid())
+  tenantId      String
+  condominiumId String
+  apartmentId   String
+  name          String
+  phone         String
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id])
+  condominium             Condominium              @relation(fields: [condominiumId], references: [id])
+  apartment               Apartment                @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  frequentVisitors        FrequentVisitor[]
+  sessions                Session[]
+  accessRequests          AccessRequest[]
+  escalations             Escalation[]
+  occurrences             Occurrence[]
+  syndics                 Syndic[]
+  devices                 Device[]
+  visitorPreregistrations VisitorPreregistration[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId])
+  @@index([tenantId, phone])
+  @@index([tenantId, apartmentId])
+}
+
+model FrequentVisitor {
+  id         String   @id @default(uuid())
+  tenantId   String
+  residentId String
+  name       String
+  alias      String?
+  phone      String?
+  document   String?
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  resident Resident @relation(fields: [residentId], references: [id])
+
+  @@index([tenantId])
+  @@index([residentId])
+}
+
+enum SessionStatus {
+  ACTIVE
+  ESCALATED
+  CLOSED
+  AWAITING_FOLLOWUP
+}
+
+model Session {
+  id         String        @id @default(uuid())
+  tenantId   String
+  residentId String?
+  phone      String
+  status     SessionStatus @default(ACTIVE)
+  lastWamid  String?
+  startedAt  DateTime      @default(now())
+  closedAt   DateTime?
+  updatedAt  DateTime      @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  resident    Resident?    @relation(fields: [residentId], references: [id])
+  messages    Message[]
+  actions     Action[]
+  escalations Escalation[]
+
+  @@index([tenantId])
+  @@index([tenantId, phone])
+  @@index([tenantId, status])
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model Message {
+  id          String      @id @default(uuid())
+  tenantId    String
+  sessionId   String
+  wamid       String      @unique
+  role        MessageRole
+  content     String
+  timestamp   BigInt
+  processed   Boolean     @default(false)
+  retainUntil DateTime?
+  createdAt   DateTime    @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  session Session @relation(fields: [sessionId], references: [id])
+
+  @@index([tenantId])
+  @@index([sessionId, timestamp])
+  @@index([wamid])
+}
+
+enum ActionType {
+  REGISTER_ACCESS
+  REGISTER_FREQUENT_VISITOR
+  OPEN_TICKET
+  ESCALATE_TO_OPERATOR
+  SEND_HSM_TEMPLATE
+}
+
+enum ActionStatus {
+  PENDING
+  EXECUTED
+  FAILED
+}
+
+model Action {
+  id         String       @id @default(uuid())
+  tenantId   String
+  sessionId  String
+  type       ActionType
+  payload    Json
+  result     Json?
+  status     ActionStatus @default(PENDING)
+  executedAt DateTime?
+  createdAt  DateTime     @default(now())
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  session       Session        @relation(fields: [sessionId], references: [id])
+  accessRequest AccessRequest?
+}
+
+enum AccessRequestType {
+  VISITOR
+  SERVICE_PROVIDER
+  GUEST_LIST
+  REAL_ESTATE_AGENT
+}
+
+enum AccessRequestStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+  CANCELLED
+}
+
+model AccessRequest {
+  id             String              @id @default(uuid())
+  tenantId       String
+  residentId     String
+  condominiumId  String
+  actionId       String?             @unique
+  type           AccessRequestType
+  scheduledAt    DateTime
+  scheduledEndAt DateTime?
+  allowReentry   Boolean?
+  status         AccessRequestStatus @default(PENDING)
+  situatorRef    String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  resident    Resident    @relation(fields: [residentId], references: [id])
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  action      Action?     @relation(fields: [actionId], references: [id])
+  guests      Guest[]
+
+  @@index([tenantId])
+  @@index([residentId])
+  @@index([tenantId, status])
+  @@index([tenantId, scheduledAt])
+}
+
+model Guest {
+  id              String   @id @default(uuid())
+  accessRequestId String
+  name            String
+  document        String?
+  createdAt       DateTime @default(now())
+
+  accessRequest AccessRequest @relation(fields: [accessRequestId], references: [id])
+
+  @@index([accessRequestId])
+}
+
+enum EscalationReason {
+  HIGH_FRUSTRATION
+  CRITICAL_SITUATION
+  OUT_OF_FLOW
+  FRAUD_SUSPICION
+  REQUIRES_APPROVAL
+}
+
+enum EscalationStatus {
+  PENDING
+  IN_PROGRESS
+  RESOLVED
+  EXPIRED
+}
+
+model Escalation {
+  id             String           @id @default(uuid())
+  tenantId       String
+  sessionId      String
+  residentId     String
+  operatorId     String?
+  reason         EscalationReason
+  contextSummary String
+  status         EscalationStatus @default(PENDING)
+  learning       String?
+  resolvedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  session  Session   @relation(fields: [sessionId], references: [id])
+  resident Resident  @relation(fields: [residentId], references: [id])
+  operator Operator? @relation(fields: [operatorId], references: [id])
+  review   Review?
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([residentId])
+}
+
+enum OperatorRole {
+  OPERATOR
+  QUALITY
+}
+
+model Operator {
+  id           String       @id @default(uuid())
+  tenantId     String
+  name         String
+  email        String
+  passwordHash String
+  phone        String
+  role         OperatorRole @default(OPERATOR)
+  active       Boolean      @default(true)
+  tokenVersion Int          @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  escalations Escalation[]
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, phone])
+  @@index([tenantId])
+}
+
+model Review {
+  id           String   @id @default(uuid())
+  escalationId String   @unique
+  rating       Int
+  comment      String?
+  createdAt    DateTime @default(now())
+
+  escalation Escalation @relation(fields: [escalationId], references: [id])
+}
+
+enum OccurrenceType {
+  SOLICITACAO_CONTROLE
+  SOLICITACAO_TAG_PEDESTRE
+  PROBLEMA_CONTROLE
+  PROBLEMA_TAG_VEICULAR
+  SOLICITACAO_SINDICO
+  ADMINISTRATIVO_INTERNO
+  ADMINISTRATIVO_EXTERNO
+  CHAMADO_TECNICO
+  RECLAMACAO_BARULHO
+  SOLICITACAO_IMAGEM
+  BLOQUEIO_EXCLUSAO
+}
+
+enum OccurrenceStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum ActorRole {
+  AGENT
+  OPERATOR
+  QUALITY
+}
+
+model Occurrence {
+  id            String           @id @default(uuid())
+  tenantId      String
+  condominiumId String
+  residentId    String
+  type          OccurrenceType
+  reason        String?
+  metadata      Json?
+  status        OccurrenceStatus @default(OPEN)
+  createdBy     ActorRole
+  resolvedAt    DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  tenant      Tenant                 @relation(fields: [tenantId], references: [id])
+  condominium Condominium            @relation(fields: [condominiumId], references: [id], onDelete: Restrict)
+  resident    Resident               @relation(fields: [residentId], references: [id])
+  attachments OccurrenceAttachment[]
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, type])
+  @@index([residentId, tenantId])
+}
+
+enum AttachmentFileType {
+  image
+  video
+  text
+}
+
+model OccurrenceAttachment {
+  id           String             @id @default(uuid())
+  occurrenceId String
+  url          String
+  fileType     AttachmentFileType
+  sizeBytes    Int
+  createdAt    DateTime           @default(now())
+
+  occurrence Occurrence @relation(fields: [occurrenceId], references: [id])
+
+  @@index([occurrenceId])
+}
+
+enum DeviceType {
+  TAG
+  TAG_VEHICLE
+  GATE_CONTROL
+}
+
+enum DeviceStatus {
+  REQUESTED
+  SEPARATING
+  SHIPPED
+  DELIVERED
+  ACTIVE
+  BLOCKED
+  LOST
+  RETURNED
+}
+
+model Device {
+  id                  String       @id @default(uuid())
+  tenantId            String
+  condominiumId       String
+  apartmentId         String
+  residentId          String?
+  serial              String
+  type                DeviceType
+  status              DeviceStatus @default(REQUESTED)
+  deliverySLADays     Int
+  requestedAt         DateTime
+  estimatedDeliveryAt DateTime
+  beneficiaryName     String?
+  vehiclePlate        String?
+  vehicleBrand        String?
+  vehicleModel        String?
+  vehicleColor        String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Restrict)
+  apartment   Apartment   @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  resident    Resident?   @relation(fields: [residentId], references: [id], onDelete: Restrict)
+
+  @@unique([serial, condominiumId])
+  @@index([tenantId])
+  @@index([residentId, tenantId])
+  @@index([condominiumId, tenantId])
+}
+
+enum SyndicRole {
+  SYNDIC
+  SUBSYNDIC
+  COUNCIL_MEMBER
+}
+
+model Syndic {
+  id            String     @id @default(uuid())
+  tenantId      String
+  condominiumId String
+  residentId    String?
+  phoneNumber   String
+  role          SyndicRole
+  mandateStart  DateTime
+  mandateEnd    DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  resident    Resident?   @relation(fields: [residentId], references: [id])
+
+  @@unique([tenantId, condominiumId, phoneNumber])
+  @@index([tenantId])
+  @@index([tenantId, phoneNumber])
+}
+
+enum VisitorPreregistrationType {
+  VISITOR
+  SERVICE_PROVIDER
+}
+
+model VisitorPreregistration {
+  id               String                     @id @default(uuid())
+  tenantId         String
+  condominiumId    String
+  residentId       String
+  situatorPersonId Int
+  name             String
+  type             VisitorPreregistrationType
+  document         String?
+  phone            String?
+  createdAt        DateTime                   @default(now())
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  condominium Condominium @relation(fields: [condominiumId], references: [id])
+  resident    Resident    @relation(fields: [residentId], references: [id])
+
+  @@unique([tenantId, situatorPersonId])
+  @@index([tenantId])
+  @@index([residentId])
+}

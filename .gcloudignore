@@ -1,0 +1,49 @@
+# When this file exists, gcloud uses it INSTEAD of .gitignore to decide what to
+# upload as the Cloud Build source. Mirrors .dockerignore so prisma/migrations/
+# (which .gitignore excludes) IS uploaded and ends up in the image.
+
+# Dependencies
+node_modules/
+
+# Build artifacts
+dist/
+build/
+
+# Environment — never in image
+.env
+.env.*
+
+# Git
+.git/
+.gitignore
+.github/
+
+# Dev tooling / IDE
+.claude/
+.cursor/
+.windsurf/
+.vscode/
+.idea/
+
+# Feature specs / project planning
+.specs/
+
+# Tests
+**/__tests__/
+**/*.test.ts
+**/*.spec.ts
+jest.config.js
+
+# Compose & deploy scripts
+docker-compose.yml
+scripts/
+
+# Docs / misc
+CHANGELOG.md
+postman_collection.json
+
+# Logs & OS artifacts
+*.log
+logs/
+.DS_Store
+Thumbs.db

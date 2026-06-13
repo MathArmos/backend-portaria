@@ -1,0 +1,214 @@
+import { Redis } from 'ioredis';
+import logger from '../../../lib/logger';
+import { CircuitBreaker } from '../../../lib/CircuitBreaker';
+import { CircuitOpenError } from '../../../lib/errors/CircuitOpenError';
+import { IMessageSender } from '../../../shared/contracts/IMessageSender';
+
+class MetaSenderService implements IMessageSender {
+
+  private readonly breaker: CircuitBreaker;
+
+  constructor() {
+
+    this.breaker = new CircuitBreaker('Meta');
+  }
+
+  private sleep(ms: number): Promise<void> {
+
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  private async fetchWithRetry(url: string, init: RequestInit, maxRetries = 3): Promise<Response> {
+
+    let lastResponse: Response | undefined;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+
+      const res = await fetch(url, init);
+
+      if (res.ok) {
+
+        return res;
+      }
+
+      lastResponse = res;
+
+      if (attempt < maxRetries) {
+
+        await this.sleep(1000 * Math.pow(2, attempt - 1));
+      }
+    }
+
+    return lastResponse!;
+  }
+
+  async sendText(to: string, text: string): Promise<void> {
+
+    const phoneNumberId = process.env.META_PHONE_NUMBER_ID;
+    const token = process.env.META_ACCESS_TOKEN;
+
+    if (!phoneNumberId || !token) {
+      logger.error('[MetaSender] META_PHONE_NUMBER_ID or META_ACCESS_TOKEN is not set');
+      return;
+    }
+
+    const url = `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`;
+
+    const body = {
+      messaging_product: 'whatsapp',
+      to,
+      type: 'text',
+      text: { body: text },
+    };
+
+    let responseStatus: number | undefined;
+
+    try {
+
+      await this.breaker.fire(async () => {
+
+        const response = await this.fetchWithRetry(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        });
+
+        if (!response.ok) {
+
+          responseStatus = response.status;
+          const errorBody = await response.text();
+          logger.error({ to, status: responseStatus, errorBody }, '[MetaSender] Meta API error body');
+          throw new Error('[MetaSender] Failed to send message');
+        }
+      });
+    } catch (err: unknown) {
+
+      if (err instanceof CircuitOpenError) {
+
+        logger.warn({ to }, '[MetaSender] circuit open — message dropped');
+        return;
+      }
+
+      logger.error({ to, status: responseStatus }, '[MetaSender] Failed to send message');
+    }
+  }
+
+  async sendTemplate(
+    to: string,
+    templateName: string,
+    languageCode: string,
+    components?: object[],
+  ): Promise<void> {
+
+    const phoneNumberId = process.env.META_PHONE_NUMBER_ID;
+    const token = process.env.META_ACCESS_TOKEN;
+
+    if (!phoneNumberId || !token) {
+      logger.error('[MetaSender] META_PHONE_NUMBER_ID or META_ACCESS_TOKEN is not set');
+      return;
+    }
+
+    const url = `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`;
+
+    const body = {
+      messaging_product: 'whatsapp',
+      to,
+      type: 'template',
+      template: {
+        name: templateName,
+        language: { code: languageCode },
+        components: components ?? [],
+      },
+    };
+
+    let responseStatus: number | undefined;
+
+    try {
+
+      await this.breaker.fire(async () => {
+
+        const response = await this.fetchWithRetry(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        });
+
+        if (!response.ok) {
+
+          responseStatus = response.status;
+          throw new Error('[MetaSender] Failed to send template');
+        }
+      });
+    } catch (err: unknown) {
+
+      if (err instanceof CircuitOpenError) {
+
+        logger.warn({ to }, '[MetaSender] circuit open — template dropped');
+        return;
+      }
+
+      logger.error({ to, templateName, status: responseStatus }, '[MetaSender] Failed to send template');
+    }
+  }
+
+  async sendReadReceipt(wamid: string): Promise<void> {
+
+    const phoneNumberId = process.env.META_PHONE_NUMBER_ID;
+    const token = process.env.META_ACCESS_TOKEN;
+
+    if (!phoneNumberId || !token) {
+      logger.error('[MetaSender] META_PHONE_NUMBER_ID or META_ACCESS_TOKEN is not set');
+      return;
+    }
+
+    const url = `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`;
+
+    const body = {
+      messaging_product: 'whatsapp',
+      status: 'read',
+      message_id: wamid,
+    };
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+
+      logger.error({ wamid, status: response.status }, '[MetaSender] Failed to send read receipt');
+    }
+  }
+
+  async sendTextOrFallback(to: string, text: string, redis: Redis): Promise<void> {
+
+    const windowKey = `session:${to}:last_message`;
+    const withinWindow = (await redis.get(windowKey)) !== null;
+
+    if (withinWindow) {
+
+      await this.sendText(to, text);
+
+      return;
+    }
+
+    const templateName = process.env.META_TEMPLATE_REATIVACAO ?? 'guardian_fora_janela';
+    const languageCode = process.env.META_TEMPLATE_LANGUAGE ?? 'pt_BR';
+
+    await this.sendTemplate(to, templateName, languageCode);
+
+    logger.warn({ to }, '[MetaSender] 24h window closed — sending reactivation template');
+  }
+}
+
+export default MetaSenderService;

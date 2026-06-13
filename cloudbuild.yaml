@@ -1,0 +1,25 @@
+# Build + push da imagem do backend para o Artifact Registry (southamerica-east1).
+# NÃO roda testes (CI/GitHub Actions é dono de build+lint+test — M1/RNF-5).
+# Deploy (gcloud run deploy) é M5. Execução depende de M0-R4 (projeto GCP).
+substitutions:
+  _REGION: southamerica-east1
+  _REPO: guardian
+  _IMAGE: backend
+
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$SHORT_SHA
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:latest
+      - .
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$SHORT_SHA
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY

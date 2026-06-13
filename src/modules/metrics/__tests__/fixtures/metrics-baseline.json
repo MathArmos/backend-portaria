@@ -1,0 +1,41 @@
+{
+  "_metadata": {
+    "capturedAt": "2026-05-24",
+    "gitSha": "ccac218f81ba73171c05ec7ea1f6d6dcd786cb5e",
+    "derivationMethod": "analytical",
+    "note": "Derived analytically from prisma/seed.ts because MetricsService.getSummary() cannot be called live: SessionStatus enum lacks RESOLVED_AGENT / RESOLVED_HUMAN values (M-01 migration pending). All session-related counts are 0 from the seed regardless. Values verified by direct Prisma queries against the seeded database.",
+    "seedData": {
+      "sessions": 0,
+      "actions": 0,
+      "escalations": 0,
+      "occurrences": {
+        "OPEN": ["occ-001 (Exemplo/Matheus)", "occ-004 (Flores/Carlos)"],
+        "IN_PROGRESS": ["occ-003 (Flores/Ana)"],
+        "RESOLVED": ["occ-002", "occ-005"]
+      }
+    },
+    "occurrenceOrderingNote": "OccurrenceStatus is a Postgres ENUM; ORDER BY ASC follows definition order: OPEN (1) before IN_PROGRESS (2)."
+  },
+  "week": {
+    "period": "week",
+    "resolutionRate": 0,
+    "totalInteractions": 0,
+    "registeredAccesses": 0,
+    "occurrenceFunnel": [
+      { "status": "OPEN", "count": 2 },
+      { "status": "IN_PROGRESS", "count": 1 }
+    ],
+    "escalationByReason": []
+  },
+  "day": {
+    "period": "day",
+    "resolutionRate": 0,
+    "totalInteractions": 0,
+    "registeredAccesses": 0,
+    "occurrenceFunnel": [
+      { "status": "OPEN", "count": 2 },
+      { "status": "IN_PROGRESS", "count": 1 }
+    ],
+    "escalationByReason": []
+  }
+}
