@@ -104,6 +104,35 @@ describe('OccurrenceController — Security', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  // --- GR-5: explicit RBAC on occurrence mutations ---
+
+  const OCCURRENCE_ROLES = ['operator', 'quality', 'tenant'];
+
+  it('403 — GR-5 principal sem papel é rejeitado nas rotas de occurrence', () => {
+
+    const req: any = { role: undefined };
+    const res = mockResponse();
+    const next = jest.fn();
+
+    requireRole(OCCURRENCE_ROLES)(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Forbidden' });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it.each(OCCURRENCE_ROLES)('GR-5 — papel "%s" é autorizado nas rotas de occurrence', (role) => {
+
+    const req: any = { role };
+    const res = mockResponse();
+    const next = jest.fn();
+
+    requireRole(OCCURRENCE_ROLES)(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(res.status).not.toHaveBeenCalled();
+  });
+
   // --- IDOR tests via controller ---
 
   it('IDOR — GET /occurrences/:id retorna 404 para occurrence de outro tenant', async () => {

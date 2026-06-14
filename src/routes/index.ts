@@ -117,16 +117,18 @@ router.get('/syndics/:id',    requireRole(['quality']), syndicController.findByI
 router.put('/syndics/:id',    requireRole(['quality']), syndicController.update);
 router.delete('/syndics/:id', requireRole(['quality']), syndicController.delete);
 
-router.post('/occurrences', occurrenceController.create);
-router.get('/occurrences', occurrenceController.findAll);
-router.get('/occurrences/resident/:residentId', occurrenceController.findByResidentId);
-router.get('/occurrences/condominium/:condominiumId', occurrenceController.findByCondominiumId);
-router.get('/occurrences/:id', occurrenceController.findById);
-router.patch('/occurrences/:id', occurrenceController.update);
-router.patch('/occurrences/:id/resolve', occurrenceController.resolve);
-router.patch('/occurrences/:id/progress', occurrenceController.startProgress);
+// GR-5: operators DO operate occurrences (panel usage); make the existing
+// behavior explicit/auditable. execute-block stays stricter (operator/quality).
+router.post('/occurrences', requireRole(['operator', 'quality', 'tenant']), occurrenceController.create);
+router.get('/occurrences', requireRole(['operator', 'quality', 'tenant']), occurrenceController.findAll);
+router.get('/occurrences/resident/:residentId', requireRole(['operator', 'quality', 'tenant']), occurrenceController.findByResidentId);
+router.get('/occurrences/condominium/:condominiumId', requireRole(['operator', 'quality', 'tenant']), occurrenceController.findByCondominiumId);
+router.get('/occurrences/:id', requireRole(['operator', 'quality', 'tenant']), occurrenceController.findById);
+router.patch('/occurrences/:id', requireRole(['operator', 'quality', 'tenant']), occurrenceController.update);
+router.patch('/occurrences/:id/resolve', requireRole(['operator', 'quality', 'tenant']), occurrenceController.resolve);
+router.patch('/occurrences/:id/progress', requireRole(['operator', 'quality', 'tenant']), occurrenceController.startProgress);
 router.patch('/occurrences/:id/execute-block', requireRole(['operator', 'quality']), occurrenceController.executeBlock);
-router.post('/occurrences/:id/attachments', occurrenceAttachmentUpload, occurrenceController.uploadAttachment);
+router.post('/occurrences/:id/attachments', requireRole(['operator', 'quality', 'tenant']), occurrenceAttachmentUpload, occurrenceController.uploadAttachment);
 
 router.get('/metrics/summary', requireRole(['tenant', 'operator', 'quality']), metricsController.getSummary);
 
