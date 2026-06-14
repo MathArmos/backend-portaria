@@ -178,6 +178,28 @@ describe('ConversationService — Guards', () => {
   beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
   afterAll(() => { delete process.env.TENANT_ID; });
 
+  it('[GUARD-IDEMPOTENT] replied:${wamid} já setado — não redespacha nem reenvia (GR-6)', async () => {
+
+    const { service, mocks } = makeService({
+      redis: {
+        set: jest.fn().mockResolvedValue('OK'),   // lock acquired
+        get: jest.fn().mockResolvedValue(null),
+        del: jest.fn().mockResolvedValue(1),
+        exists: jest.fn().mockResolvedValue(1),    // replied marker present
+        incr: jest.fn().mockResolvedValue(1),
+        expire: jest.fn().mockResolvedValue(1),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    expect(mocks.redis.exists).toHaveBeenCalledWith('replied:wamid-1');
+    expect(mocks.llmService.chat).not.toHaveBeenCalled();
+    expect(mocks.messageDispatcherService.dispatch).not.toHaveBeenCalled();
+    expect(mocks.metaSenderService.sendText).not.toHaveBeenCalled();
+    expect(mocks.redis.del).toHaveBeenCalledWith('lock:phone:5511999');
+  });
+
   it('[GUARD-01] sessão ESCALATED — retorna sem chamar llmService.chat', async () => {
 
     const { service, mocks } = makeService({

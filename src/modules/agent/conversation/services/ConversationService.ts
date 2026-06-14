@@ -111,13 +111,16 @@ class ConversationService {
       return;
     }
 
-    // Guard: job já processado com sucesso anteriormente
-    const processedKey = `processed:${job.wamid}`;
-    const alreadyProcessed = await this.redis.exists(processedKey);
+    // Idempotency guard (GR-6): a `replied:${wamid}` marker is set immediately
+    // after the user-facing dispatch succeeds. With attempts:2, a pre-send infra
+    // failure retries safely; a post-send failure short-circuits here so the
+    // resident never receives a duplicate message.
+    const repliedKey = `replied:${job.wamid}`;
+    const alreadyReplied = await this.redis.exists(repliedKey);
 
-    if (alreadyProcessed) {
+    if (alreadyReplied) {
 
-      logger.info({ wamid: job.wamid }, '[ConversationService] Job already processed — skipping');
+      logger.info({ wamid: job.wamid }, '[ConversationService] Job already replied — skipping');
 
       await this.redis.del(lockKey);
 
@@ -472,7 +475,8 @@ class ConversationService {
         timestamp: BigInt(Date.now()),
       });
 
-      await this.redis.set(`processed:${job.wamid}`, '1', 'EX', 86400);
+      // Mark replied immediately after the user-facing dispatch (bypass path).
+      await this.redis.set(`replied:${job.wamid}`, '1', 'EX', 86400);
 
       return;
     }
@@ -569,7 +573,8 @@ class ConversationService {
       redis: this.redis,
     });
 
-    await this.redis.set(`processed:${job.wamid}`, '1', 'EX', 86400);
+    // Mark replied immediately after the user-facing dispatch (normal path).
+    await this.redis.set(`replied:${job.wamid}`, '1', 'EX', 86400);
   }
 
   private buildControlTemplate(unit: string, name: string): string {
