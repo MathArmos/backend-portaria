@@ -68,3 +68,51 @@ describe('config — requiredIntMin (LGPD floor)', () => {
         expect(retentionDays).toBe(90);
     });
 });
+
+describe('config — fail-fast on operationally critical env vars (GR-1)', () => {
+    const CRITICAL_VARS = [
+        'TENANT_ID',
+        'META_APP_SECRET',
+        'META_ACCESS_TOKEN',
+        'META_PHONE_NUMBER_ID',
+        'GCP_PROJECT_ID',
+        'GCS_BUCKET',
+        'GEMINI_MODEL',
+    ] as const;
+
+    const snapshot: Record<string, string | undefined> = {};
+
+    beforeEach(() => {
+        for (const name of CRITICAL_VARS) {
+            snapshot[name] = process.env[name];
+        }
+    });
+
+    afterEach(() => {
+        for (const name of CRITICAL_VARS) {
+            if (snapshot[name] === undefined) {
+                delete process.env[name];
+            } else {
+                process.env[name] = snapshot[name];
+            }
+        }
+    });
+
+    it.each(CRITICAL_VARS)('[GR-1] throws naming %s when it is unset', (name) => {
+        delete process.env[name];
+        expect(() => {
+            jest.isolateModules(() => {
+                require('../config');
+            });
+        }).toThrow(`Missing required environment variable: ${name}`);
+    });
+
+    it('[GR-1] loads cleanly when all critical vars are present', () => {
+        let loaded: typeof import('../config').config | undefined;
+        jest.isolateModules(() => {
+            loaded = (require('../config') as typeof import('../config')).config;
+        });
+        expect(loaded?.tenantId).toBe(process.env.TENANT_ID);
+        expect(loaded?.geminiModel).toBe(process.env.GEMINI_MODEL);
+    });
+});

@@ -34,4 +34,13 @@ export const config = {
     situatorToken: required('SITUATOR_TOKEN'),
     situatorBaseUrl: required('SITUATOR_BASE_URL'),
     lgpdRetentionDaysMessages: requiredIntMin('LGPD_RETENTION_DAYS_MESSAGES', 90, 30, 3650),
+    // Operationally critical vars (GR-1): fail fast at boot instead of silently
+    // discarding messages at runtime. Consumers keep their own lazy guards (defense in depth).
+    tenantId: required('TENANT_ID'),
+    metaAppSecret: required('META_APP_SECRET'),
+    metaAccessToken: required('META_ACCESS_TOKEN'),
+    metaPhoneNumberId: required('META_PHONE_NUMBER_ID'),
+    gcpProjectId: required('GCP_PROJECT_ID'),
+    gcsBucket: required('GCS_BUCKET'),
+    geminiModel: required('GEMINI_MODEL'),
 };
