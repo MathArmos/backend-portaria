@@ -2,6 +2,10 @@
 
 Porteiro virtual inteligente via WhatsApp para a **Portaria Exemplo**. Um único número central atende múltiplos condomínios, com meta de **85% de resolução automática**. O agente conversa via WhatsApp, consulta dados do condomínio e executa ações (liberar acesso, abrir chamados, etc.), escalando para um operador humano quando necessário.
 
+### Painel Web
+
+Complementando o agente, um **painel Web** (operadores e qualidade) consome esta API. Hoje cobre **ocorrências** e **dispositivos**, e em breve terá também **estoque** e **dashboard** de acompanhamento.
+
 > **Novo no projeto?** Comece por aqui. Para padrões de arquitetura e estado detalhado das fases, veja [.claude/CLAUDE.md](.claude/CLAUDE.md).
 
 ---
