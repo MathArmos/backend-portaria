@@ -159,6 +159,20 @@ describe('GeminiService — unit', () => {
     expect(item?.properties).not.toHaveProperty('additionalProperties');
   });
 
+  // (f) ─────────────────────────────────────────────────────────────────────
+  it('(f) chat config carries httpOptions.timeout (GR-4.2)', async () => {
+    const svc = new GeminiService();
+    await svc.chat(SYSTEM, [{ role: 'user', content: 'hi' }]);
+
+    const { config } = mockGenerateContent.mock.calls[0][0] as {
+      config: { httpOptions?: { timeout?: number } };
+    };
+
+    expect(config.httpOptions).toBeDefined();
+    expect(typeof config.httpOptions?.timeout).toBe('number');
+    expect(config.httpOptions?.timeout).toBeGreaterThan(0);
+  });
+
   // (e) ─────────────────────────────────────────────────────────────────────
   it('(e) constructor throws when GEMINI_LOCATION is "global"', () => {
     const original = process.env.GEMINI_LOCATION;

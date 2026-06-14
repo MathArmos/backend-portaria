@@ -18,13 +18,33 @@ class MetaSenderService implements IMessageSender {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  /**
+   * fetch with an AbortController timeout so a hung Meta response aborts instead
+   * of stalling the worker (GR-4.1). The abort surfaces as a rejection that the
+   * CircuitBreaker counts; the timer is unref'd and always cleared.
+   */
+  private async fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+
+    const timeoutMs = parseInt(process.env.META_FETCH_TIMEOUT_MS ?? '10000', 10);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    if (typeof timer.unref === 'function') timer.unref();
+
+    try {
+      return await fetch(url, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private async fetchWithRetry(url: string, init: RequestInit, maxRetries = 3): Promise<Response> {
 
     let lastResponse: Response | undefined;
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
 
-      const res = await fetch(url, init);
+      const res = await this.fetchWithTimeout(url, init);
 
       if (res.ok) {
 
@@ -175,7 +195,7 @@ class MetaSenderService implements IMessageSender {
       message_id: wamid,
     };
 
-    const response = await fetch(url, {
+    const response = await this.fetchWithTimeout(url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
