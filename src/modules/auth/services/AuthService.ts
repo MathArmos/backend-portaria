@@ -2,20 +2,34 @@ import jwt from 'jsonwebtoken';
 import { ITenantRepository } from '../../tenant/repositories/ITenantRepository';
 import { IOperatorRepository } from '../../operator/repositories/IOperatorRepository';
 import { LoginDTO, OperatorLoginDTO, AuthTokenDTO } from '../models/Auth';
-import { verifyPassword } from '../../../lib/password';
+import { verifyPassword, hashPassword } from '../../../lib/password';
 
 class AuthService {
+
+    // GR-7.3: a real bcrypt hash, computed once at the configured cost, used to
+    // equalize the timing of the not-found branch with a successful lookup so a
+    // missing account is not distinguishable by response latency.
+    private dummyHashPromise?: Promise<string>;
 
     constructor(
         private tenantRepository: ITenantRepository,
         private operatorRepository: IOperatorRepository
     ) { }
 
+    private getDummyHash(): Promise<string> {
+        if (!this.dummyHashPromise) {
+            this.dummyHashPromise = hashPassword('invalid-credentials-timing-equalizer');
+        }
+        return this.dummyHashPromise;
+    }
+
     async login(data: LoginDTO): Promise<AuthTokenDTO> {
 
         const tenant = await this.tenantRepository.findByEmail(data.email);
 
         if (!tenant || !tenant.active) {
+            // Spend a bcrypt compare so timing matches the valid path.
+            await verifyPassword(data.password, await this.getDummyHash());
             throw new Error('Invalid credentials');
         }
 
@@ -38,6 +52,7 @@ class AuthService {
         const operator = await this.operatorRepository.findByEmail(data.email, data.tenantId);
 
         if (!operator || !operator.active) {
+            await verifyPassword(data.password, await this.getDummyHash());
             throw new Error('Invalid credentials');
         }
 

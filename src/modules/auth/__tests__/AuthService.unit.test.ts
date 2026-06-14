@@ -10,7 +10,10 @@ jest.mock('../../../lib/errors/ErrorHandler', () => ({
   ErrorHandler: { handle: jest.fn() },
 }));
 
-jest.mock('bcrypt', () => ({ compare: jest.fn() }));
+jest.mock('bcrypt', () => ({
+  compare: jest.fn(),
+  hash: jest.fn().mockResolvedValue('$2b$12$dummydummydummydummydudummydummydummydummydummydummydu'),
+}));
 
 const bcryptCompare = bcrypt.compare as jest.Mock;
 
@@ -35,6 +38,13 @@ describe('login', () => {
     const { service, tenantRepo } = makeService();
     tenantRepo.findByEmail.mockResolvedValue(null);
     await expect(service.login({ email: 'a@b.com', password: 'pass' })).rejects.toThrow('Invalid credentials');
+  });
+
+  it('GR-7.3 — tenant não encontrado ainda executa um compare bcrypt (timing equalizado)', async () => {
+    const { service, tenantRepo } = makeService();
+    tenantRepo.findByEmail.mockResolvedValue(null);
+    await expect(service.login({ email: 'a@b.com', password: 'pass' })).rejects.toThrow('Invalid credentials');
+    expect(bcryptCompare).toHaveBeenCalledTimes(1);
   });
 
   it('tenant inativo → rejeita com Invalid credentials', async () => {
@@ -64,6 +74,13 @@ describe('loginOperator', () => {
     const { service, operatorRepo } = makeService();
     operatorRepo.findByEmail.mockResolvedValue(null);
     await expect(service.loginOperator({ tenantId: 'tid', email: 'op@b.com', password: 'pass' })).rejects.toThrow('Invalid credentials');
+  });
+
+  it('GR-7.3 — operator não encontrado ainda executa um compare bcrypt (timing equalizado)', async () => {
+    const { service, operatorRepo } = makeService();
+    operatorRepo.findByEmail.mockResolvedValue(null);
+    await expect(service.loginOperator({ tenantId: 'tid', email: 'op@b.com', password: 'pass' })).rejects.toThrow('Invalid credentials');
+    expect(bcryptCompare).toHaveBeenCalledTimes(1);
   });
 
   it('operator inativo → rejeita com Invalid credentials', async () => {
