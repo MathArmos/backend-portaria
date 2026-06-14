@@ -35,6 +35,9 @@ import SyndicService from '../../../syndic/services/SyndicService';
 
 const MAX_TOOL_ROUNDS = 5;
 const MAX_HISTORY_MESSAGES = parseInt(process.env.LLM_MAX_HISTORY_MESSAGES ?? '10', 10);
+// GR-7.4: bound how many times a job may be re-enqueued waiting for the per-phone
+// lock before we give up and escalate, so a stuck lock can't loop forever.
+const MAX_REQUEUE_ATTEMPTS = parseInt(process.env.WHATSAPP_MAX_REQUEUE_ATTEMPTS ?? '10', 10);
 const FALLBACK_MESSAGE = 'Não consegui completar sua solicitação. Um atendente irá lhe ajudar em breve.';
 const ESCALATION_PATTERNS = [
   /\batendente\b/i,
@@ -106,10 +109,31 @@ class ConversationService {
 
     if (!acquired) {
 
+      // Bound the requeue loop (GR-7.4): a wedged lock must not requeue forever.
+      const requeueKey = `requeue:${job.wamid}`;
+      const requeueAttempts = await this.redis.incr(requeueKey);
+      await this.redis.expire(requeueKey, 300);
+
+      if (requeueAttempts > MAX_REQUEUE_ATTEMPTS) {
+
+        logger.warn(
+          { wamid: job.wamid, requeueAttempts },
+          '[ConversationService] Lock-contention requeue limit reached — escalating',
+        );
+
+        await this.redis.del(requeueKey);
+        await this.escalateFailedJob(job);
+
+        return;
+      }
+
       await this.whatsAppQueue.add(`msg:${job.wamid}`, job, { delay: 1000 });
 
       return;
     }
+
+    // Lock acquired — clear any requeue counter accrued while waiting.
+    await this.redis.del(`requeue:${job.wamid}`);
 
     // Idempotency guard (GR-6): a `replied:${wamid}` marker is set immediately
     // after the user-facing dispatch succeeds. With attempts:2, a pre-send infra

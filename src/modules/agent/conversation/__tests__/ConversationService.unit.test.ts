@@ -200,6 +200,45 @@ describe('ConversationService — Guards', () => {
     expect(mocks.redis.del).toHaveBeenCalledWith('lock:phone:5511999');
   });
 
+  it('[GUARD-REQUEUE] lock ocupado, abaixo do limite → reenfileira com delay (GR-7.4)', async () => {
+
+    const { service, mocks } = makeService({
+      redis: {
+        set: jest.fn().mockResolvedValue(null),   // lock NOT acquired
+        get: jest.fn().mockResolvedValue(null),
+        del: jest.fn().mockResolvedValue(1),
+        exists: jest.fn().mockResolvedValue(0),
+        incr: jest.fn().mockResolvedValue(1),      // first requeue
+        expire: jest.fn().mockResolvedValue(1),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    expect(mocks.whatsAppQueue.add).toHaveBeenCalledWith('msg:wamid-1', expect.anything(), { delay: 1000 });
+    expect(mocks.metaSenderService.sendTextOrFallback).not.toHaveBeenCalled();
+  });
+
+  it('[GUARD-REQUEUE-CAP] lock ocupado, limite excedido → escala e não reenfileira (GR-7.4)', async () => {
+
+    const { service, mocks } = makeService({
+      redis: {
+        set: jest.fn().mockResolvedValue(null),    // lock NOT acquired
+        get: jest.fn().mockResolvedValue(null),
+        del: jest.fn().mockResolvedValue(1),
+        exists: jest.fn().mockResolvedValue(0),
+        incr: jest.fn().mockResolvedValue(11),     // over MAX_REQUEUE_ATTEMPTS (10)
+        expire: jest.fn().mockResolvedValue(1),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    expect(mocks.whatsAppQueue.add).not.toHaveBeenCalled();
+    expect(mocks.redis.del).toHaveBeenCalledWith('requeue:wamid-1');
+    expect(mocks.metaSenderService.sendTextOrFallback).toHaveBeenCalled(); // escalateFailedJob ran
+  });
+
   it('[GUARD-01] sessão ESCALATED — retorna sem chamar llmService.chat', async () => {
 
     const { service, mocks } = makeService({
