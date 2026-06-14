@@ -18,6 +18,14 @@ class MetaWebhookController {
 
     if (mode === 'subscribe' && typeof token === 'string') {
       const expected = process.env.META_WEBHOOK_VERIFY_TOKEN ?? '';
+
+      // GR-7.2: an empty configured token must never validate. Without this an
+      // empty `?hub.verify_token=` satisfies timingSafeEqual of two zero-length
+      // buffers and would echo the challenge.
+      if (expected.length === 0) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+
       const tokenBuf = Buffer.from(token);
       const expectedBuf = Buffer.from(expected);
       const match =

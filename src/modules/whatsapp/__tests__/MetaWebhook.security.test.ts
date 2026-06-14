@@ -113,6 +113,35 @@ describe('MetaWebhookController — Security', () => {
     expect(res.json).toHaveBeenCalledWith({ error: 'Forbidden' });
   });
 
+  it('GR-7.2 — GET /webhook com token esperado vazio + verify_token vazio → 403 (não ecoa challenge)', () => {
+
+    const original = process.env.META_WEBHOOK_VERIFY_TOKEN;
+    process.env.META_WEBHOOK_VERIFY_TOKEN = '';
+
+    try {
+      const req: any = {
+        query: {
+          'hub.mode': 'subscribe',
+          'hub.verify_token': '',
+          'hub.challenge': 'challenge123',
+        },
+      };
+      const res = mockResponse();
+
+      controller.verify(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith({ error: 'Forbidden' });
+      expect(res.send).not.toHaveBeenCalled();
+    } finally {
+      if (original === undefined) {
+        delete process.env.META_WEBHOOK_VERIFY_TOKEN;
+      } else {
+        process.env.META_WEBHOOK_VERIFY_TOKEN = original;
+      }
+    }
+  });
+
   it('POST com payload válido e assinatura válida → 200 received: true, handleIncoming chamado 1x', async () => {
 
     const body = {
