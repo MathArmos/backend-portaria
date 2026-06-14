@@ -14,7 +14,7 @@ import { TenantReferenceValidator } from '../../../shared/validation/TenantRefer
 import SpacesService from '../../../lib/spaces/SpacesService';
 import logger from '../../../lib/logger';
 
-const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 class OccurrenceService implements IOccurrenceGateway {
 
@@ -194,13 +194,20 @@ class OccurrenceService implements IOccurrenceGateway {
     return this.mapToPublicDTO(updated);
   }
 
-  async addAttachment(occurrenceId: string, tenantId: string, data: Omit<CreateAttachmentDTO, 'occurrenceId'>): Promise<OccurrenceAttachment> {
+  // Confirms the occurrence exists for this tenant. Exposed so callers (the
+  // upload controller) can validate ownership BEFORE writing to GCS (GR-3.2).
+  async assertOwnership(occurrenceId: string, tenantId: string): Promise<void> {
 
     const existing = await this.repository.findById(occurrenceId, tenantId);
 
     if (!existing) {
       throw new Error('Occurrence not found');
     }
+  }
+
+  async addAttachment(occurrenceId: string, tenantId: string, data: Omit<CreateAttachmentDTO, 'occurrenceId'>): Promise<OccurrenceAttachment> {
+
+    await this.assertOwnership(occurrenceId, tenantId);
 
     if (data.sizeBytes > MAX_ATTACHMENT_SIZE_BYTES) {
       throw new Error('File exceeds maximum allowed size of 10 MB');

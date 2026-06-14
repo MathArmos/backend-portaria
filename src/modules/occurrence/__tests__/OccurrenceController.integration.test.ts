@@ -467,3 +467,86 @@ describe('PATCH /:id/execute-block', () => {
     expect(res.status).toHaveBeenCalledWith(409);
   });
 });
+
+describe('POST /:id/attachments (uploadAttachment) — GR-3', () => {
+
+  let controller: OccurrenceController;
+  let service: OccurrenceService;
+  let spacesService: { upload: jest.Mock; getReadUrl: jest.Mock };
+  let occurrenceId: string;
+
+  const makeFile = (mimetype: string, size = 1024) => ({
+    buffer: Buffer.from('data'),
+    mimetype,
+    originalname: 'f',
+    size,
+  });
+
+  beforeEach(async () => {
+
+    ({ controller, service, spacesService } = makeController());
+    spacesService.upload.mockResolvedValue('occ/key');
+
+    const created = await service.create({ tenantId: TENANT, condominiumId: VALID_BODY.condominiumId, residentId: VALID_BODY.residentId, type: 'SOLICITACAO_CONTROLE', createdBy: 'AGENT' });
+
+    occurrenceId = created.id;
+  });
+
+  it('1. missing id → 404 and never writes to GCS', async () => {
+
+    const req: any = { params: { id: 'nonexistent-id' }, tenantId: TENANT, file: makeFile('image/png') };
+    const res = mockResponse();
+
+    await controller.uploadAttachment(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(spacesService.upload).not.toHaveBeenCalled();
+  });
+
+  it('2. foreign-tenant id → 404 and never writes to GCS', async () => {
+
+    const foreign = await service.create({ tenantId: 'tenant-b', condominiumId: VALID_BODY.condominiumId, residentId: VALID_BODY.residentId, type: 'SOLICITACAO_CONTROLE', createdBy: 'AGENT' });
+
+    const req: any = { params: { id: foreign.id }, tenantId: TENANT, file: makeFile('image/png') };
+    const res = mockResponse();
+
+    await controller.uploadAttachment(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(spacesService.upload).not.toHaveBeenCalled();
+  });
+
+  it('3. disallowed MIME → 415 and never writes to GCS', async () => {
+
+    const req: any = { params: { id: occurrenceId }, tenantId: TENANT, file: makeFile('application/x-msdownload') };
+    const res = mockResponse();
+
+    await controller.uploadAttachment(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(415);
+    expect(spacesService.upload).not.toHaveBeenCalled();
+  });
+
+  it('4. no file → 400 and never writes to GCS', async () => {
+
+    const req: any = { params: { id: occurrenceId }, tenantId: TENANT, file: undefined };
+    const res = mockResponse();
+
+    await controller.uploadAttachment(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(spacesService.upload).not.toHaveBeenCalled();
+  });
+
+  it('5. valid file + owned occurrence → 201, uploads once, persists key', async () => {
+
+    const req: any = { params: { id: occurrenceId }, tenantId: TENANT, file: makeFile('image/png') };
+    const res = mockResponse();
+
+    await controller.uploadAttachment(req, res);
+
+    expect(spacesService.upload).toHaveBeenCalledTimes(1);
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ url: 'occ/key', fileType: 'image' }));
+  });
+});

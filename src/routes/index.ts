@@ -1,5 +1,4 @@
 import { Router } from "express";
-import multer from "multer";
 import { tenantController } from "../modules/tenant/factories/TenantFactory";
 import { situatorWebhookController } from "../modules/situator/factories/SituatorFactory";
 import { metaWebhookController } from "../modules/whatsapp/factories/MetaWebhookFactory";
@@ -21,6 +20,7 @@ import { requireAdminSecret } from "../middlewares/requireAdminSecret";
 import { loginRateLimiter } from "../middlewares/loginRateLimiter";
 import { situatorRateLimiter } from "../middlewares/situatorRateLimiter";
 import { generalRateLimiter } from "../middlewares/generalRateLimiter";
+import { occurrenceAttachmentUpload } from "../middlewares/occurrenceAttachmentUpload";
 
 const router = Router();
 
@@ -126,7 +126,7 @@ router.patch('/occurrences/:id', occurrenceController.update);
 router.patch('/occurrences/:id/resolve', occurrenceController.resolve);
 router.patch('/occurrences/:id/progress', occurrenceController.startProgress);
 router.patch('/occurrences/:id/execute-block', requireRole(['operator', 'quality']), occurrenceController.executeBlock);
-router.post('/occurrences/:id/attachments', multer({ storage: multer.memoryStorage() }).single('file'), occurrenceController.uploadAttachment);
+router.post('/occurrences/:id/attachments', occurrenceAttachmentUpload, occurrenceController.uploadAttachment);
 
 router.get('/metrics/summary', requireRole(['tenant', 'operator', 'quality']), metricsController.getSummary);
 

@@ -257,7 +257,18 @@ class OccurrenceController {
         return res.status(400).json({ message: 'No file uploaded. Use multipart/form-data with field "file".' });
       }
 
-      const fileType: AttachmentFileType = MIME_TO_FILE_TYPE[file.mimetype] ?? 'text';
+      // MIME allowlist: reject unknown types with 415 instead of silently
+      // coercing them to 'text' (GR-3.3).
+      const fileType: AttachmentFileType | undefined = MIME_TO_FILE_TYPE[file.mimetype];
+
+      if (!fileType) {
+        return res.status(415).json({ message: `Unsupported media type: ${file.mimetype}` });
+      }
+
+      // Validate ownership BEFORE writing to GCS so a missing/foreign-tenant id
+      // never creates an orphan object (GR-3.2).
+      await this.service.assertOwnership(id, tenantId);
+
       const url = await this.spacesService.upload(id, file);
       const attachment = await this.service.addAttachment(id, tenantId, {
         url,
