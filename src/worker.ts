@@ -9,6 +9,9 @@ import reviewWorker from './lib/queues/ReviewWorker';
 import messageRetentionWorker from './lib/queues/MessageRetentionWorker';
 import healthRouter from './routes/health';
 import { registerGracefulShutdown } from './lib/shutdown';
+import { registerProcessGuards } from './lib/processGuards';
+
+registerProcessGuards();
 
 const app = express();
 app.use(healthRouter);

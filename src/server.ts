@@ -7,7 +7,10 @@ import logger from "./lib/logger";
 import routes from "./routes";
 import healthRouter from "./routes/health";
 import { registerGracefulShutdown } from "./lib/shutdown";
+import { registerProcessGuards } from "./lib/processGuards";
 import { ErrorHandler } from "./lib/errors/ErrorHandler";
+
+registerProcessGuards();
 
 const app = express();
 
