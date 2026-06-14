@@ -56,13 +56,13 @@ class MetaWebhookController {
         return res.status(400).json({ error: 'Invalid payload' });
       }
 
-      res.status(200).json({ received: true });
+      // Respond 200 only after the message is durably enqueued. If enqueue
+      // (or dedup/rate-limit accounting) throws, fall through to the catch and
+      // respond non-2xx so Meta redelivers. The rate-limit notification send is
+      // fire-and-forget inside handleIncoming, so it never blocks this 200.
+      await this.service.handleIncoming(payload);
 
-      this.service.handleIncoming(payload).catch((err: unknown) => {
-        logger.error({ err }, '[MetaWebhook] handleIncoming failed');
-      });
-
-      return res;
+      return res.status(200).json({ received: true });
 
     } catch (err: unknown) {
 

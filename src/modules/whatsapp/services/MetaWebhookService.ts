@@ -72,10 +72,14 @@ class MetaWebhookService {
 
               logger.warn({ phone: message.from }, '[MetaWebhook] Rate limit exceeded — notifying user');
 
-              await this.metaSenderService.sendText(
+              // Fire-and-forget: the notify is a Meta API call and must not couple
+              // webhook (200) latency to Meta send latency (GR-2.2).
+              this.metaSenderService.sendText(
                 message.from,
                 'Você enviou muitas mensagens em pouco tempo. Aguarde um momento antes de continuar.',
-              );
+              ).catch((err: unknown) => {
+                logger.warn({ err, phone: message.from }, '[MetaWebhook] Rate-limit notify failed');
+              });
 
               rateLimited = true;
 
