@@ -200,7 +200,9 @@ describe('EscalationService — FK cross-tenant validation', () => {
   beforeEach(() => {
     mockRepo      = { create: jest.fn() };
     mockValidator = { assertReferences: jest.fn() };
-    service = new EscalationService(mockRepo as any, mockValidator as any);
+    const noopSessionGateway = { findById: jest.fn(), findOpenByPhone: jest.fn(), create: jest.fn(), updateStatus: jest.fn() };
+    const noopReviewScheduler = { schedule: jest.fn() };
+    service = new EscalationService(mockRepo as any, mockValidator as any, noopSessionGateway as any, noopReviewScheduler);
   });
 
   it('create: cross-tenant residentId → AppError 404, repository.create não chamado', async () => {

@@ -209,7 +209,9 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
   const messageService = new MessageService(messageRepo);
   const frequentVisitorService = new FrequentVisitorService(frequentVisitorRepo);
   const referenceValidatorStub = { assertReferences: jest.fn().mockResolvedValue(undefined) } as any;
-  const escalationService = new EscalationService(escalationRepo, referenceValidatorStub);
+  const noopSessionGateway = { findById: jest.fn(), findOpenByPhone: jest.fn(), create: jest.fn(), updateStatus: jest.fn() };
+  const noopReviewScheduler = { schedule: jest.fn() };
+  const escalationService = new EscalationService(escalationRepo, referenceValidatorStub, noopSessionGateway as any, noopReviewScheduler);
 
   // Stubs
   const metaSenderStub = {

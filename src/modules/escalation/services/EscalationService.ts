@@ -1,13 +1,20 @@
 import { CreateEscalationDTO, CreateReviewDTO, Escalation, EscalationStatus, Review } from "../models/Escalation";
 import { IEscalationRepository } from "../repositories/IEscalationRepository";
 import { IEscalationGateway } from "../../../shared/contracts/IEscalationGateway";
+import { ISessionGateway } from "../../../shared/contracts/ISessionGateway";
+import { IReviewScheduler } from "../../../shared/contracts/IReviewScheduler";
 import { TenantReferenceValidator } from "../../../shared/validation/TenantReferenceValidator";
+import logger from "../../../lib/logger";
+
+const REVIEW_DELAY_HOURS = parseInt(process.env.REVIEW_DELAY_HOURS ?? '1', 10);
 
 class EscalationService implements IEscalationGateway {
 
     constructor(
         private repository: IEscalationRepository,
         private referenceValidator: TenantReferenceValidator,
+        private sessionGateway: ISessionGateway,
+        private reviewScheduler: IReviewScheduler,
     ) { }
 
     async create(data: CreateEscalationDTO): Promise<Escalation> {
@@ -74,7 +81,36 @@ class EscalationService implements IEscalationGateway {
             throw new Error("RESOLVED or EXPIRED escalations cannot be resolved again");
         }
 
-        return this.repository.update(id, { status: 'RESOLVED', resolvedAt: new Date(), learning });
+        const resolved = await this.repository.update(id, { status: 'RESOLVED', resolvedAt: new Date(), learning });
+
+        let session;
+        try {
+            session = await this.sessionGateway.findById(existing.sessionId, tenantId);
+        } catch {
+            logger.warn(
+                { event: 'resolve_session_not_found', escalationId: id, tenantId },
+                '[EscalationService] Session not found — skipping session close and review enqueue',
+            );
+            return resolved;
+        }
+
+        if (session.status === 'ESCALATED') {
+            await this.sessionGateway.updateStatus(existing.sessionId, tenantId, 'CLOSED');
+        }
+
+        if (session.phone) {
+            await this.reviewScheduler.schedule(
+                { phone: session.phone, tenantId, sessionId: existing.sessionId, escalationId: id },
+                REVIEW_DELAY_HOURS * 3600 * 1000,
+            );
+        } else {
+            logger.warn(
+                { event: 'resolve_empty_phone', escalationId: id, tenantId },
+                '[EscalationService] Session phone empty — skipping review enqueue',
+            );
+        }
+
+        return resolved;
     }
 
     async expire(id: string, tenantId: string): Promise<Escalation> {
@@ -89,7 +125,21 @@ class EscalationService implements IEscalationGateway {
             throw new Error("RESOLVED or already EXPIRED escalations cannot be expired");
         }
 
-        return this.repository.update(id, { status: 'EXPIRED' });
+        const expired = await this.repository.update(id, { status: 'EXPIRED' });
+
+        try {
+            const session = await this.sessionGateway.findById(existing.sessionId, tenantId);
+            if (session.status === 'ESCALATED') {
+                await this.sessionGateway.updateStatus(existing.sessionId, tenantId, 'CLOSED');
+            }
+        } catch {
+            logger.warn(
+                { event: 'expire_session_not_found', escalationId: id, tenantId },
+                '[EscalationService] Session not found — skipping session close',
+            );
+        }
+
+        return expired;
     }
 
     async addReview(data: CreateReviewDTO, tenantId: string): Promise<Review> {
