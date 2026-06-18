@@ -78,7 +78,7 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
     // MetaSenderService is only used for rate-limit notifications; stub it out
     const metaSenderStub = {
       sendText: jest.fn().mockResolvedValue(undefined),
-      sendTemplate: jest.fn().mockResolvedValue(undefined),
+      sendTemplate: jest.fn().mockResolvedValue(true),
     } as any;
 
     queueStub = { add: jest.fn().mockResolvedValue(undefined) };

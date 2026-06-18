@@ -214,7 +214,7 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
   // Stubs
   const metaSenderStub = {
     sendText: jest.fn().mockResolvedValue(undefined),
-    sendTemplate: jest.fn().mockResolvedValue(undefined),
+    sendTemplate: jest.fn().mockResolvedValue(true),
   } as any;
 
   const messageDispatcherStub = {

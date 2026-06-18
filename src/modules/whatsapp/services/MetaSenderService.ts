@@ -121,14 +121,14 @@ class MetaSenderService implements IMessageSender {
     templateName: string,
     languageCode: string,
     components?: object[],
-  ): Promise<void> {
+  ): Promise<boolean> {
 
     const phoneNumberId = process.env.META_PHONE_NUMBER_ID;
     const token = process.env.META_ACCESS_TOKEN;
 
     if (!phoneNumberId || !token) {
       logger.error('[MetaSender] META_PHONE_NUMBER_ID or META_ACCESS_TOKEN is not set');
-      return;
+      return false;
     }
 
     const url = `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`;
@@ -165,15 +165,18 @@ class MetaSenderService implements IMessageSender {
           throw new Error('[MetaSender] Failed to send template');
         }
       });
+
+      return true;
     } catch (err: unknown) {
 
       if (err instanceof CircuitOpenError) {
 
         logger.warn({ to }, '[MetaSender] circuit open — template dropped');
-        return;
+        return false;
       }
 
       logger.error({ to, templateName, status: responseStatus }, '[MetaSender] Failed to send template');
+      return false;
     }
   }
 
