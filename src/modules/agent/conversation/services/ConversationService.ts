@@ -209,8 +209,18 @@ class ConversationService {
       session = await this.sessionService.create({ tenantId, phone: job.from, residentId: resident?.id ?? '' });
     }
 
-    // Guard: session is under human operator control
+    // Guard: session is under human operator control.
+    // RF-3.1: a bare return drops the message silently. Emit a distinct, greppable
+    // log (reason/sessionId/masked phone) so these intentional drops are observable.
     if (session.status === 'ESCALATED') {
+      logger.info(
+        {
+          sessionId: session.id,
+          phone: `****${job.from.slice(-4)}`,
+          reason: 'session_escalated',
+        },
+        '[ConversationService] Message dropped — session under human operator control',
+      );
       return;
     }
 

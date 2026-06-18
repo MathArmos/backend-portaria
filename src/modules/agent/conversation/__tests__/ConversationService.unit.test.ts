@@ -1,6 +1,7 @@
 import ConversationService from '../services/ConversationService';
 import { MessageSequence } from '../../models/AgentDTOs';
 import { DEFAULT_PROCEDURES } from '../../../condominium/services/CondominiumRulesService';
+import logger from '../../../../lib/logger';
 
 jest.mock('../../../../lib/logger', () => ({
   __esModule: true,
@@ -368,6 +369,38 @@ describe('ConversationService — AWAITING_FOLLOWUP expiry (RF-1)', () => {
     );
     expect(mocks.llmService.chat).not.toHaveBeenCalled();
     expect(mocks.sessionService.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConversationService — silent-drop observability (RF-3)', () => {
+
+  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
+  afterAll(() => { delete process.env.TENANT_ID; });
+  beforeEach(() => { (logger.info as jest.Mock).mockClear(); });
+
+  it('[RF3-01] sessão ESCALATED → loga drop distinto com reason/sessionId/phone mascarado', async () => {
+
+    const { service, mocks } = makeService({
+      sessionService: {
+        findOpenByPhone: jest.fn().mockResolvedValue({ id: 's-esc', status: 'ESCALATED' }),
+        create: jest.fn().mockResolvedValue({ id: 's-esc', status: 'ESCALATED' }),
+        updateStatus: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: 's-esc',
+        reason: 'session_escalated',
+        phone: expect.stringContaining('****'),
+      }),
+      expect.stringContaining('human operator control'),
+    );
+    // Still a silent drop to the user — no LLM, no dispatch.
+    expect(mocks.llmService.chat).not.toHaveBeenCalled();
+    expect(mocks.messageDispatcherService.dispatch).not.toHaveBeenCalled();
   });
 });
 

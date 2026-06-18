@@ -62,6 +62,37 @@ class MetaSenderService implements IMessageSender {
     return lastResponse!;
   }
 
+  /**
+   * RF-3.2: distinguish an expired/invalid `META_ACCESS_TOKEN` (Meta error
+   * `code: 190`) from generic send failures. A 190 yields a CRITICAL, distinctly
+   * named line so it is alertable in Cloud Logging; everything else falls back to
+   * the generic error-body log. `errorBody` is the raw Graph API response text.
+   */
+  private logSendFailure(
+    context: { to: string; status: number | undefined; templateName?: string },
+    errorBody: string,
+  ): void {
+
+    let code: number | undefined;
+
+    try {
+      const parsed = JSON.parse(errorBody) as { error?: { code?: number } };
+      code = parsed.error?.code;
+    } catch {
+      // Non-JSON body — fall through to the generic log below.
+    }
+
+    if (code === 190) {
+      logger.error(
+        { ...context, code },
+        '[MetaSender] META_ACCESS_TOKEN invalid (code 190)',
+      );
+      return;
+    }
+
+    logger.error({ ...context, errorBody }, '[MetaSender] Meta API error body');
+  }
+
   async sendText(to: string, text: string): Promise<void> {
 
     const phoneNumberId = process.env.META_PHONE_NUMBER_ID;
@@ -100,7 +131,7 @@ class MetaSenderService implements IMessageSender {
 
           responseStatus = response.status;
           const errorBody = await response.text();
-          logger.error({ to, status: responseStatus, errorBody }, '[MetaSender] Meta API error body');
+          this.logSendFailure({ to, status: responseStatus }, errorBody);
           throw new Error('[MetaSender] Failed to send message');
         }
       });
@@ -162,6 +193,8 @@ class MetaSenderService implements IMessageSender {
         if (!response.ok) {
 
           responseStatus = response.status;
+          const errorBody = await response.text();
+          this.logSendFailure({ to, status: responseStatus, templateName }, errorBody);
           throw new Error('[MetaSender] Failed to send template');
         }
       });
