@@ -305,6 +305,72 @@ describe('ConversationService — Guards', () => {
   });
 });
 
+describe('ConversationService — AWAITING_FOLLOWUP expiry (RF-1)', () => {
+
+  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
+  afterAll(() => { delete process.env.TENANT_ID; delete process.env.REVIEW_RESPONSE_WINDOW_HOURS; });
+
+  it('[RF1-01] sessão AWAITING_FOLLOWUP fora da janela → fecha, limpa attempts, cria sessão nova e processa normal (sem "1 a 5")', async () => {
+
+    const staleSession = {
+      id: 's1',
+      status: 'AWAITING_FOLLOWUP',
+      updatedAt: new Date(Date.now() - 48 * 3600 * 1000), // 48h ago, well past 24h window
+    };
+
+    const { service, mocks } = makeService({
+      sessionService: {
+        findOpenByPhone: jest.fn().mockResolvedValue(staleSession),
+        create: jest.fn().mockResolvedValue({ id: 's2', status: 'ACTIVE', updatedAt: new Date() }),
+        updateStatus: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    // Stale session closed + attempts counter dropped
+    expect(mocks.sessionService.updateStatus).toHaveBeenCalledWith('s1', 'tenant-test', 'CLOSED');
+    expect(mocks.redis.del).toHaveBeenCalledWith('review:attempts:s1');
+    // Fresh session created
+    expect(mocks.sessionService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 'tenant-test', phone: baseJob.from }),
+    );
+    // Fell through to normal processing — never asked for a 1–5 rating
+    expect(mocks.metaSenderService.sendText).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringContaining('1 a 5'),
+    );
+    expect(mocks.messageDispatcherService.dispatch).toHaveBeenCalled();
+  });
+
+  it('[RF1-02] sessão AWAITING_FOLLOWUP dentro da janela → roteia para handleReviewResponse (pede "1 a 5"), não processa como nova', async () => {
+
+    const freshSession = {
+      id: 's1',
+      status: 'AWAITING_FOLLOWUP',
+      updatedAt: new Date(Date.now() - 1 * 3600 * 1000), // 1h ago, within 24h window
+    };
+
+    const { service, mocks } = makeService({
+      sessionService: {
+        findOpenByPhone: jest.fn().mockResolvedValue(freshSession),
+        create: jest.fn().mockResolvedValue({ id: 's2', status: 'ACTIVE', updatedAt: new Date() }),
+        updateStatus: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    // baseJob.text = 'Oi portaria' (non-numeric) → review handler asks to retry with 1–5
+    await service.processMessage(baseJob as any);
+
+    expect(mocks.metaSenderService.sendText).toHaveBeenCalledWith(
+      baseJob.from,
+      'Por favor, responda com um número de 1 a 5.',
+    );
+    expect(mocks.llmService.chat).not.toHaveBeenCalled();
+    expect(mocks.sessionService.create).not.toHaveBeenCalled();
+  });
+});
+
 describe('ConversationService — escalateFailedJob', () => {
 
   const failedJob = {

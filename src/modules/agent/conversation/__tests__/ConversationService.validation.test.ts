@@ -230,7 +230,8 @@ describe('handleReviewResponse', () => {
   beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
   afterAll(() => { delete process.env.TENANT_ID; });
 
-  const awaitingSession = { id: 's1', status: 'AWAITING_FOLLOWUP' };
+  // updatedAt now → within the RF-1 review window, so messages route to the review handler.
+  const awaitingSession = { id: 's1', status: 'AWAITING_FOLLOWUP', updatedAt: new Date() };
   const pendingEscalation = [{ id: 'esc-1', status: 'PENDING', createdAt: new Date() }];
 
   function makeReviewService(extra: Record<string, any> = {}) {

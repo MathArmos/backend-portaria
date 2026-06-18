@@ -38,6 +38,10 @@ const MAX_HISTORY_MESSAGES = parseInt(process.env.LLM_MAX_HISTORY_MESSAGES ?? '1
 // GR-7.4: bound how many times a job may be re-enqueued waiting for the per-phone
 // lock before we give up and escalate, so a stuck lock can't loop forever.
 const MAX_REQUEUE_ATTEMPTS = parseInt(process.env.WHATSAPP_MAX_REQUEUE_ATTEMPTS ?? '10', 10);
+// RF-1: time bound for the AWAITING_FOLLOWUP review-capture window. Past this, the
+// session is considered stale and is closed instead of trapping the resident in the
+// "responda 1 a 5" flow indefinitely.
+const REVIEW_RESPONSE_WINDOW_HOURS = parseInt(process.env.REVIEW_RESPONSE_WINDOW_HOURS ?? '24', 10);
 const FALLBACK_MESSAGE = 'Não consegui completar sua solicitação. Um atendente irá lhe ajudar em breve.';
 const ESCALATION_PATTERNS = [
   /\batendente\b/i,
@@ -210,10 +214,38 @@ class ConversationService {
       return;
     }
 
-    // Guard: session is awaiting review response from resident
+    // Guard: session is awaiting review response from resident.
+    // RF-1: the review-capture window is time-bound. Within the window the message is
+    // treated as a rating reply; once the window elapses the session is stale and must
+    // not keep diverting every message to the review handler.
     if (session.status === 'AWAITING_FOLLOWUP') {
-      await this.handleReviewResponse(job, session, tenantId);
-      return;
+
+      const elapsedMs = Date.now() - session.updatedAt.getTime();
+      const windowMs = REVIEW_RESPONSE_WINDOW_HOURS * 3600 * 1000;
+
+      if (elapsedMs <= windowMs) {
+        await this.handleReviewResponse(job, session, tenantId);
+        return;
+      }
+
+      // RF-1.2: stale review — close it, drop the attempts counter, and open a fresh
+      // ACTIVE session so this message falls through and is handled as a new
+      // conversation (real greeting, not "responda 1 a 5").
+      logger.info(
+        {
+          sessionId: session.id,
+          phone: `****${job.from.slice(-4)}`,
+          elapsedMs,
+          windowHours: REVIEW_RESPONSE_WINDOW_HOURS,
+          reason: 'stale_review_followup',
+        },
+        '[ConversationService] AWAITING_FOLLOWUP expired — closing stale session and starting fresh',
+      );
+
+      await this.sessionService.updateStatus(session.id, tenantId, 'CLOSED');
+      await this.redis.del(`review:attempts:${session.id}`);
+
+      session = await this.sessionService.create({ tenantId, phone: job.from, residentId: resident?.id ?? '' });
     }
 
     // Guard: cancellation of active collection flow
