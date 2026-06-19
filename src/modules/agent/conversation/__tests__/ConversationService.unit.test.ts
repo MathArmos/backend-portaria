@@ -2,6 +2,7 @@ import ConversationService from '../services/ConversationService';
 import { MessageSequence } from '../../models/AgentDTOs';
 import { DEFAULT_PROCEDURES } from '../../../condominium/services/CondominiumRulesService';
 import logger from '../../../../lib/logger';
+import reviewQueue from '../../../../lib/queues/ReviewQueue';
 
 jest.mock('../../../../lib/logger', () => ({
   __esModule: true,
@@ -270,15 +271,17 @@ describe('ConversationService — Guards', () => {
     expect(mocks.llmService.chat).not.toHaveBeenCalled();
   });
 
-  it('[GUARD-03] keyword escalation — "quero falar com atendente" → escalationService.create chamado', async () => {
+  it('[GUARD-03] keyword escalation — "quero falar com atendente" → escalationService.create chamado, sem review enqueue', async () => {
 
     const keywordJob = { ...baseJob, text: 'quero falar com atendente' };
     const { service, mocks } = makeService();
+    (reviewQueue.add as jest.Mock).mockClear();
 
     await service.processMessage(keywordJob as any);
 
     expect(mocks.escalationService.create).toHaveBeenCalledTimes(1);
     expect(mocks.llmService.chat).not.toHaveBeenCalled();
+    expect(reviewQueue.add).not.toHaveBeenCalled();
   });
 
   it('[GUARD-04] redis.set chamado com lockKey, wamid, EX e NX antes do processamento', async () => {

@@ -1,7 +1,6 @@
 import { Redis } from 'ioredis';
 import { Queue } from 'bullmq';
 import { WhatsAppJobData } from '../../../../lib/queues/WhatsAppQueue';
-import reviewQueue from '../../../../lib/queues/ReviewQueue';
 import ResidentService from '../../../resident/services/ResidentService';
 import CondominiumService from '../../../condominium/services/CondomiumService';
 import CondominiumRulesService from '../../../condominium/services/CondominiumRulesService';
@@ -719,13 +718,6 @@ class ConversationService {
     });
 
     await this.sessionService.updateStatus(sessionId, tenantId, 'ESCALATED');
-
-    await reviewQueue.add(`review:${escalation.id}`, {
-      phone,
-      tenantId,
-      sessionId,
-      escalationId: escalation.id,
-    }, { delay: 24 * 3600 * 1000 });
   }
 
   private async handleReviewResponse(
