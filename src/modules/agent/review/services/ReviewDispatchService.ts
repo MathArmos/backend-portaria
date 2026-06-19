@@ -1,5 +1,6 @@
 import { IMessageSender } from '../../../../shared/contracts/IMessageSender';
 import { ISessionGateway } from '../../../../shared/contracts/ISessionGateway';
+import { IEscalationGateway } from '../../../../shared/contracts/IEscalationGateway';
 import { ReviewJobData } from '../../../../lib/queues/ReviewQueue';
 import logger from '../../../../lib/logger';
 
@@ -8,9 +9,29 @@ class ReviewDispatchService {
   constructor(
     private metaSenderService: IMessageSender,
     private sessionService: ISessionGateway,
+    private escalationGateway: IEscalationGateway,
   ) {}
 
   async dispatch(job: ReviewJobData): Promise<void> {
+
+    let escalation;
+    try {
+      escalation = await this.escalationGateway.findById(job.escalationId, job.tenantId);
+    } catch {
+      logger.warn(
+        { escalationId: job.escalationId, tenantId: job.tenantId },
+        '[ReviewDispatch] Escalation not found — skipping review dispatch',
+      );
+      return;
+    }
+
+    if (escalation.status !== 'RESOLVED') {
+      logger.warn(
+        { escalationId: job.escalationId, status: escalation.status, sessionId: job.sessionId },
+        '[ReviewDispatch] Escalation not RESOLVED — skipping review dispatch',
+      );
+      return;
+    }
 
     const templateName = process.env.META_TEMPLATE_REVIEW ?? 'guardian_review';
     const languageCode = process.env.META_TEMPLATE_LANGUAGE ?? 'pt_BR';
