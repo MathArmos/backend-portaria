@@ -55,6 +55,7 @@ class PrismaVisitorPreregistrationRepository implements IVisitorPreregistrationR
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw new Error(
           'VisitorPreregistration with this situatorPersonId already exists for this tenant',
+          { cause: error },
         );
       }
 

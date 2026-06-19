@@ -12,7 +12,7 @@ module.exports = {
   // forceExit removed (GR-7.5): ioredis is mocked in setup.ts, so no real Redis
   // socket is opened and the suite exits cleanly on its own.
   transform: {
-    '^.+\.ts$': [
+    '^.+\\.ts$': [
       'ts-jest',
       {
         tsconfig: {
