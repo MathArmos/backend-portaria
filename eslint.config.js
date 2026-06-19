@@ -1,6 +1,7 @@
 // @ts-check
 const js = require('@eslint/js');
 const tseslint = require('typescript-eslint');
+const prettier = require('eslint-config-prettier');
 
 module.exports = tseslint.config(
   { ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'prisma/migrations/**'] },
@@ -12,4 +13,5 @@ module.exports = tseslint.config(
       '@typescript-eslint/no-explicit-any': 'warn',
     },
   },
+  prettier,
 );
