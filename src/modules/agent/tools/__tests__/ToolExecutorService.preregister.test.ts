@@ -17,7 +17,6 @@ jest.mock('../../../../database/prisma', () => ({
 }));
 
 describe('ToolExecutorService — preregisterVisitor', () => {
-
   let service: ToolExecutorService;
   let vpRepo: InMemoryVisitorPreregistrationRepository;
   let vpService: VisitorPreregistrationService;
@@ -35,7 +34,6 @@ describe('ToolExecutorService — preregisterVisitor', () => {
   };
 
   beforeEach(() => {
-
     vpRepo = new InMemoryVisitorPreregistrationRepository();
     vpService = new VisitorPreregistrationService(vpRepo);
     situatorRepo = new SituatorMockRepository();
@@ -51,11 +49,13 @@ describe('ToolExecutorService — preregisterVisitor', () => {
   });
 
   describe('happy path', () => {
-
     it('[PRE-01] VISITOR — retorna success true com preregistrationId e persiste no repo', async () => {
-
       const result = await service.execute(
-        { id: 'tc1', name: 'preregisterVisitor', input: { visitorType: 'VISITOR', visitorName: 'João Silva' } },
+        {
+          id: 'tc1',
+          name: 'preregisterVisitor',
+          input: { visitorType: 'VISITOR', visitorName: 'João Silva' },
+        },
         ctx as any,
       );
 
@@ -67,9 +67,12 @@ describe('ToolExecutorService — preregisterVisitor', () => {
     });
 
     it('[PRE-02] SERVICE_PROVIDER — type persiste como SERVICE_PROVIDER no repo', async () => {
-
       const result = await service.execute(
-        { id: 'tc2', name: 'preregisterVisitor', input: { visitorType: 'SERVICE_PROVIDER', visitorName: 'Ana Luz' } },
+        {
+          id: 'tc2',
+          name: 'preregisterVisitor',
+          input: { visitorType: 'SERVICE_PROVIDER', visitorName: 'Ana Luz' },
+        },
         ctx as any,
       );
 
@@ -78,12 +81,16 @@ describe('ToolExecutorService — preregisterVisitor', () => {
     });
 
     it('[PRE-03] com document e phone — persiste ambos no repo', async () => {
-
       await service.execute(
         {
           id: 'tc3',
           name: 'preregisterVisitor',
-          input: { visitorType: 'VISITOR', visitorName: 'Carlos', document: '12345678', phone: '11999990000' },
+          input: {
+            visitorType: 'VISITOR',
+            visitorName: 'Carlos',
+            document: '12345678',
+            phone: '11999990000',
+          },
         },
         ctx as any,
       );
@@ -93,9 +100,12 @@ describe('ToolExecutorService — preregisterVisitor', () => {
     });
 
     it('[PRE-04] output shape correto — preregistrationId, visitorName, message', async () => {
-
       const result = await service.execute(
-        { id: 'tc4', name: 'preregisterVisitor', input: { visitorType: 'VISITOR', visitorName: 'Maria' } },
+        {
+          id: 'tc4',
+          name: 'preregisterVisitor',
+          input: { visitorType: 'VISITOR', visitorName: 'Maria' },
+        },
         ctx as any,
       );
 
@@ -107,11 +117,14 @@ describe('ToolExecutorService — preregisterVisitor', () => {
     });
 
     it('[PRE-05] multi-tenant — tenantId do context gravado no registro', async () => {
-
       const ctxTenantA = { ...ctx, tenantId: 'tenantA' };
 
       await service.execute(
-        { id: 'tc5', name: 'preregisterVisitor', input: { visitorType: 'VISITOR', visitorName: 'Paulo' } },
+        {
+          id: 'tc5',
+          name: 'preregisterVisitor',
+          input: { visitorType: 'VISITOR', visitorName: 'Paulo' },
+        },
         ctxTenantA as any,
       );
 
@@ -119,9 +132,12 @@ describe('ToolExecutorService — preregisterVisitor', () => {
     });
 
     it('[PRE-06] condominiumId e residentId do context gravados no registro', async () => {
-
       await service.execute(
-        { id: 'tc6', name: 'preregisterVisitor', input: { visitorType: 'VISITOR', visitorName: 'Laura' } },
+        {
+          id: 'tc6',
+          name: 'preregisterVisitor',
+          input: { visitorType: 'VISITOR', visitorName: 'Laura' },
+        },
         ctx as any,
       );
 
@@ -131,13 +147,15 @@ describe('ToolExecutorService — preregisterVisitor', () => {
   });
 
   describe('falha do Situator', () => {
-
     it('[PRE-07] createPerson lança — retorna success false e NÃO cria VisitorPreregistration', async () => {
-
       jest.spyOn(situatorRepo, 'createPerson').mockRejectedValueOnce(new Error('timeout'));
 
       const result = await service.execute(
-        { id: 'tc7', name: 'preregisterVisitor', input: { visitorType: 'VISITOR', visitorName: 'Fernanda' } },
+        {
+          id: 'tc7',
+          name: 'preregisterVisitor',
+          input: { visitorType: 'VISITOR', visitorName: 'Fernanda' },
+        },
         ctx as any,
       );
 
@@ -148,9 +166,7 @@ describe('ToolExecutorService — preregisterVisitor', () => {
   });
 
   describe('validação de input', () => {
-
     it('[PRE-08] visitorType ausente — success false', async () => {
-
       const result = await service.execute(
         { id: 'tc8', name: 'preregisterVisitor', input: { visitorName: 'Pedro' } },
         ctx as any,
@@ -161,9 +177,12 @@ describe('ToolExecutorService — preregisterVisitor', () => {
     });
 
     it('[PRE-09] visitorType inválido — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tc9', name: 'preregisterVisitor', input: { visitorType: 'ADMIN', visitorName: 'Pedro' } },
+        {
+          id: 'tc9',
+          name: 'preregisterVisitor',
+          input: { visitorType: 'ADMIN', visitorName: 'Pedro' },
+        },
         ctx as any,
       );
 
@@ -172,9 +191,12 @@ describe('ToolExecutorService — preregisterVisitor', () => {
     });
 
     it('[PRE-10] visitorName vazio — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tc10', name: 'preregisterVisitor', input: { visitorType: 'VISITOR', visitorName: '' } },
+        {
+          id: 'tc10',
+          name: 'preregisterVisitor',
+          input: { visitorType: 'VISITOR', visitorName: '' },
+        },
         ctx as any,
       );
 
@@ -183,9 +205,12 @@ describe('ToolExecutorService — preregisterVisitor', () => {
     });
 
     it('[PRE-11] visitorName com mais de 120 chars — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tc11', name: 'preregisterVisitor', input: { visitorType: 'VISITOR', visitorName: 'A'.repeat(121) } },
+        {
+          id: 'tc11',
+          name: 'preregisterVisitor',
+          input: { visitorType: 'VISITOR', visitorName: 'A'.repeat(121) },
+        },
         ctx as any,
       );
 
@@ -194,7 +219,6 @@ describe('ToolExecutorService — preregisterVisitor', () => {
     });
 
     it('[PRE-12] visitorName ausente — success false', async () => {
-
       const result = await service.execute(
         { id: 'tc12', name: 'preregisterVisitor', input: { visitorType: 'VISITOR' } },
         ctx as any,

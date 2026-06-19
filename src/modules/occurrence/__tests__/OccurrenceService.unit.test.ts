@@ -19,35 +19,36 @@ const BASE_DTO = {
 };
 
 function makeService() {
-
   const repo = new InMemoryOccurrenceRepository();
   const situatorRepo = { deletePerson: jest.fn().mockResolvedValue(undefined) };
   const condominiumRepo = { findById: jest.fn() };
   const referenceValidator = { assertReferences: jest.fn().mockResolvedValue(undefined) };
   const spacesService = { getReadUrl: jest.fn().mockResolvedValue('https://signed.url/key') };
-  const service = new OccurrenceService(repo, situatorRepo as any, condominiumRepo as any, referenceValidator as any, spacesService as any);
+  const service = new OccurrenceService(
+    repo,
+    situatorRepo as any,
+    condominiumRepo as any,
+    referenceValidator as any,
+    spacesService as any,
+  );
 
   return { service, repo, situatorRepo, condominiumRepo, spacesService };
 }
 
 describe('create', () => {
-
   let service: OccurrenceService;
 
   beforeEach(() => {
-
     ({ service } = makeService());
   });
 
   it('1. returns occurrence with status OPEN', async () => {
-
     const result = await service.create(BASE_DTO);
 
     expect(result.status).toBe('OPEN');
   });
 
   it('2. persists metadata when provided', async () => {
-
     const metadata = { notes: 'test' };
 
     const result = await service.create({ ...BASE_DTO, metadata });
@@ -56,7 +57,6 @@ describe('create', () => {
   });
 
   it('3. metadata is null when not provided', async () => {
-
     const result = await service.create(BASE_DTO);
 
     expect(result.metadata).toBeNull();
@@ -64,16 +64,13 @@ describe('create', () => {
 });
 
 describe('findById', () => {
-
   let service: OccurrenceService;
 
   beforeEach(() => {
-
     ({ service } = makeService());
   });
 
   it('4. returns existing occurrence for same tenant', async () => {
-
     const created = await service.create(BASE_DTO);
 
     const found = await service.findById(created.id, BASE_DTO.tenantId);
@@ -82,31 +79,26 @@ describe('findById', () => {
   });
 
   it('5. throws Occurrence not found when id does not exist', async () => {
-
-    await expect(service.findById('nonexistent-id', BASE_DTO.tenantId))
-      .rejects.toThrow('Occurrence not found');
+    await expect(service.findById('nonexistent-id', BASE_DTO.tenantId)).rejects.toThrow(
+      'Occurrence not found',
+    );
   });
 
   it('6. throws Occurrence not found when tenantId differs (IDOR)', async () => {
-
     const created = await service.create(BASE_DTO);
 
-    await expect(service.findById(created.id, 'tenant-b'))
-      .rejects.toThrow('Occurrence not found');
+    await expect(service.findById(created.id, 'tenant-b')).rejects.toThrow('Occurrence not found');
   });
 });
 
 describe('findAll', () => {
-
   let service: OccurrenceService;
 
   beforeEach(() => {
-
     ({ service } = makeService());
   });
 
   it('7. returns only occurrences for the correct tenantId', async () => {
-
     await service.create(BASE_DTO);
     await service.create({ ...BASE_DTO, tenantId: 'tenant-b' });
 
@@ -118,16 +110,13 @@ describe('findAll', () => {
 });
 
 describe('findByResidentId', () => {
-
   let service: OccurrenceService;
 
   beforeEach(() => {
-
     ({ service } = makeService());
   });
 
   it('8. returns only occurrences for the correct residentId and tenantId', async () => {
-
     await service.create(BASE_DTO);
     await service.create({ ...BASE_DTO, residentId: 'res-2' });
 
@@ -139,16 +128,13 @@ describe('findByResidentId', () => {
 });
 
 describe('findByCondominiumId', () => {
-
   let service: OccurrenceService;
 
   beforeEach(() => {
-
     ({ service } = makeService());
   });
 
   it('9. returns only occurrences for the correct condominiumId and tenantId', async () => {
-
     await service.create(BASE_DTO);
     await service.create({ ...BASE_DTO, condominiumId: 'condo-2' });
 
@@ -160,12 +146,10 @@ describe('findByCondominiumId', () => {
 });
 
 describe('update', () => {
-
   let service: OccurrenceService;
   let occurrenceId: string;
 
   beforeEach(async () => {
-
     ({ service } = makeService());
 
     const created = await service.create(BASE_DTO);
@@ -174,26 +158,25 @@ describe('update', () => {
   });
 
   it('1. returns occurrence with updated field when found', async () => {
-
-    const result = await service.update(occurrenceId, BASE_DTO.tenantId, { reason: 'updated reason' });
+    const result = await service.update(occurrenceId, BASE_DTO.tenantId, {
+      reason: 'updated reason',
+    });
 
     expect(result.reason).toBe('updated reason');
   });
 
   it('2. throws Occurrence not found when id does not exist', async () => {
-
-    await expect(service.update('nonexistent-id', BASE_DTO.tenantId, { reason: 'x' }))
-      .rejects.toThrow('Occurrence not found');
+    await expect(
+      service.update('nonexistent-id', BASE_DTO.tenantId, { reason: 'x' }),
+    ).rejects.toThrow('Occurrence not found');
   });
 });
 
 describe('resolve', () => {
-
   let service: OccurrenceService;
   let occurrenceId: string;
 
   beforeEach(async () => {
-
     ({ service } = makeService());
 
     const created = await service.create(BASE_DTO);
@@ -202,7 +185,6 @@ describe('resolve', () => {
   });
 
   it('3. OPEN → status becomes RESOLVED and resolvedAt is a Date', async () => {
-
     const result = await service.resolve(occurrenceId, BASE_DTO.tenantId);
 
     expect(result.status).toBe('RESOLVED');
@@ -210,7 +192,6 @@ describe('resolve', () => {
   });
 
   it('4. IN_PROGRESS → status becomes RESOLVED and resolvedAt is a Date', async () => {
-
     await service.startProgress(occurrenceId, BASE_DTO.tenantId);
 
     const result = await service.resolve(occurrenceId, BASE_DTO.tenantId);
@@ -220,21 +201,19 @@ describe('resolve', () => {
   });
 
   it('5. RESOLVED → throws Only OPEN or IN_PROGRESS occurrences can be resolved', async () => {
-
     await service.resolve(occurrenceId, BASE_DTO.tenantId);
 
-    await expect(service.resolve(occurrenceId, BASE_DTO.tenantId))
-      .rejects.toThrow('Only OPEN or IN_PROGRESS occurrences can be resolved');
+    await expect(service.resolve(occurrenceId, BASE_DTO.tenantId)).rejects.toThrow(
+      'Only OPEN or IN_PROGRESS occurrences can be resolved',
+    );
   });
 });
 
 describe('startProgress', () => {
-
   let service: OccurrenceService;
   let occurrenceId: string;
 
   beforeEach(async () => {
-
     ({ service } = makeService());
 
     const created = await service.create(BASE_DTO);
@@ -243,38 +222,35 @@ describe('startProgress', () => {
   });
 
   it('6. OPEN → status becomes IN_PROGRESS', async () => {
-
     const result = await service.startProgress(occurrenceId, BASE_DTO.tenantId);
 
     expect(result.status).toBe('IN_PROGRESS');
   });
 
   it('7. IN_PROGRESS → throws Only OPEN occurrences can be moved to IN_PROGRESS', async () => {
-
     await service.startProgress(occurrenceId, BASE_DTO.tenantId);
 
-    await expect(service.startProgress(occurrenceId, BASE_DTO.tenantId))
-      .rejects.toThrow('Only OPEN occurrences can be moved to IN_PROGRESS');
+    await expect(service.startProgress(occurrenceId, BASE_DTO.tenantId)).rejects.toThrow(
+      'Only OPEN occurrences can be moved to IN_PROGRESS',
+    );
   });
 
   it('8. RESOLVED → throws Only OPEN occurrences can be moved to IN_PROGRESS', async () => {
-
     await service.resolve(occurrenceId, BASE_DTO.tenantId);
 
-    await expect(service.startProgress(occurrenceId, BASE_DTO.tenantId))
-      .rejects.toThrow('Only OPEN occurrences can be moved to IN_PROGRESS');
+    await expect(service.startProgress(occurrenceId, BASE_DTO.tenantId)).rejects.toThrow(
+      'Only OPEN occurrences can be moved to IN_PROGRESS',
+    );
   });
 });
 
 describe('executeBlock', () => {
-
   let service: OccurrenceService;
   let condominiumRepo: { findById: jest.Mock };
   let situatorRepo: { deletePerson: jest.Mock };
   let blockOccurrenceId: string;
 
   beforeEach(async () => {
-
     ({ service, condominiumRepo, situatorRepo } = makeService());
 
     condominiumRepo.findById.mockResolvedValue({ id: 'condo-1', situatorAccountId: 42 });
@@ -285,52 +261,50 @@ describe('executeBlock', () => {
   });
 
   it('1. throws Occurrence not found when occurrenceId is invalid', async () => {
-
-    await expect(service.executeBlock('nonexistent-id', BASE_DTO.tenantId, 99))
-      .rejects.toThrow('Occurrence not found');
+    await expect(service.executeBlock('nonexistent-id', BASE_DTO.tenantId, 99)).rejects.toThrow(
+      'Occurrence not found',
+    );
   });
 
   it('2. throws Occurrence is not of type BLOQUEIO_EXCLUSAO for wrong type', async () => {
-
     const other = await service.create(BASE_DTO);
 
-    await expect(service.executeBlock(other.id, BASE_DTO.tenantId, 99))
-      .rejects.toThrow('Occurrence is not of type BLOQUEIO_EXCLUSAO');
+    await expect(service.executeBlock(other.id, BASE_DTO.tenantId, 99)).rejects.toThrow(
+      'Occurrence is not of type BLOQUEIO_EXCLUSAO',
+    );
   });
 
   it('3. throws Occurrence must be OPEN or IN_PROGRESS when already RESOLVED', async () => {
-
     await service.resolve(blockOccurrenceId, BASE_DTO.tenantId);
 
-    await expect(service.executeBlock(blockOccurrenceId, BASE_DTO.tenantId, 99))
-      .rejects.toThrow('Occurrence must be OPEN or IN_PROGRESS to execute block');
+    await expect(service.executeBlock(blockOccurrenceId, BASE_DTO.tenantId, 99)).rejects.toThrow(
+      'Occurrence must be OPEN or IN_PROGRESS to execute block',
+    );
   });
 
   it('4. throws when condominiumRepo.findById returns null', async () => {
-
     condominiumRepo.findById.mockResolvedValue(null);
 
-    await expect(service.executeBlock(blockOccurrenceId, BASE_DTO.tenantId, 99))
-      .rejects.toThrow('Condominium does not have a Situator account configured');
+    await expect(service.executeBlock(blockOccurrenceId, BASE_DTO.tenantId, 99)).rejects.toThrow(
+      'Condominium does not have a Situator account configured',
+    );
   });
 
   it('5. throws when condominium has no situatorAccountId', async () => {
-
     condominiumRepo.findById.mockResolvedValue({ id: 'condo-1' });
 
-    await expect(service.executeBlock(blockOccurrenceId, BASE_DTO.tenantId, 99))
-      .rejects.toThrow('Condominium does not have a Situator account configured');
+    await expect(service.executeBlock(blockOccurrenceId, BASE_DTO.tenantId, 99)).rejects.toThrow(
+      'Condominium does not have a Situator account configured',
+    );
   });
 
   it('6. calls situatorRepo.deletePerson with correct args', async () => {
-
     await service.executeBlock(blockOccurrenceId, BASE_DTO.tenantId, 7);
 
     expect(situatorRepo.deletePerson).toHaveBeenCalledWith(BASE_DTO.tenantId, 42, 7);
   });
 
   it('7. returns occurrence with status RESOLVED and resolvedAt defined', async () => {
-
     const result = await service.executeBlock(blockOccurrenceId, BASE_DTO.tenantId, 7);
 
     expect(result.status).toBe('RESOLVED');
@@ -339,12 +313,10 @@ describe('executeBlock', () => {
 });
 
 describe('addAttachment', () => {
-
   let service: OccurrenceService;
   let occurrenceId: string;
 
   beforeEach(async () => {
-
     ({ service } = makeService());
 
     const created = await service.create(BASE_DTO);
@@ -353,7 +325,6 @@ describe('addAttachment', () => {
   });
 
   it('8. persists attachment and returns with correct occurrenceId', async () => {
-
     const result = await service.addAttachment(occurrenceId, BASE_DTO.tenantId, {
       url: 'https://example.com/file.jpg',
       fileType: 'image' as const,
@@ -364,25 +335,26 @@ describe('addAttachment', () => {
   });
 
   it('9. throws Occurrence not found when occurrenceId does not exist', async () => {
-
-    await expect(service.addAttachment('nonexistent-id', BASE_DTO.tenantId, {
-      url: 'https://example.com/file.jpg',
-      fileType: 'image' as const,
-      sizeBytes: 1024,
-    })).rejects.toThrow('Occurrence not found');
+    await expect(
+      service.addAttachment('nonexistent-id', BASE_DTO.tenantId, {
+        url: 'https://example.com/file.jpg',
+        fileType: 'image' as const,
+        sizeBytes: 1024,
+      }),
+    ).rejects.toThrow('Occurrence not found');
   });
 
   it('10. throws when sizeBytes exceeds 10 MB', async () => {
-
-    await expect(service.addAttachment(occurrenceId, BASE_DTO.tenantId, {
-      url: 'https://example.com/file.jpg',
-      fileType: 'image' as const,
-      sizeBytes: 10 * 1024 * 1024 + 1,
-    })).rejects.toThrow('File exceeds maximum allowed size of 10 MB');
+    await expect(
+      service.addAttachment(occurrenceId, BASE_DTO.tenantId, {
+        url: 'https://example.com/file.jpg',
+        fileType: 'image' as const,
+        sizeBytes: 10 * 1024 * 1024 + 1,
+      }),
+    ).rejects.toThrow('File exceeds maximum allowed size of 10 MB');
   });
 
   it('11. accepts attachment with exactly 10 MB (boundary)', async () => {
-
     const result = await service.addAttachment(occurrenceId, BASE_DTO.tenantId, {
       url: 'https://example.com/file.jpg',
       fileType: 'image' as const,
@@ -394,20 +366,20 @@ describe('addAttachment', () => {
 });
 
 describe('attachment URL expansion', () => {
-
   it('12. expands attachment key to signed URL on findById', async () => {
-
     const { service, repo, spacesService } = makeService();
     const created = await service.create(BASE_DTO);
 
-    repo.storage[0].attachments = [{
-      id: 'att-1',
-      occurrenceId: created.id,
-      url: 'occurrences/occ-1/uuid.jpg',
-      fileType: 'image' as const,
-      sizeBytes: 1024,
-      createdAt: new Date(),
-    }];
+    repo.storage[0].attachments = [
+      {
+        id: 'att-1',
+        occurrenceId: created.id,
+        url: 'occurrences/occ-1/uuid.jpg',
+        fileType: 'image' as const,
+        sizeBytes: 1024,
+        createdAt: new Date(),
+      },
+    ];
 
     const result = await service.findById(created.id, BASE_DTO.tenantId);
 
@@ -416,19 +388,20 @@ describe('attachment URL expansion', () => {
   });
 
   it('13. passes through legacy absolute URL without calling getReadUrl', async () => {
-
     const { service, repo, spacesService } = makeService();
     const created = await service.create(BASE_DTO);
     const legacyUrl = 'https://legacy.example.com/file.jpg';
 
-    repo.storage[0].attachments = [{
-      id: 'att-2',
-      occurrenceId: created.id,
-      url: legacyUrl,
-      fileType: 'image' as const,
-      sizeBytes: 1024,
-      createdAt: new Date(),
-    }];
+    repo.storage[0].attachments = [
+      {
+        id: 'att-2',
+        occurrenceId: created.id,
+        url: legacyUrl,
+        fileType: 'image' as const,
+        sizeBytes: 1024,
+        createdAt: new Date(),
+      },
+    ];
 
     const result = await service.findById(created.id, BASE_DTO.tenantId);
 
@@ -437,7 +410,6 @@ describe('attachment URL expansion', () => {
   });
 
   it('14. returns occurrence unchanged when attachments array is empty', async () => {
-
     const { service, spacesService } = makeService();
     const created = await service.create(BASE_DTO);
 

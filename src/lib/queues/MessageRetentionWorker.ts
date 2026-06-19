@@ -8,7 +8,6 @@ import logger from '../logger';
 const messageRetentionWorker = new Worker(
   MESSAGE_RETENTION_QUEUE,
   async (_job: Job) => {
-
     const count = await messageRepository.deleteExpired();
 
     await recordPurgeSuccess(count);
@@ -19,7 +18,6 @@ const messageRetentionWorker = new Worker(
 );
 
 messageRetentionWorker.on('failed', (job, err) => {
-
   logger.error(
     { jobId: job?.id, err, alert: 'LGPD_RETENTION_PURGE_FAILED' },
     '[MessageRetentionWorker] Job failed — LGPD purge did not run',

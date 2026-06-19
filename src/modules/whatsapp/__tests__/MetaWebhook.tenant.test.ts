@@ -81,7 +81,6 @@ function makeService(redis: InstanceType<typeof IORedisMock>) {
 // ── Setup ─────────────────────────────────────────────────────────────────────
 
 describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
-
   const PHONE_NUMBER_ID_A = 'phone-number-id-tenantA';
   const PHONE_NUMBER_ID_B = 'phone-number-id-tenantB';
   const PHONE_NUMBER_ID_UNKNOWN = 'phone-number-id-unknown';
@@ -98,7 +97,6 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
   // ── PROD-TEN-01 ─────────────────────────────────────────────────────────────
 
   it('[PROD-TEN-01] phoneNumberId of tenantA is passed intact to the queue job — does not receive tenantB phoneNumberId', async () => {
-
     const redis = new IORedisMock();
     const { service, whatsAppQueue } = makeService(redis);
 
@@ -115,7 +113,6 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
   // ── PROD-TEN-02 ─────────────────────────────────────────────────────────────
 
   it('[PROD-TEN-02] tenantB phoneNumberId produces job with tenantB id — does not contain tenantA data', async () => {
-
     const redis = new IORedisMock();
     const { service, whatsAppQueue } = makeService(redis);
 
@@ -136,7 +133,6 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
    * non-mixed queue entries. The service must never merge or confuse their metadata.
    */
   it('[PROD-TEN-03] two phoneNumberIds from distinct tenants enqueue separately with correct metadata each', async () => {
-
     const redis = new IORedisMock();
     const { service, whatsAppQueue } = makeService(redis);
 
@@ -172,7 +168,6 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
    * The test below asserts CURRENT behavior so the deviation is visible in CI.
    */
   it('[SPEC_DEVIATION] tenantId in enqueued job is "" regardless of phoneNumberId (lookup not implemented)', async () => {
-
     const redis = new IORedisMock();
     const { service, whatsAppQueue } = makeService(redis);
 
@@ -190,7 +185,6 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
   // ── Unknown phoneNumberId — no crash ────────────────────────────────────────
 
   it('[PROD-TEN-03-edge] unknown phoneNumberId does not crash the service — enqueues as-is', async () => {
-
     const redis = new IORedisMock();
     const { service, whatsAppQueue } = makeService(redis);
 
@@ -205,7 +199,6 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
   // ── seedTwoTenants integration ────────────────────────────────────────────────
 
   it('[PROD-TEN-01-seed] seed produces two distinct tenants with different ids', async () => {
-
     const tenantRepo = new InMemoryTenantRepository();
     const condominiumRepo = new InMemoryCondominiumRepository();
     const rulesRepo = new InMemoryCondominiumRulesRepository();

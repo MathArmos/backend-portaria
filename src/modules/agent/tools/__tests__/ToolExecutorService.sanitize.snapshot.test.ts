@@ -31,14 +31,20 @@ const TOOLS: ToolEntry[] = [
     name: 'queryPendingRequests',
     mockResult: {
       success: true,
-      data: { items: [{ id: 'o1', type: 'SOLICITACAO_CONTROLE', resident: { id: 'r1', name: 'Ana' } }] },
+      data: {
+        items: [{ id: 'o1', type: 'SOLICITACAO_CONTROLE', resident: { id: 'r1', name: 'Ana' } }],
+      },
     },
   },
   {
     name: 'queryResidentDevice',
     mockResult: {
       success: true,
-      data: { devices: [{ type: 'TAG', serial: 'SN-001', status: 'ACTIVE', whatsappJid: '5511999@s.net' }] },
+      data: {
+        devices: [
+          { type: 'TAG', serial: 'SN-001', status: 'ACTIVE', whatsappJid: '5511999@s.net' },
+        ],
+      },
     },
   },
   {
@@ -52,19 +58,30 @@ const TOOLS: ToolEntry[] = [
     name: 'openControlRequest',
     mockResult: {
       success: true,
-      data: { occurrenceId: 'occ-1', message: 'Registrado', residentName: 'Roberto', cpf: '111.222.333-44' },
+      data: {
+        occurrenceId: 'occ-1',
+        message: 'Registrado',
+        residentName: 'Roberto',
+        cpf: '111.222.333-44',
+      },
     },
   },
   {
     name: 'openPedestrianTagRequest',
     mockResult: {
       success: true,
-      data: { occurrenceId: 'occ-2', message: 'Tag solicitada', visitorName: 'Carlos', phone: '11999' },
+      data: {
+        occurrenceId: 'occ-2',
+        message: 'Tag solicitada',
+        visitorName: 'Carlos',
+        phone: '11999',
+      },
     },
   },
 ];
 
-const PII_REGEX = /"(name|cpf|email|phone|document|visitorName|beneficiaryName|residentName|whatsappJid)":/;
+const PII_REGEX =
+  /"(name|cpf|email|phone|document|visitorName|beneficiaryName|residentName|whatsappJid)":/;
 
 describe('sanitizeToolResult — per-tool snapshot', () => {
   it.each(TOOLS)('strips PII from $name result', ({ name: _toolName, mockResult }) => {

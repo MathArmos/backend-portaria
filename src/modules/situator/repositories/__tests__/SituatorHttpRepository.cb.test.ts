@@ -58,7 +58,6 @@ function buildRepo(): {
 }
 
 describe('SituatorHttpRepository — Circuit Breaker (PROD-CB-06)', () => {
-
   let fetchSpy: jest.SpyInstance;
 
   beforeEach(() => {
@@ -72,7 +71,6 @@ describe('SituatorHttpRepository — Circuit Breaker (PROD-CB-06)', () => {
 
   // ─────────────────────────────────────────────────────────────────────────
   it('[PROD-CB-06] trips the breaker after failureThreshold fetch rejections', async () => {
-
     const { repo } = buildRepo();
 
     // Make every fetch call reject with a network error
@@ -89,7 +87,6 @@ describe('SituatorHttpRepository — Circuit Breaker (PROD-CB-06)', () => {
 
   // ─────────────────────────────────────────────────────────────────────────
   it('[PROD-CB-06] throws CircuitOpenError on the (failureThreshold+1)th call and does NOT call fetch again', async () => {
-
     const { repo } = buildRepo();
 
     // Trip the breaker
@@ -109,7 +106,6 @@ describe('SituatorHttpRepository — Circuit Breaker (PROD-CB-06)', () => {
 
   // ─────────────────────────────────────────────────────────────────────────
   it('[PROD-CB-06] CircuitOpenError message contains the service name "Situator"', async () => {
-
     const { repo } = buildRepo();
 
     fetchSpy.mockRejectedValue(new Error('network error'));
@@ -122,7 +118,6 @@ describe('SituatorHttpRepository — Circuit Breaker (PROD-CB-06)', () => {
 
   // ─────────────────────────────────────────────────────────────────────────
   it('[PROD-CB-06] multiple callers all receive CircuitOpenError once breaker is OPEN', async () => {
-
     const { repo } = buildRepo();
 
     fetchSpy.mockRejectedValue(new Error('network error'));
@@ -148,7 +143,6 @@ describe('SituatorHttpRepository — Circuit Breaker (PROD-CB-06)', () => {
 
   // ─────────────────────────────────────────────────────────────────────────
   it('[PROD-CB-06] breaker does NOT open before failureThreshold is reached', async () => {
-
     const { repo } = buildRepo();
 
     // Fail only (failureThreshold - 1) times

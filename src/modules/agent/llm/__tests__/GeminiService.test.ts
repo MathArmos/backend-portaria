@@ -29,7 +29,11 @@ jest.mock('../../../../lib/logger', () => ({
 // ---------------------------------------------------------------------------
 
 import GeminiService from '../services/GeminiService';
-import { LLMMessage, LLMToolDefinition, MESSAGE_SEQUENCE_JSON_SCHEMA } from '../../models/AgentDTOs';
+import {
+  LLMMessage,
+  LLMToolDefinition,
+  MESSAGE_SEQUENCE_JSON_SCHEMA,
+} from '../../models/AgentDTOs';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -41,7 +45,12 @@ function makeSuccessResponse(text = 'ok') {
   return {
     text,
     functionCalls: undefined as { name: string; args?: Record<string, unknown> }[] | undefined,
-    usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 3, thoughtsTokenCount: 0, totalTokenCount: 5 },
+    usageMetadata: {
+      promptTokenCount: 2,
+      candidatesTokenCount: 3,
+      thoughtsTokenCount: 0,
+      totalTokenCount: 5,
+    },
   };
 }
 
@@ -62,7 +71,9 @@ describe('GeminiService — unit', () => {
       {
         role: 'assistant',
         content: null,
-        toolCalls: [{ id: 'registerAccess__0', name: 'registerAccess', input: { visitorName: 'John' } }],
+        toolCalls: [
+          { id: 'registerAccess__0', name: 'registerAccess', input: { visitorName: 'John' } },
+        ],
       },
       { role: 'tool', toolCallId: 'registerAccess__0', content: '{"success":true}' },
     ];
@@ -105,7 +116,11 @@ describe('GeminiService — unit', () => {
     expect(result.stopReason).toBe('tool_use');
     expect(result.toolCalls).toEqual([
       { id: 'registerAccess__0', name: 'registerAccess', input: { visitorName: 'Ana' } },
-      { id: 'registerFrequentVisitor__1', name: 'registerFrequentVisitor', input: { visitorName: 'Ana' } },
+      {
+        id: 'registerFrequentVisitor__1',
+        name: 'registerFrequentVisitor',
+        input: { visitorName: 'Ana' },
+      },
     ]);
   });
 
@@ -125,7 +140,10 @@ describe('GeminiService — unit', () => {
     await svc.chat(SYSTEM, messages);
 
     const { contents } = mockGenerateContent.mock.calls[0][0] as {
-      contents: Array<{ role: string; parts: Array<{ functionResponse?: { name: string; response: unknown } }> }>;
+      contents: Array<{
+        role: string;
+        parts: Array<{ functionResponse?: { name: string; response: unknown } }>;
+      }>;
     };
 
     const toolPart = contents[2].parts[0];
@@ -152,7 +170,10 @@ describe('GeminiService — unit', () => {
 
     // nested: messages array items
     const schema = config.responseSchema as Record<string, unknown>;
-    const props = schema.properties as Record<string, { items?: { properties?: Record<string, unknown> } }>;
+    const props = schema.properties as Record<
+      string,
+      { items?: { properties?: Record<string, unknown> } }
+    >;
     const item = props.messages.items;
     expect(item).toBeDefined();
     expect(item?.properties).toHaveProperty('text');

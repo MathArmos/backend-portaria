@@ -7,7 +7,6 @@ import logger from '../../../lib/logger';
 import MetaSenderService from './MetaSenderService';
 
 class MetaWebhookService {
-
   constructor(
     private redis: Redis,
     private metaSenderService: MetaSenderService,
@@ -15,7 +14,6 @@ class MetaWebhookService {
   ) {}
 
   validateSignature(rawBody: Buffer, signature: string): boolean {
-
     const secret = process.env.META_APP_SECRET;
 
     if (!secret) {
@@ -33,17 +31,13 @@ class MetaWebhookService {
   }
 
   async handleIncoming(payload: MetaWebhookPayload): Promise<void> {
-
     for (const entry of payload.entry) {
-
       for (const change of entry.changes) {
-
         if (change.field !== 'messages') continue;
 
         const { metadata, messages = [], statuses = [] } = change.value;
 
         for (const message of messages) {
-
           // Anti-dedup: skip if wamid already processed (24h TTL)
           const dedupKey = `wamid:${message.id}`;
           const isNew = await this.redis.set(dedupKey, '1', 'EX', 86400, 'NX');
@@ -55,12 +49,12 @@ class MetaWebhookService {
 
           // Rate limiting: sliding window per phone — read env lazily so tests can override
           const RATE_LIMIT_MAX = parseInt(process.env.RATE_LIMIT_MAX_MESSAGES ?? '20', 10);
-          const RATE_LIMIT_WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_SECONDS ?? '60', 10) * 1000;
+          const RATE_LIMIT_WINDOW_MS =
+            parseInt(process.env.RATE_LIMIT_WINDOW_SECONDS ?? '60', 10) * 1000;
 
           let rateLimited = false;
 
           try {
-
             const rateLimitKey = `rate:phone:${message.from}`;
             const now = Date.now();
             const windowStart = now - RATE_LIMIT_WINDOW_MS;
@@ -69,28 +63,35 @@ class MetaWebhookService {
             const count = await this.redis.zcard(rateLimitKey);
 
             if (count >= RATE_LIMIT_MAX) {
-
-              logger.warn({ phone: message.from }, '[MetaWebhook] Rate limit exceeded — notifying user');
+              logger.warn(
+                { phone: message.from },
+                '[MetaWebhook] Rate limit exceeded — notifying user',
+              );
 
               // Fire-and-forget: the notify is a Meta API call and must not couple
               // webhook (200) latency to Meta send latency (GR-2.2).
-              this.metaSenderService.sendText(
-                message.from,
-                'Você enviou muitas mensagens em pouco tempo. Aguarde um momento antes de continuar.',
-              ).catch((err: unknown) => {
-                logger.warn({ err, phone: message.from }, '[MetaWebhook] Rate-limit notify failed');
-              });
+              this.metaSenderService
+                .sendText(
+                  message.from,
+                  'Você enviou muitas mensagens em pouco tempo. Aguarde um momento antes de continuar.',
+                )
+                .catch((err: unknown) => {
+                  logger.warn(
+                    { err, phone: message.from },
+                    '[MetaWebhook] Rate-limit notify failed',
+                  );
+                });
 
               rateLimited = true;
-
             } else {
-
               await this.redis.zadd(rateLimitKey, now, message.id);
               await this.redis.expire(rateLimitKey, Math.ceil(RATE_LIMIT_WINDOW_MS / 1000) + 1);
             }
-
           } catch (err) {
-            logger.warn({ err, phone: message.from }, '[MetaWebhook] Rate-limit Redis error — failing open');
+            logger.warn(
+              { err, phone: message.from },
+              '[MetaWebhook] Rate-limit Redis error — failing open',
+            );
           }
 
           if (rateLimited) continue;
@@ -103,7 +104,7 @@ class MetaWebhookService {
           const contactName = contact?.profile.name?.slice(0, 255);
 
           const jobData: WhatsAppJobData = {
-            tenantId: '',  // resolved from env in ConversationService
+            tenantId: '', // resolved from env in ConversationService
             phoneNumberId: metadata.phone_number_id,
             from: message.from,
             wamid: message.id,

@@ -12,9 +12,11 @@ export function handleFatal(
   err: unknown,
   exit: (code: number) => void = process.exit,
 ): void {
-
   if (isShuttingDown()) {
-    logger.warn({ event, err }, '[processGuards] error during shutdown — letting graceful shutdown proceed');
+    logger.warn(
+      { event, err },
+      '[processGuards] error during shutdown — letting graceful shutdown proceed',
+    );
     return;
   }
 

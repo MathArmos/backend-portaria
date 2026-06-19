@@ -41,11 +41,15 @@ const validRequest = () => {
     ],
   };
   const rawBody = Buffer.from(JSON.stringify(body));
-  return { headers: { 'x-hub-signature-256': 'sha256=validsig' }, body, ip: '127.0.0.1', rawBody } as any;
+  return {
+    headers: { 'x-hub-signature-256': 'sha256=validsig' },
+    body,
+    ip: '127.0.0.1',
+    rawBody,
+  } as any;
 };
 
 describe('MetaWebhookController — durable ingestion (GR-2)', () => {
-
   let controller: MetaWebhookController;
   let mockService: { validateSignature: jest.Mock; handleIncoming: jest.Mock };
 

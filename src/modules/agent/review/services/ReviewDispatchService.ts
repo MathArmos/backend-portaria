@@ -5,7 +5,6 @@ import { ReviewJobData } from '../../../../lib/queues/ReviewQueue';
 import logger from '../../../../lib/logger';
 
 class ReviewDispatchService {
-
   constructor(
     private metaSenderService: IMessageSender,
     private sessionService: ISessionGateway,
@@ -13,7 +12,6 @@ class ReviewDispatchService {
   ) {}
 
   async dispatch(job: ReviewJobData): Promise<void> {
-
     let escalation;
     try {
       escalation = await this.escalationGateway.findById(job.escalationId, job.tenantId);
@@ -42,7 +40,6 @@ class ReviewDispatchService {
     // delivered. A swallowed send failure must never trap the session behind an undelivered
     // review request — leave its prior status and surface a distinct warning instead.
     if (!sent) {
-
       logger.warn(
         { sessionId: job.sessionId, phone: `****${job.phone.slice(-4)}`, templateName },
         '[ReviewDispatch] Review template not delivered — leaving session status unchanged',

@@ -26,7 +26,8 @@ export const AGENT_TOOLS: LLMToolDefinition[] = [
         },
         document: {
           type: 'string',
-          description: 'Documento do visitante (CPF ou RG). Opcional para VISITOR; recomendado para SERVICE_PROVIDER.',
+          description:
+            'Documento do visitante (CPF ou RG). Opcional para VISITOR; recomendado para SERVICE_PROVIDER.',
         },
         phone: {
           type: 'string',

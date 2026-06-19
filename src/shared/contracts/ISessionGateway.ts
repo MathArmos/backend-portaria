@@ -1,4 +1,8 @@
-import type { Session, CreateSessionDTO, SessionStatus } from '../../modules/session/models/Session';
+import type {
+  Session,
+  CreateSessionDTO,
+  SessionStatus,
+} from '../../modules/session/models/Session';
 
 export interface ISessionGateway {
   findById(id: string, tenantId: string): Promise<Session>;

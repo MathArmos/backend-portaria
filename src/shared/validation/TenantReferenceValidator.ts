@@ -14,7 +14,6 @@ export interface TenantReferences {
 }
 
 export class TenantReferenceValidator {
-
   constructor(
     private residentRepository: IResidentRepository,
     private condominiumRepository: ICondominiumRepository,

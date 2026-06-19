@@ -17,7 +17,6 @@ jest.mock('bullmq', () => ({
 jest.mock('../../redis', () => ({ __esModule: true, default: {} }));
 
 describe('WhatsAppQueue — retry policy (GR-6)', () => {
-
   it('configures attempts:2 with a fixed 2s backoff', () => {
     jest.isolateModules(() => {
       require('../WhatsAppQueue');

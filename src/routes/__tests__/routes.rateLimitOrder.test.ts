@@ -16,9 +16,7 @@ import request from 'supertest';
 import { generalRateLimiter } from '../../middlewares/generalRateLimiter';
 
 describe('Protected routes — rate limiter runs before authenticate (FIX-02)', () => {
-
   it('[RL-ORDER-01] 61st unauthenticated request is blocked with 429, not 401', async () => {
-
     const app = express();
     app.use(express.json());
 

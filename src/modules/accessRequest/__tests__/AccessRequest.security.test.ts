@@ -1,6 +1,9 @@
 import AccessRequestService from '../services/AcessRequestService';
 import AccessRequestController from '../controllers/AcessRequestController';
-import { createAccessRequestSchema, updateAccessRequestSchema } from '../controllers/schemas/AcessRequestSchema';
+import {
+  createAccessRequestSchema,
+  updateAccessRequestSchema,
+} from '../controllers/schemas/AcessRequestSchema';
 import { authenticate } from '../../../middlewares/authenticate';
 import { requireRole } from '../../../middlewares/requireRole';
 import { AppError } from '../../../lib/errors/AppError';
@@ -20,29 +23,28 @@ jest.mock('../../../lib/config', () => ({ config: { jwtSecret: 'a'.repeat(32) } 
 const mockResponse = () => {
   const res: any = {};
   res.status = jest.fn().mockReturnValue(res);
-  res.json   = jest.fn().mockReturnValue(res);
-  res.send   = jest.fn().mockReturnValue(res);
+  res.json = jest.fn().mockReturnValue(res);
+  res.send = jest.fn().mockReturnValue(res);
   return res;
 };
 
 const VALID_BODY = {
-  residentId:    '550e8400-e29b-41d4-a716-446655440001',
+  residentId: '550e8400-e29b-41d4-a716-446655440001',
   condominiumId: '550e8400-e29b-41d4-a716-446655440002',
-  type:          'VISITOR',
-  scheduledAt:   '2026-06-01T10:00:00.000Z',
-  guests:        [{ name: 'João Silva' }],
+  type: 'VISITOR',
+  scheduledAt: '2026-06-01T10:00:00.000Z',
+  guests: [{ name: 'João Silva' }],
 };
 
 // ─── Service-level: FK cross-tenant → repo.create never called ──────────────
 
 describe('AccessRequestService — FK cross-tenant validation', () => {
-
   let mockRepo: { create: jest.Mock };
   let mockValidator: { assertReferences: jest.Mock };
   let service: AccessRequestService;
 
   beforeEach(() => {
-    mockRepo      = { create: jest.fn() };
+    mockRepo = { create: jest.fn() };
     mockValidator = { assertReferences: jest.fn() };
     service = new AccessRequestService(mockRepo as any, mockValidator as any);
   });
@@ -52,12 +54,12 @@ describe('AccessRequestService — FK cross-tenant validation', () => {
 
     await expect(
       service.create({
-        tenantId:      'tenant-A',
-        residentId:    '00000000-0000-0000-0000-000000000099',
+        tenantId: 'tenant-A',
+        residentId: '00000000-0000-0000-0000-000000000099',
         condominiumId: 'condo-A',
-        type:          'VISITOR',
-        scheduledAt:   new Date(),
-        guests:        [{ name: 'João' }],
+        type: 'VISITOR',
+        scheduledAt: new Date(),
+        guests: [{ name: 'João' }],
       }),
     ).rejects.toBeInstanceOf(AppError);
 
@@ -69,12 +71,12 @@ describe('AccessRequestService — FK cross-tenant validation', () => {
 
     await expect(
       service.create({
-        tenantId:      'tenant-A',
-        residentId:    '00000000-0000-0000-0000-000000000001',
+        tenantId: 'tenant-A',
+        residentId: '00000000-0000-0000-0000-000000000001',
         condominiumId: 'condo-foreign',
-        type:          'VISITOR',
-        scheduledAt:   new Date(),
-        guests:        [{ name: 'João' }],
+        type: 'VISITOR',
+        scheduledAt: new Date(),
+        guests: [{ name: 'João' }],
       }),
     ).rejects.toBeInstanceOf(AppError);
 
@@ -85,19 +87,23 @@ describe('AccessRequestService — FK cross-tenant validation', () => {
 // ─── Controller-level security: 401 / 403 / IDOR-404 / 400 ──────────────────
 
 describe('AccessRequestController — Security', () => {
-
-  let mockService: jest.Mocked<Pick<AccessRequestService, 'create' | 'findById' | 'findAll' | 'findByResidentId' | 'cancel' | 'update' | 'confirm'>>;
+  let mockService: jest.Mocked<
+    Pick<
+      AccessRequestService,
+      'create' | 'findById' | 'findAll' | 'findByResidentId' | 'cancel' | 'update' | 'confirm'
+    >
+  >;
   let controller: AccessRequestController;
 
   beforeEach(() => {
     mockService = {
-      create:           jest.fn(),
-      findById:         jest.fn(),
-      findAll:          jest.fn(),
+      create: jest.fn(),
+      findById: jest.fn(),
+      findAll: jest.fn(),
       findByResidentId: jest.fn(),
-      cancel:           jest.fn(),
-      update:           jest.fn(),
-      confirm:          jest.fn(),
+      cancel: jest.fn(),
+      update: jest.fn(),
+      confirm: jest.fn(),
     };
     controller = new AccessRequestController(mockService as unknown as AccessRequestService);
   });
@@ -105,7 +111,6 @@ describe('AccessRequestController — Security', () => {
   // --- 401 tests via authenticate middleware ---
 
   it('401 — GET /access-requests sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -117,7 +122,6 @@ describe('AccessRequestController — Security', () => {
   });
 
   it('401 — POST /access-requests sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -129,7 +133,6 @@ describe('AccessRequestController — Security', () => {
   });
 
   it('401 — PATCH /access-requests/:id sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -143,7 +146,6 @@ describe('AccessRequestController — Security', () => {
   // --- 403 tests via requireRole middleware ---
 
   it('403 — POST /access-requests com role operator → requireRole retorna 403', () => {
-
     const req: any = { role: 'operator' };
     const res = mockResponse();
     const next = jest.fn();
@@ -156,7 +158,6 @@ describe('AccessRequestController — Security', () => {
   });
 
   it('403 — PATCH /access-requests/:id com role operator → requireRole retorna 403', () => {
-
     const req: any = { role: 'operator' };
     const res = mockResponse();
     const next = jest.fn();
@@ -171,7 +172,6 @@ describe('AccessRequestController — Security', () => {
   // --- IDOR tests via controller ---
 
   it('IDOR — GET /access-requests/:id retorna 404 para accessRequest de outro tenant', async () => {
-
     mockService.findById.mockRejectedValue(new Error('AccessRequest not found'));
 
     const req: any = { params: { id: 'some-ar-id' }, tenantId: 'tenant-B' };
@@ -184,10 +184,13 @@ describe('AccessRequestController — Security', () => {
   });
 
   it('IDOR — PATCH /access-requests/:id retorna 404 para accessRequest de outro tenant', async () => {
-
     mockService.update.mockRejectedValue(new Error('AccessRequest not found'));
 
-    const req: any = { params: { id: 'some-ar-id' }, tenantId: 'tenant-B', body: { scheduledAt: '2026-07-01T10:00:00.000Z' } };
+    const req: any = {
+      params: { id: 'some-ar-id' },
+      tenantId: 'tenant-B',
+      body: { scheduledAt: '2026-07-01T10:00:00.000Z' },
+    };
     const res = mockResponse();
 
     await controller.update(req, res);
@@ -197,7 +200,6 @@ describe('AccessRequestController — Security', () => {
   });
 
   it('IDOR — PATCH /access-requests/:id/cancel retorna 404 para accessRequest de outro tenant', async () => {
-
     mockService.cancel.mockRejectedValue(new Error('AccessRequest not found'));
 
     const req: any = { params: { id: 'some-ar-id' }, tenantId: 'tenant-B' };
@@ -212,7 +214,6 @@ describe('AccessRequestController — Security', () => {
   // --- 400 validation tests via Yup strict schemas ---
 
   it('400 — createAccessRequestSchema rejeita campo desconhecido', async () => {
-
     await expect(
       createAccessRequestSchema.validate(
         { ...VALID_BODY, unknownField: 'evil' },
@@ -222,7 +223,6 @@ describe('AccessRequestController — Security', () => {
   });
 
   it('400 — updateAccessRequestSchema rejeita campo "status" (mass-assignment bloqueado)', async () => {
-
     await expect(
       updateAccessRequestSchema.validate(
         { status: 'CONFIRMED', scheduledAt: '2026-07-01T10:00:00.000Z' },
@@ -232,7 +232,6 @@ describe('AccessRequestController — Security', () => {
   });
 
   it('400 — updateAccessRequestSchema rejeita campo "situatorRef" (mass-assignment bloqueado)', async () => {
-
     await expect(
       updateAccessRequestSchema.validate(
         { situatorRef: 'ref-abc', scheduledAt: '2026-07-01T10:00:00.000Z' },
@@ -242,7 +241,6 @@ describe('AccessRequestController — Security', () => {
   });
 
   it('400 — updateAccessRequestSchema rejeita campo desconhecido', async () => {
-
     await expect(
       updateAccessRequestSchema.validate(
         { scheduledAt: '2026-07-01T10:00:00.000Z', unknownField: 'evil' },
@@ -254,7 +252,6 @@ describe('AccessRequestController — Security', () => {
   // --- FK cross-tenant via controller (AppError → ErrorHandler) ---
 
   it('cross-tenant residentId em POST /access-requests → ErrorHandler chamado', async () => {
-
     const { ErrorHandler } = require('../../../lib/errors/ErrorHandler');
     mockService.create.mockRejectedValue(new AppError(404, 'Resident not found'));
 
@@ -268,7 +265,6 @@ describe('AccessRequestController — Security', () => {
   });
 
   it('cross-tenant condominiumId em POST /access-requests → ErrorHandler chamado', async () => {
-
     const { ErrorHandler } = require('../../../lib/errors/ErrorHandler');
     mockService.create.mockRejectedValue(new AppError(404, 'Condominium not found'));
 

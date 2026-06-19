@@ -1,33 +1,25 @@
-import { ISituatorRepository } from "../interfaces/ISituatorRepository";
+import { ISituatorRepository } from '../interfaces/ISituatorRepository';
 import {
   RegisterAccessDTO,
   RegisterAccessResult,
   CreateSituatorPersonDTO,
   SituatorPersonResult,
-} from "../models/SituatorDTOs";
+} from '../models/SituatorDTOs';
 import logger from '../../../lib/logger';
-import SituatorAuthService from "../services/SituatorAuthService";
+import SituatorAuthService from '../services/SituatorAuthService';
 import { config } from '../../../lib/config';
 import { CircuitBreaker } from '../../../lib/CircuitBreaker';
 
 class SituatorHttpRepository implements ISituatorRepository {
-
   private readonly baseUrl: string;
   private readonly breaker: CircuitBreaker;
 
-  constructor(
-    private readonly authService: SituatorAuthService,
-  ) {
-
+  constructor(private readonly authService: SituatorAuthService) {
     this.baseUrl = config.situatorBaseUrl;
     this.breaker = new CircuitBreaker('Situator');
   }
 
-  async registerAccess(
-    _tenantId: string,
-    data: RegisterAccessDTO
-  ): Promise<RegisterAccessResult> {
-
+  async registerAccess(_tenantId: string, data: RegisterAccessDTO): Promise<RegisterAccessResult> {
     const body: Record<string, unknown> = {
       accountCode: data.condominiumAccountId,
       eventCode: data.eventCode,
@@ -37,23 +29,20 @@ class SituatorHttpRepository implements ISituatorRepository {
     };
 
     if (data.description !== undefined) {
-
       body.description = data.description;
     }
 
     if (data.residentSituatorPersonId !== undefined) {
-
       body.person = { id: data.residentSituatorPersonId };
     }
 
     const response = await this.request('POST', '/api/remote-events', body);
-    const json = await response.json() as { id?: number };
+    const json = (await response.json()) as { id?: number };
 
     return { situatorRef: String(json.id ?? crypto.randomUUID()) };
   }
 
   private assertSafeAccountId(accountId: string): void {
-
     if (!/^[a-zA-Z0-9_-]+$/.test(accountId)) {
       throw new Error(`Invalid accountId format: "${accountId}"`);
     }
@@ -62,9 +51,8 @@ class SituatorHttpRepository implements ISituatorRepository {
   async createPerson(
     _tenantId: string,
     accountId: string,
-    data: CreateSituatorPersonDTO
+    data: CreateSituatorPersonDTO,
   ): Promise<SituatorPersonResult> {
-
     this.assertSafeAccountId(accountId);
 
     const body: Record<string, unknown> = {
@@ -80,7 +68,7 @@ class SituatorHttpRepository implements ISituatorRepository {
     if (data.cpf !== undefined) body.cpf = data.cpf;
 
     const response = await this.request('POST', `/api/accounts/${accountId}/people`, body);
-    const json = await response.json() as { id: number };
+    const json = (await response.json()) as { id: number };
 
     return { situatorPersonId: json.id };
   }
@@ -89,9 +77,8 @@ class SituatorHttpRepository implements ISituatorRepository {
     _tenantId: string,
     accountId: string,
     situatorPersonId: number,
-    data: Partial<CreateSituatorPersonDTO>
+    data: Partial<CreateSituatorPersonDTO>,
   ): Promise<void> {
-
     this.assertSafeAccountId(accountId);
 
     await this.request('PUT', `/api/accounts/${accountId}/people/${situatorPersonId}`, data);
@@ -100,22 +87,15 @@ class SituatorHttpRepository implements ISituatorRepository {
   async deletePerson(
     _tenantId: string,
     accountId: string,
-    situatorPersonId: number
+    situatorPersonId: number,
   ): Promise<void> {
-
     this.assertSafeAccountId(accountId);
 
     await this.request('DELETE', `/api/accounts/${accountId}/people/${situatorPersonId}`);
   }
 
-  private async request(
-    method: string,
-    path: string,
-    body?: unknown
-  ): Promise<Response> {
-
+  private async request(method: string, path: string, body?: unknown): Promise<Response> {
     return this.breaker.fire(async () => {
-
       const cookie = await this.authService.getCookieHeader();
 
       const response = await fetch(`${this.baseUrl}${path}`, {
@@ -128,18 +108,19 @@ class SituatorHttpRepository implements ISituatorRepository {
       });
 
       if (response.status === 401) {
-
         this.authService.invalidate();
 
         return this.retryRequest(method, path, body);
       }
 
       if (!response.ok) {
-
         const raw = await response.text();
         const detail = raw.slice(0, 200);
 
-        logger.error({ status: response.status, method, path, detail }, '[SituatorHttpRepository] API error');
+        logger.error(
+          { status: response.status, method, path, detail },
+          '[SituatorHttpRepository] API error',
+        );
 
         throw new Error(`Situator API error ${response.status} on ${method} ${path}`);
       }
@@ -148,12 +129,7 @@ class SituatorHttpRepository implements ISituatorRepository {
     });
   }
 
-  private async retryRequest(
-    method: string,
-    path: string,
-    body?: unknown
-  ): Promise<Response> {
-
+  private async retryRequest(method: string, path: string, body?: unknown): Promise<Response> {
     const cookie = await this.authService.getCookieHeader();
 
     const response = await fetch(`${this.baseUrl}${path}`, {
@@ -166,11 +142,13 @@ class SituatorHttpRepository implements ISituatorRepository {
     });
 
     if (!response.ok) {
-
       const raw = await response.text();
       const detail = raw.slice(0, 200);
 
-      logger.error({ status: response.status, method, path, detail }, '[SituatorHttpRepository] API error (after retry)');
+      logger.error(
+        { status: response.status, method, path, detail },
+        '[SituatorHttpRepository] API error (after retry)',
+      );
 
       throw new Error(`Situator API error ${response.status} on ${method} ${path} (after retry)`);
     }

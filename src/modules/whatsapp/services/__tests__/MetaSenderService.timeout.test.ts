@@ -14,7 +14,6 @@ jest.mock('../../../../lib/logger', () => ({
 import MetaSenderService from '../MetaSenderService';
 
 describe('MetaSenderService — fetch timeout (GR-4)', () => {
-
   let service: MetaSenderService;
   let fetchSpy: jest.SpyInstance;
 

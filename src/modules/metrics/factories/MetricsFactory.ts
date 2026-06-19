@@ -11,7 +11,12 @@ const actionRepository = new PrismaActionRepository(prisma);
 const occurrenceRepository = new PrismaOccurrenceRepository(prisma);
 const escalationRepository = new PrismaEscalationRepository(prisma);
 
-const metricsService = new MetricsService(sessionRepository, actionRepository, occurrenceRepository, escalationRepository);
+const metricsService = new MetricsService(
+  sessionRepository,
+  actionRepository,
+  occurrenceRepository,
+  escalationRepository,
+);
 const metricsController = new MetricsController(metricsService);
 
 export { metricsController };

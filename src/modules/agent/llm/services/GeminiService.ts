@@ -139,7 +139,9 @@ class GeminiService implements ILLMService {
     };
 
     if (tools?.length) {
-      const toolList: Tool[] = [{ functionDeclarations: tools.map((t) => this.toFunctionDeclaration(t)) }];
+      const toolList: Tool[] = [
+        { functionDeclarations: tools.map((t) => this.toFunctionDeclaration(t)) },
+      ];
       config.tools = toolList;
     }
 

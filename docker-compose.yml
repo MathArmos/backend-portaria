@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: guardian
       POSTGRES_DB: guardian_db
     ports:
-      - "5433:5432"
+      - '5433:5432'
     volumes:
       - guardian_pgdata:/var/lib/postgresql/data
 
@@ -17,7 +17,7 @@ services:
     container_name: guardian-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - '6379:6379'
 
 volumes:
   guardian_pgdata:

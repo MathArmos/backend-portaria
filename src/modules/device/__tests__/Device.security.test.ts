@@ -20,21 +20,19 @@ jest.mock('../../../lib/config', () => ({ config: { jwtSecret: 'a'.repeat(32) } 
 const mockResponse = () => {
   const res: any = {};
   res.status = jest.fn().mockReturnValue(res);
-  res.json   = jest.fn().mockReturnValue(res);
-  res.send   = jest.fn().mockReturnValue(res);
+  res.json = jest.fn().mockReturnValue(res);
+  res.send = jest.fn().mockReturnValue(res);
   return res;
 };
 
 describe('DeviceController — Security', () => {
-
   let mockService: jest.Mocked<Pick<DeviceService, 'findById' | 'block'>>;
   let controller: DeviceController;
 
   beforeEach(() => {
-
     mockService = {
       findById: jest.fn(),
-      block:    jest.fn(),
+      block: jest.fn(),
     };
 
     controller = new DeviceController(mockService as unknown as DeviceService);
@@ -43,7 +41,6 @@ describe('DeviceController — Security', () => {
   // --- 401 — authenticate middleware ---
 
   it('401 — GET /devices sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -55,7 +52,6 @@ describe('DeviceController — Security', () => {
   });
 
   it('401 — POST /devices sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -67,7 +63,6 @@ describe('DeviceController — Security', () => {
   });
 
   it('401 — PATCH /devices/:id/block sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -81,7 +76,6 @@ describe('DeviceController — Security', () => {
   // --- 403 — requireRole middleware ---
 
   it('403 — POST /devices com role operator → requireRole retorna 403', () => {
-
     const req: any = { role: 'operator' };
     const res = mockResponse();
     const next = jest.fn();
@@ -94,7 +88,6 @@ describe('DeviceController — Security', () => {
   });
 
   it('403 — PATCH /devices/:id com role operator → requireRole retorna 403', () => {
-
     const req: any = { role: 'operator' };
     const res = mockResponse();
     const next = jest.fn();
@@ -107,7 +100,6 @@ describe('DeviceController — Security', () => {
   });
 
   it('403 PERMITE — PATCH /devices/:id/activate com role operator → next é chamado', () => {
-
     const req: any = { role: 'operator' };
     const res = mockResponse();
     const next = jest.fn();
@@ -121,7 +113,6 @@ describe('DeviceController — Security', () => {
   // --- IDOR — controller ---
 
   it('IDOR — GET /devices/:id de outro tenant → 404', async () => {
-
     mockService.findById.mockRejectedValue(new Error('Device not found'));
 
     const req: any = { params: { id: 'some-device-id' }, tenantId: 'tenant-B' };
@@ -134,7 +125,6 @@ describe('DeviceController — Security', () => {
   });
 
   it('IDOR — PATCH /devices/:id/block de outro tenant → 404', async () => {
-
     mockService.block.mockRejectedValue(new Error('Device not found'));
 
     const req: any = { params: { id: 'some-device-id' }, tenantId: 'tenant-B' };
@@ -149,17 +139,16 @@ describe('DeviceController — Security', () => {
   // --- Schema rejection — yup strict ---
 
   it('400 — POST /devices com campo desconhecido → createDeviceSchema rejeita', async () => {
-
     await expect(
       createDeviceSchema.validate(
         {
-          condominiumId:    'a0000000-0000-0000-0000-000000000001',
-          apartmentId:      'a0000000-0000-0000-0000-000000000002',
-          residentId:       'a0000000-0000-0000-0000-000000000003',
-          serial:           'SN-001',
-          type:             'TAG',
-          deliverySLADays:  3,
-          unknownField:     'evil',
+          condominiumId: 'a0000000-0000-0000-0000-000000000001',
+          apartmentId: 'a0000000-0000-0000-0000-000000000002',
+          residentId: 'a0000000-0000-0000-0000-000000000003',
+          serial: 'SN-001',
+          type: 'TAG',
+          deliverySLADays: 3,
+          unknownField: 'evil',
         },
         { abortEarly: false },
       ),
@@ -167,7 +156,6 @@ describe('DeviceController — Security', () => {
   });
 
   it('400 — PATCH /devices/:id com campo desconhecido → updateDeviceSchema rejeita', async () => {
-
     await expect(
       updateDeviceSchema.validate(
         { deliverySLADays: 5, unknownField: 'evil' },
@@ -179,7 +167,6 @@ describe('DeviceController — Security', () => {
   // --- Smoke test ---
 
   it('generalRateLimiter é uma função (middleware registrado nas rotas)', () => {
-
     expect(typeof generalRateLimiter).toBe('function');
   });
 });
@@ -187,27 +174,31 @@ describe('DeviceController — Security', () => {
 // ─── Service-level: FK cross-tenant → repo never called ─────────────────────
 
 describe('DeviceService — FK cross-tenant validation', () => {
-
   const BASE_CREATE = {
-    tenantId:        'tenant-A',
-    condominiumId:   'condo-A',
-    apartmentId:     'apt-A',
-    residentId:      'res-A',
-    serial:          'SN-T5',
-    type:            'TAG' as const,
+    tenantId: 'tenant-A',
+    condominiumId: 'condo-A',
+    apartmentId: 'apt-A',
+    residentId: 'res-A',
+    serial: 'SN-T5',
+    type: 'TAG' as const,
     deliverySLADays: 3,
   };
 
-  let mockRepo: { create: jest.Mock; findBySerial: jest.Mock; findById: jest.Mock; update: jest.Mock };
+  let mockRepo: {
+    create: jest.Mock;
+    findBySerial: jest.Mock;
+    findById: jest.Mock;
+    update: jest.Mock;
+  };
   let mockValidator: { assertReferences: jest.Mock };
   let service: DeviceService;
 
   beforeEach(() => {
     mockRepo = {
-      create:        jest.fn(),
-      findBySerial:  jest.fn().mockResolvedValue(null),
-      findById:      jest.fn(),
-      update:        jest.fn(),
+      create: jest.fn(),
+      findBySerial: jest.fn().mockResolvedValue(null),
+      findById: jest.fn(),
+      update: jest.fn(),
     };
     mockValidator = { assertReferences: jest.fn() };
     service = new DeviceService(mockRepo as any, mockValidator as any);
@@ -226,7 +217,9 @@ describe('DeviceService — FK cross-tenant validation', () => {
   it('create: cross-tenant condominiumId → AppError 404, repository.create não chamado', async () => {
     mockValidator.assertReferences.mockRejectedValue(new AppError(404, 'Condominium not found'));
 
-    await expect(service.create({ ...BASE_CREATE, condominiumId: 'condo-foreign' })).rejects.toBeInstanceOf(AppError);
+    await expect(
+      service.create({ ...BASE_CREATE, condominiumId: 'condo-foreign' }),
+    ).rejects.toBeInstanceOf(AppError);
 
     expect(mockRepo.create).not.toHaveBeenCalled();
   });
@@ -234,7 +227,9 @@ describe('DeviceService — FK cross-tenant validation', () => {
   it('create: cross-tenant apartmentId → AppError 404, repository.create não chamado', async () => {
     mockValidator.assertReferences.mockRejectedValue(new AppError(404, 'Apartment not found'));
 
-    await expect(service.create({ ...BASE_CREATE, apartmentId: 'apt-foreign' })).rejects.toBeInstanceOf(AppError);
+    await expect(
+      service.create({ ...BASE_CREATE, apartmentId: 'apt-foreign' }),
+    ).rejects.toBeInstanceOf(AppError);
 
     expect(mockRepo.create).not.toHaveBeenCalled();
   });

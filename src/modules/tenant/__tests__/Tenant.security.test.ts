@@ -17,29 +17,26 @@ jest.mock('../../../lib/config', () => ({ config: { jwtSecret: 'a'.repeat(32) } 
 const mockResponse = () => {
   const res: any = {};
   res.status = jest.fn().mockReturnValue(res);
-  res.json   = jest.fn().mockReturnValue(res);
-  res.send   = jest.fn().mockReturnValue(res);
+  res.json = jest.fn().mockReturnValue(res);
+  res.send = jest.fn().mockReturnValue(res);
   return res;
 };
 
 describe('TenantController — Security', () => {
-
   let mockService: { create: jest.Mock; findById: jest.Mock; update: jest.Mock; delete: jest.Mock };
   let controller: TenantController;
 
   beforeEach(() => {
-
     mockService = {
-      create:   jest.fn(),
+      create: jest.fn(),
       findById: jest.fn(),
-      update:   jest.fn(),
-      delete:   jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
     };
     controller = new TenantController(mockService as unknown as TenantService);
   });
 
   it('rota protegida sem Authorization header → 401', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -52,7 +49,6 @@ describe('TenantController — Security', () => {
   });
 
   it('rota protegida com JWT inválido → 401', () => {
-
     const req: any = { headers: { authorization: 'Bearer token.invalido.aqui' }, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -64,7 +60,6 @@ describe('TenantController — Security', () => {
   });
 
   it('role operator em rota de tenant → requireRole retorna 403', () => {
-
     const req: any = { role: 'operator' };
     const res = mockResponse();
     const next = jest.fn();
@@ -77,7 +72,6 @@ describe('TenantController — Security', () => {
   });
 
   it('IDOR — tenantId tenant-a tentando acessar tenant-b → 404', async () => {
-
     const req: any = { params: { id: 'tenant-b' }, tenantId: 'tenant-a', role: 'tenant' };
     const res = mockResponse();
 
@@ -89,7 +83,6 @@ describe('TenantController — Security', () => {
   });
 
   it('SUPER_ADMIN bypass — pode acessar qualquer tenant → 200', async () => {
-
     const publicTenant = {
       id: 'tenant-b',
       document: '12345678000100',
@@ -113,7 +106,6 @@ describe('TenantController — Security', () => {
   });
 
   it('POST /tenants com senha fraca (< 12 chars) → 400', async () => {
-
     const req: any = {
       body: {
         name: 'Tenant X',
@@ -134,7 +126,6 @@ describe('TenantController — Security', () => {
   });
 
   it('POST /tenants com campo desconhecido no body → 400', async () => {
-
     const req: any = {
       body: {
         name: 'Tenant X',

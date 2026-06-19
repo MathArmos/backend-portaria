@@ -1,5 +1,8 @@
 import { residentService } from '../../resident/factories/ResidentFactory';
-import { condominiumService, condominiumRulesService } from '../../condominium/factories/CondominiumFactories';
+import {
+  condominiumService,
+  condominiumRulesService,
+} from '../../condominium/factories/CondominiumFactories';
 import { sessionService } from '../../session/factories/SessionFactory';
 import { messageService } from '../../message/factories/MessageFactory';
 import { makeSituatorRepository } from '../../situator/factories/SituatorFactory';

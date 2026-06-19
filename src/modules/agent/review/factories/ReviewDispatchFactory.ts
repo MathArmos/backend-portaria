@@ -5,6 +5,10 @@ import ReviewDispatchService from '../services/ReviewDispatchService';
 
 const metaSenderService = new MetaSenderService();
 
-const reviewDispatchService = new ReviewDispatchService(metaSenderService, sessionService, escalationService);
+const reviewDispatchService = new ReviewDispatchService(
+  metaSenderService,
+  sessionService,
+  escalationService,
+);
 
 export { reviewDispatchService };

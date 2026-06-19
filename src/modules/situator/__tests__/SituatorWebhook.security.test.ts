@@ -34,23 +34,19 @@ const mockResponse = () => {
 };
 
 describe('SituatorWebhookController — Security', () => {
-
   let controller: SituatorWebhookController;
   let mockQueue: jest.Mocked<Pick<Queue, 'add'>>;
 
   beforeAll(() => {
-
     process.env.SITUATOR_WEBHOOK_TOKEN = 'valid-token-32-chars-exactly!!';
   });
 
   beforeEach(() => {
-
     mockQueue = { add: jest.fn().mockResolvedValue(undefined) };
     controller = new SituatorWebhookController(mockQueue as unknown as Queue);
   });
 
   it('POST sem campo token no body → 400', async () => {
-
     const req: any = { body: { name: 'test', events: [] } };
     const res = mockResponse();
 
@@ -60,7 +56,6 @@ describe('SituatorWebhookController — Security', () => {
   });
 
   it('POST com token inválido → 401 Invalid webhook token', async () => {
-
     const req: any = {
       body: { name: 'test', token: 'wrong-token', events: [] },
     };
@@ -73,7 +68,6 @@ describe('SituatorWebhookController — Security', () => {
   });
 
   it('POST com token válido e payload válido → 200 received: true', async () => {
-
     const req: any = {
       body: {
         name: 'test',
@@ -90,7 +84,6 @@ describe('SituatorWebhookController — Security', () => {
   });
 
   it('POST com mais de 500 eventos → 400', async () => {
-
     const req: any = {
       body: {
         name: 'test',
@@ -106,7 +99,6 @@ describe('SituatorWebhookController — Security', () => {
   });
 
   it('POST com type desconhecido no evento → 400', async () => {
-
     const req: any = {
       body: {
         name: 'test',
@@ -122,7 +114,6 @@ describe('SituatorWebhookController — Security', () => {
   });
 
   it('POST com campo desconhecido no evento → 400', async () => {
-
     // TODO: rate limit (429) requer integration test com Express server
     const req: any = {
       body: {

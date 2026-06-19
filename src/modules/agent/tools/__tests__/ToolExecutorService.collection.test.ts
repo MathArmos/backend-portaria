@@ -10,7 +10,6 @@ jest.mock('../../../../database/prisma', () => ({
 }));
 
 describe('ToolExecutorService — Collection Flow', () => {
-
   let service: ToolExecutorService;
   let mockRedis: { get: jest.Mock; set: jest.Mock; del: jest.Mock };
   let mockOccurrence: { create: jest.Mock; findOpenByResident: jest.Mock };
@@ -26,7 +25,6 @@ describe('ToolExecutorService — Collection Flow', () => {
   };
 
   beforeEach(() => {
-
     mockRedis = {
       get: jest.fn().mockResolvedValue(null),
       set: jest.fn().mockResolvedValue('OK'),
@@ -49,7 +47,6 @@ describe('ToolExecutorService — Collection Flow', () => {
   });
 
   it('[COL-T1] initiateControlRequest — escreve estado inicial no Redis e retorna bypassLLM: true', async () => {
-
     const result = await service.execute(
       { id: 'tc1', name: 'initiateControlRequest', input: {} },
       ctx as any,
@@ -67,7 +64,6 @@ describe('ToolExecutorService — Collection Flow', () => {
   });
 
   it('[COL-T2] initiatePedestrianTagRequest — escreve estado inicial no Redis e retorna tag_template', async () => {
-
     const result = await service.execute(
       { id: 'tc2', name: 'initiatePedestrianTagRequest', input: {} },
       ctx as any,
@@ -85,7 +81,6 @@ describe('ToolExecutorService — Collection Flow', () => {
   });
 
   it('[COL-T3] openControlRequest com 4 de 7 campos — retorna complete: false com campos ausentes', async () => {
-
     const input = {
       beneficiaryName: 'Maria',
       hasExistingDevice: true,
@@ -112,7 +107,6 @@ describe('ToolExecutorService — Collection Flow', () => {
   });
 
   it('[COL-T4] openControlRequest com todos os 7 campos — cria ocorrência SOLICITACAO_CONTROLE e limpa Redis', async () => {
-
     const input = {
       beneficiaryName: 'Maria',
       hasExistingDevice: true,
@@ -137,7 +131,6 @@ describe('ToolExecutorService — Collection Flow', () => {
   });
 
   it('[COL-T5] openControlRequest — auto-resolve blockExisting: false quando hasExistingDevice: false', async () => {
-
     const input = {
       beneficiaryName: 'Maria',
       hasExistingDevice: false,
@@ -165,7 +158,6 @@ describe('ToolExecutorService — Collection Flow', () => {
   });
 
   it('[COL-T6] openPedestrianTagRequest com 2 de 3 campos — retorna complete: false', async () => {
-
     const input = {
       beneficiaryName: 'Maria',
       hasExistingTag: true,
@@ -182,7 +174,6 @@ describe('ToolExecutorService — Collection Flow', () => {
   });
 
   it('[COL-T7] openPedestrianTagRequest com todos os 3 campos — cria ocorrência SOLICITACAO_TAG_PEDESTRE e limpa Redis', async () => {
-
     const input = {
       beneficiaryName: 'Maria',
       hasExistingTag: true,

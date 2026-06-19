@@ -15,7 +15,6 @@ jest.mock('../../../../database/prisma', () => ({
 }));
 
 describe('ToolExecutorService — Occurrence', () => {
-
   let service: ToolExecutorService;
   let mockOccurrence: { create: jest.Mock; findOpenByResident: jest.Mock };
 
@@ -40,13 +39,15 @@ describe('ToolExecutorService — Occurrence', () => {
   };
 
   beforeEach(() => {
-
     mockOccurrence = {
       create: jest.fn().mockResolvedValue({ id: 'occ-1' }),
       findOpenByResident: jest.fn().mockResolvedValue(null),
     };
 
-    const mockFrequentVisitor = { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() };
+    const mockFrequentVisitor = {
+      findByResidentId: jest.fn().mockResolvedValue([]),
+      upsertByName: jest.fn(),
+    };
     const mockDevice = { findByResidentId: jest.fn().mockResolvedValue([]) };
     const situatorRepo = new SituatorMockRepository();
 
@@ -61,19 +62,23 @@ describe('ToolExecutorService — Occurrence', () => {
   });
 
   describe('openControlRequest — happy paths', () => {
-
     it('placa formato antigo ABC-1234 — retorna success true e occurrenceId occ-1', async () => {
-
-      const result = await service.execute({ id: 'tc1', name: 'openControlRequest', input: baseInput } as any, ctx as any);
+      const result = await service.execute(
+        { id: 'tc1', name: 'openControlRequest', input: baseInput } as any,
+        ctx as any,
+      );
 
       expect(result.success).toBe(true);
       expect((result.data as any).occurrenceId).toBe('occ-1');
     });
 
     it('placa Mercosul ABC1D23 — retorna success true e occurrenceId occ-1', async () => {
-
       const result = await service.execute(
-        { id: 'tc2', name: 'openControlRequest', input: { ...baseInput, vehiclePlate: 'ABC1D23' } } as any,
+        {
+          id: 'tc2',
+          name: 'openControlRequest',
+          input: { ...baseInput, vehiclePlate: 'ABC1D23' },
+        } as any,
         ctx as any,
       );
 
@@ -82,9 +87,12 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('placa minúscula normalizada para uppercase no create', async () => {
-
       await service.execute(
-        { id: 'tc3', name: 'openControlRequest', input: { ...baseInput, vehiclePlate: 'abc-1234' } } as any,
+        {
+          id: 'tc3',
+          name: 'openControlRequest',
+          input: { ...baseInput, vehiclePlate: 'abc-1234' },
+        } as any,
         ctx as any,
       );
 
@@ -95,11 +103,13 @@ describe('ToolExecutorService — Occurrence', () => {
   });
 
   describe('openControlRequest — invariantes e context', () => {
-
     it('V3 — hasExistingDevice false força blockExisting false no create', async () => {
-
       await service.execute(
-        { id: 'tc4', name: 'openControlRequest', input: { ...baseInput, hasExistingDevice: false, blockExisting: true } } as any,
+        {
+          id: 'tc4',
+          name: 'openControlRequest',
+          input: { ...baseInput, hasExistingDevice: false, blockExisting: true },
+        } as any,
         ctx as any,
       );
 
@@ -109,7 +119,6 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('isolamento de context — tenantId/condominiumId/residentId vêm do ctx, não do input', async () => {
-
       await service.execute(
         { id: 'tc5', name: 'openControlRequest', input: baseInput } as any,
         ctx as any,
@@ -123,7 +132,6 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('fixture — create chamado com type SOLICITACAO_CONTROLE e createdBy AGENT', async () => {
-
       await service.execute(
         { id: 'tc6', name: 'openControlRequest', input: baseInput } as any,
         ctx as any,
@@ -137,11 +145,13 @@ describe('ToolExecutorService — Occurrence', () => {
   });
 
   describe('openControlRequest — validação de input', () => {
-
     it('beneficiaryName vazio — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tv1', name: 'openControlRequest', input: { ...baseInput, beneficiaryName: '' } } as any,
+        {
+          id: 'tv1',
+          name: 'openControlRequest',
+          input: { ...baseInput, beneficiaryName: '' },
+        } as any,
         ctx as any,
       );
 
@@ -150,9 +160,12 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('beneficiaryName > 100 chars — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tv2', name: 'openControlRequest', input: { ...baseInput, beneficiaryName: 'A'.repeat(101) } } as any,
+        {
+          id: 'tv2',
+          name: 'openControlRequest',
+          input: { ...baseInput, beneficiaryName: 'A'.repeat(101) },
+        } as any,
         ctx as any,
       );
 
@@ -161,7 +174,6 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('vehicleModel vazio — success false', async () => {
-
       const result = await service.execute(
         { id: 'tv3', name: 'openControlRequest', input: { ...baseInput, vehicleModel: '' } } as any,
         ctx as any,
@@ -172,9 +184,12 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('vehicleColor > 30 chars — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tv4', name: 'openControlRequest', input: { ...baseInput, vehicleColor: 'A'.repeat(31) } } as any,
+        {
+          id: 'tv4',
+          name: 'openControlRequest',
+          input: { ...baseInput, vehicleColor: 'A'.repeat(31) },
+        } as any,
         ctx as any,
       );
 
@@ -183,9 +198,12 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('vehiclePlate formato inválido 123-ABCD — success false com erro contendo vehiclePlate', async () => {
-
       const result = await service.execute(
-        { id: 'tv5', name: 'openControlRequest', input: { ...baseInput, vehiclePlate: '123-ABCD' } } as any,
+        {
+          id: 'tv5',
+          name: 'openControlRequest',
+          input: { ...baseInput, vehiclePlate: '123-ABCD' },
+        } as any,
         ctx as any,
       );
 
@@ -195,9 +213,12 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('vehiclePlate com 4 letras ABCD1234 — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tv6', name: 'openControlRequest', input: { ...baseInput, vehiclePlate: 'ABCD1234' } } as any,
+        {
+          id: 'tv6',
+          name: 'openControlRequest',
+          input: { ...baseInput, vehiclePlate: 'ABCD1234' },
+        } as any,
         ctx as any,
       );
 
@@ -206,9 +227,12 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('hasExistingDevice string "true" em vez de boolean — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tv7', name: 'openControlRequest', input: { ...baseInput, hasExistingDevice: 'true' } } as any,
+        {
+          id: 'tv7',
+          name: 'openControlRequest',
+          input: { ...baseInput, hasExistingDevice: 'true' },
+        } as any,
         ctx as any,
       );
 
@@ -217,7 +241,6 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('blockExisting number 1 em vez de boolean — success false', async () => {
-
       const result = await service.execute(
         { id: 'tv8', name: 'openControlRequest', input: { ...baseInput, blockExisting: 1 } } as any,
         ctx as any,
@@ -229,7 +252,6 @@ describe('ToolExecutorService — Occurrence', () => {
   });
 
   describe('openPedestrianTagRequest — happy paths', () => {
-
     const baseTagInput = {
       beneficiaryName: 'Maria Silva',
       hasExistingTag: true,
@@ -237,7 +259,6 @@ describe('ToolExecutorService — Occurrence', () => {
     };
 
     it('input válido — retorna success true e occurrenceId occ-1', async () => {
-
       const result = await service.execute(
         { id: 'tp1', name: 'openPedestrianTagRequest', input: baseTagInput } as any,
         ctx as any,
@@ -248,9 +269,12 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('V3 invariant — hasExistingTag false força blockExisting false no create', async () => {
-
       await service.execute(
-        { id: 'tp2', name: 'openPedestrianTagRequest', input: { ...baseTagInput, hasExistingTag: false, blockExisting: true } } as any,
+        {
+          id: 'tp2',
+          name: 'openPedestrianTagRequest',
+          input: { ...baseTagInput, hasExistingTag: false, blockExisting: true },
+        } as any,
         ctx as any,
       );
 
@@ -260,7 +284,6 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('fixture — create chamado com type SOLICITACAO_TAG_PEDESTRE e createdBy AGENT', async () => {
-
       await service.execute(
         { id: 'tp3', name: 'openPedestrianTagRequest', input: baseTagInput } as any,
         ctx as any,
@@ -274,12 +297,14 @@ describe('ToolExecutorService — Occurrence', () => {
   });
 
   describe('openControlRequest — duplicate guard', () => {
-
     it('returns duplicate when open SOLICITACAO_CONTROLE exists for resident', async () => {
-
       mockOccurrence.findOpenByResident.mockResolvedValue({ id: 'occ-existing' });
 
-      const mockRedis = { get: jest.fn().mockResolvedValue(JSON.stringify(baseInput)), set: jest.fn(), del: jest.fn() } as any;
+      const mockRedis = {
+        get: jest.fn().mockResolvedValue(JSON.stringify(baseInput)),
+        set: jest.fn(),
+        del: jest.fn(),
+      } as any;
 
       service = new ToolExecutorService(
         { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() } as any,
@@ -290,7 +315,10 @@ describe('ToolExecutorService — Occurrence', () => {
         mockRedis,
       );
 
-      const result = await service.execute({ id: 'td1', name: 'openControlRequest', input: baseInput } as any, ctx as any);
+      const result = await service.execute(
+        { id: 'td1', name: 'openControlRequest', input: baseInput } as any,
+        ctx as any,
+      );
 
       expect(result.success).toBe(true);
       expect((result.data as any).duplicate).toBe(true);
@@ -300,8 +328,10 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('creates new when no open SOLICITACAO_CONTROLE exists for resident', async () => {
-
-      const result = await service.execute({ id: 'td2', name: 'openControlRequest', input: baseInput } as any, ctx as any);
+      const result = await service.execute(
+        { id: 'td2', name: 'openControlRequest', input: baseInput } as any,
+        ctx as any,
+      );
 
       expect(result.success).toBe(true);
       expect((result.data as any).duplicate).toBeUndefined();
@@ -310,7 +340,6 @@ describe('ToolExecutorService — Occurrence', () => {
   });
 
   describe('openPedestrianTagRequest — duplicate guard', () => {
-
     const baseTagInput = {
       beneficiaryName: 'Maria Silva',
       hasExistingTag: true,
@@ -318,10 +347,13 @@ describe('ToolExecutorService — Occurrence', () => {
     };
 
     it('returns duplicate when open SOLICITACAO_TAG_PEDESTRE exists for resident', async () => {
-
       mockOccurrence.findOpenByResident.mockResolvedValue({ id: 'tag-existing' });
 
-      const mockRedis = { get: jest.fn().mockResolvedValue(JSON.stringify(baseTagInput)), set: jest.fn(), del: jest.fn() } as any;
+      const mockRedis = {
+        get: jest.fn().mockResolvedValue(JSON.stringify(baseTagInput)),
+        set: jest.fn(),
+        del: jest.fn(),
+      } as any;
 
       service = new ToolExecutorService(
         { findByResidentId: jest.fn().mockResolvedValue([]), upsertByName: jest.fn() } as any,
@@ -332,7 +364,10 @@ describe('ToolExecutorService — Occurrence', () => {
         mockRedis,
       );
 
-      const result = await service.execute({ id: 'td3', name: 'openPedestrianTagRequest', input: baseTagInput } as any, ctx as any);
+      const result = await service.execute(
+        { id: 'td3', name: 'openPedestrianTagRequest', input: baseTagInput } as any,
+        ctx as any,
+      );
 
       expect(result.success).toBe(true);
       expect((result.data as any).duplicate).toBe(true);
@@ -342,7 +377,6 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('creates new when no open SOLICITACAO_TAG_PEDESTRE exists for resident', async () => {
-
       const result = await service.execute(
         { id: 'td4', name: 'openPedestrianTagRequest', input: baseTagInput } as any,
         ctx as any,
@@ -355,7 +389,6 @@ describe('ToolExecutorService — Occurrence', () => {
   });
 
   describe('openPedestrianTagRequest — validação de input', () => {
-
     const baseTagInput = {
       beneficiaryName: 'Maria Silva',
       hasExistingTag: true,
@@ -363,9 +396,12 @@ describe('ToolExecutorService — Occurrence', () => {
     };
 
     it('beneficiaryName vazio — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tv9', name: 'openPedestrianTagRequest', input: { ...baseTagInput, beneficiaryName: '' } } as any,
+        {
+          id: 'tv9',
+          name: 'openPedestrianTagRequest',
+          input: { ...baseTagInput, beneficiaryName: '' },
+        } as any,
         ctx as any,
       );
 
@@ -374,9 +410,12 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('beneficiaryName > 100 chars — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tv10', name: 'openPedestrianTagRequest', input: { ...baseTagInput, beneficiaryName: 'A'.repeat(101) } } as any,
+        {
+          id: 'tv10',
+          name: 'openPedestrianTagRequest',
+          input: { ...baseTagInput, beneficiaryName: 'A'.repeat(101) },
+        } as any,
         ctx as any,
       );
 
@@ -385,9 +424,12 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('hasExistingTag string "true" em vez de boolean — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tv11', name: 'openPedestrianTagRequest', input: { ...baseTagInput, hasExistingTag: 'true' } } as any,
+        {
+          id: 'tv11',
+          name: 'openPedestrianTagRequest',
+          input: { ...baseTagInput, hasExistingTag: 'true' },
+        } as any,
         ctx as any,
       );
 
@@ -396,9 +438,12 @@ describe('ToolExecutorService — Occurrence', () => {
     });
 
     it('blockExisting number 0 em vez de boolean — success false', async () => {
-
       const result = await service.execute(
-        { id: 'tv12', name: 'openPedestrianTagRequest', input: { ...baseTagInput, blockExisting: 0 } } as any,
+        {
+          id: 'tv12',
+          name: 'openPedestrianTagRequest',
+          input: { ...baseTagInput, blockExisting: 0 },
+        } as any,
         ctx as any,
       );
 

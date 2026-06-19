@@ -2,183 +2,160 @@ import VisitorPreregistrationService from '../VisitorPreregistrationService';
 import { InMemoryVisitorPreregistrationRepository } from '../../repositories/in-memory/InMemoryVisitorPreregistrationRepository';
 
 const BASE_DTO = {
-    tenantId: 'tenant-a',
-    condominiumId: 'condo-1',
-    residentId: 'resident-1',
-    situatorPersonId: 42,
-    name: 'João Silva',
-    type: 'VISITOR' as const,
+  tenantId: 'tenant-a',
+  condominiumId: 'condo-1',
+  residentId: 'resident-1',
+  situatorPersonId: 42,
+  name: 'João Silva',
+  type: 'VISITOR' as const,
 };
 
 function makeService() {
+  const repo = new InMemoryVisitorPreregistrationRepository();
+  const service = new VisitorPreregistrationService(repo);
 
-    const repo = new InMemoryVisitorPreregistrationRepository();
-    const service = new VisitorPreregistrationService(repo);
-
-    return { service, repo };
+  return { service, repo };
 }
 
 describe('create', () => {
+  let service: VisitorPreregistrationService;
+  let repo: InMemoryVisitorPreregistrationRepository;
 
-    let service: VisitorPreregistrationService;
-    let repo: InMemoryVisitorPreregistrationRepository;
+  beforeEach(() => {
+    ({ service, repo } = makeService());
+  });
 
-    beforeEach(() => {
+  it('1. retorna registro com id quando dados são válidos', async () => {
+    const result = await service.create(BASE_DTO);
 
-        ({ service, repo } = makeService());
-    });
+    expect(result.id).toBeDefined();
+    expect(result.name).toBe('João Silva');
+    expect(result.type).toBe('VISITOR');
+    expect(result.tenantId).toBe('tenant-a');
+    expect(result.situatorPersonId).toBe(42);
+    expect(result.createdAt).toBeInstanceOf(Date);
+  });
 
-    it('1. retorna registro com id quando dados são válidos', async () => {
+  it('2. persiste registro no repositório', async () => {
+    await service.create(BASE_DTO);
 
-        const result = await service.create(BASE_DTO);
+    expect(repo.storage).toHaveLength(1);
+  });
 
-        expect(result.id).toBeDefined();
-        expect(result.name).toBe('João Silva');
-        expect(result.type).toBe('VISITOR');
-        expect(result.tenantId).toBe('tenant-a');
-        expect(result.situatorPersonId).toBe(42);
-        expect(result.createdAt).toBeInstanceOf(Date);
-    });
+  it('3. aceita type SERVICE_PROVIDER', async () => {
+    const result = await service.create({ ...BASE_DTO, type: 'SERVICE_PROVIDER' });
 
-    it('2. persiste registro no repositório', async () => {
+    expect(result.type).toBe('SERVICE_PROVIDER');
+  });
 
-        await service.create(BASE_DTO);
+  it('4. lança erro quando name está vazio', async () => {
+    await expect(service.create({ ...BASE_DTO, name: '' })).rejects.toThrow(
+      'Invalid name: must be a non-empty string up to 120 characters.',
+    );
+  });
 
-        expect(repo.storage).toHaveLength(1);
-    });
+  it('5. lança erro quando name tem apenas espaços', async () => {
+    await expect(service.create({ ...BASE_DTO, name: '   ' })).rejects.toThrow(
+      'Invalid name: must be a non-empty string up to 120 characters.',
+    );
+  });
 
-    it('3. aceita type SERVICE_PROVIDER', async () => {
+  it('6. lança erro quando name excede 120 caracteres', async () => {
+    const longName = 'a'.repeat(121);
 
-        const result = await service.create({ ...BASE_DTO, type: 'SERVICE_PROVIDER' });
+    await expect(service.create({ ...BASE_DTO, name: longName })).rejects.toThrow(
+      'Invalid name: must be a non-empty string up to 120 characters.',
+    );
+  });
 
-        expect(result.type).toBe('SERVICE_PROVIDER');
-    });
+  it('7. lança erro quando situatorPersonId é zero', async () => {
+    await expect(service.create({ ...BASE_DTO, situatorPersonId: 0 })).rejects.toThrow(
+      'Invalid situatorPersonId: must be a positive integer.',
+    );
+  });
 
-    it('4. lança erro quando name está vazio', async () => {
+  it('8. lança erro quando situatorPersonId é negativo', async () => {
+    await expect(service.create({ ...BASE_DTO, situatorPersonId: -1 })).rejects.toThrow(
+      'Invalid situatorPersonId: must be a positive integer.',
+    );
+  });
 
-        await expect(service.create({ ...BASE_DTO, name: '' })).rejects.toThrow(
-            'Invalid name: must be a non-empty string up to 120 characters.',
-        );
-    });
-
-    it('5. lança erro quando name tem apenas espaços', async () => {
-
-        await expect(service.create({ ...BASE_DTO, name: '   ' })).rejects.toThrow(
-            'Invalid name: must be a non-empty string up to 120 characters.',
-        );
-    });
-
-    it('6. lança erro quando name excede 120 caracteres', async () => {
-
-        const longName = 'a'.repeat(121);
-
-        await expect(service.create({ ...BASE_DTO, name: longName })).rejects.toThrow(
-            'Invalid name: must be a non-empty string up to 120 characters.',
-        );
-    });
-
-    it('7. lança erro quando situatorPersonId é zero', async () => {
-
-        await expect(service.create({ ...BASE_DTO, situatorPersonId: 0 })).rejects.toThrow(
-            'Invalid situatorPersonId: must be a positive integer.',
-        );
-    });
-
-    it('8. lança erro quando situatorPersonId é negativo', async () => {
-
-        await expect(service.create({ ...BASE_DTO, situatorPersonId: -1 })).rejects.toThrow(
-            'Invalid situatorPersonId: must be a positive integer.',
-        );
-    });
-
-    it('9. lança erro quando type é inválido', async () => {
-
-        await expect(
-            service.create({ ...BASE_DTO, type: 'INVALID' as any }),
-        ).rejects.toThrow('Invalid type: INVALID.');
-    });
+  it('9. lança erro quando type é inválido', async () => {
+    await expect(service.create({ ...BASE_DTO, type: 'INVALID' as any })).rejects.toThrow(
+      'Invalid type: INVALID.',
+    );
+  });
 });
 
 describe('findByResidentId', () => {
+  let service: VisitorPreregistrationService;
 
-    let service: VisitorPreregistrationService;
+  beforeEach(() => {
+    ({ service } = makeService());
+  });
 
-    beforeEach(() => {
+  it('10. retorna registros do residente no mesmo tenant', async () => {
+    await service.create(BASE_DTO);
+    await service.create({ ...BASE_DTO, situatorPersonId: 43, name: 'Maria' });
 
-        ({ service } = makeService());
-    });
+    const results = await service.findByResidentId('tenant-a', 'resident-1');
 
-    it('10. retorna registros do residente no mesmo tenant', async () => {
+    expect(results).toHaveLength(2);
+  });
 
-        await service.create(BASE_DTO);
-        await service.create({ ...BASE_DTO, situatorPersonId: 43, name: 'Maria' });
+  it('11. não retorna registros de outro tenant (isolamento multi-tenant)', async () => {
+    await service.create(BASE_DTO);
+    await service.create({ ...BASE_DTO, tenantId: 'tenant-b', situatorPersonId: 99 });
 
-        const results = await service.findByResidentId('tenant-a', 'resident-1');
+    const results = await service.findByResidentId('tenant-a', 'resident-1');
 
-        expect(results).toHaveLength(2);
-    });
+    expect(results).toHaveLength(1);
+    expect(results[0].tenantId).toBe('tenant-a');
+  });
 
-    it('11. não retorna registros de outro tenant (isolamento multi-tenant)', async () => {
+  it('12. não retorna registros de outro residente', async () => {
+    await service.create(BASE_DTO);
+    await service.create({ ...BASE_DTO, residentId: 'resident-2', situatorPersonId: 99 });
 
-        await service.create(BASE_DTO);
-        await service.create({ ...BASE_DTO, tenantId: 'tenant-b', situatorPersonId: 99 });
+    const results = await service.findByResidentId('tenant-a', 'resident-1');
 
-        const results = await service.findByResidentId('tenant-a', 'resident-1');
+    expect(results).toHaveLength(1);
+    expect(results[0].residentId).toBe('resident-1');
+  });
 
-        expect(results).toHaveLength(1);
-        expect(results[0].tenantId).toBe('tenant-a');
-    });
+  it('13. retorna lista vazia quando residente não tem registros', async () => {
+    const results = await service.findByResidentId('tenant-a', 'resident-nenhum');
 
-    it('12. não retorna registros de outro residente', async () => {
-
-        await service.create(BASE_DTO);
-        await service.create({ ...BASE_DTO, residentId: 'resident-2', situatorPersonId: 99 });
-
-        const results = await service.findByResidentId('tenant-a', 'resident-1');
-
-        expect(results).toHaveLength(1);
-        expect(results[0].residentId).toBe('resident-1');
-    });
-
-    it('13. retorna lista vazia quando residente não tem registros', async () => {
-
-        const results = await service.findByResidentId('tenant-a', 'resident-nenhum');
-
-        expect(results).toHaveLength(0);
-    });
+    expect(results).toHaveLength(0);
+  });
 });
 
 describe('findById', () => {
+  let service: VisitorPreregistrationService;
 
-    let service: VisitorPreregistrationService;
+  beforeEach(() => {
+    ({ service } = makeService());
+  });
 
-    beforeEach(() => {
+  it('14. retorna registro existente do mesmo tenant', async () => {
+    const created = await service.create(BASE_DTO);
 
-        ({ service } = makeService());
-    });
+    const found = await service.findById('tenant-a', created.id);
 
-    it('14. retorna registro existente do mesmo tenant', async () => {
+    expect(found.id).toBe(created.id);
+  });
 
-        const created = await service.create(BASE_DTO);
+  it('15. lança erro quando id não existe', async () => {
+    await expect(service.findById('tenant-a', 'non-existent')).rejects.toThrow(
+      'VisitorPreregistration not found.',
+    );
+  });
 
-        const found = await service.findById('tenant-a', created.id);
+  it('16. lança erro quando tenantId difere (IDOR)', async () => {
+    const created = await service.create(BASE_DTO);
 
-        expect(found.id).toBe(created.id);
-    });
-
-    it('15. lança erro quando id não existe', async () => {
-
-        await expect(service.findById('tenant-a', 'non-existent')).rejects.toThrow(
-            'VisitorPreregistration not found.',
-        );
-    });
-
-    it('16. lança erro quando tenantId difere (IDOR)', async () => {
-
-        const created = await service.create(BASE_DTO);
-
-        await expect(service.findById('tenant-b', created.id)).rejects.toThrow(
-            'VisitorPreregistration not found.',
-        );
-    });
+    await expect(service.findById('tenant-b', created.id)).rejects.toThrow(
+      'VisitorPreregistration not found.',
+    );
+  });
 });

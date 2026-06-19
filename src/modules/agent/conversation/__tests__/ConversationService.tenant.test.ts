@@ -56,7 +56,6 @@ jest.mock('../../../../lib/queues/ReviewQueue', () => ({
 // ---------------------------------------------------------------------------
 
 function buildConversationService(overrides: Record<string, any> = {}) {
-
   const tenantRepo = new InMemoryTenantRepository();
   const condoRepo = new InMemoryCondominiumRepository();
   const rulesRepo = new InMemoryCondominiumRulesRepository();
@@ -137,7 +136,15 @@ function buildConversationService(overrides: Record<string, any> = {}) {
     service,
     stubs,
     systemPromptBuilder,
-    repos: { tenantRepo, condominiumRepo: condoRepo, rulesRepo, residentRepo, operatorRepo, sessionRepo, apartmentRepo },
+    repos: {
+      tenantRepo,
+      condominiumRepo: condoRepo,
+      rulesRepo,
+      residentRepo,
+      operatorRepo,
+      sessionRepo,
+      apartmentRepo,
+    },
   };
 }
 
@@ -162,7 +169,6 @@ function makeJob(from: string): WhatsAppJobData {
 // ---------------------------------------------------------------------------
 
 describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt)', () => {
-
   let buildSpy: jest.SpyInstance;
   let capturedPrompt: string;
 
@@ -170,16 +176,16 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
     // Save original before spying to avoid infinite recursion
     const originalBuild = SystemPromptBuilder.prototype.build;
 
-    buildSpy = jest.spyOn(SystemPromptBuilder.prototype, 'build').mockImplementation(
-      function (this: SystemPromptBuilder, ...args: Parameters<SystemPromptBuilder['build']>) {
+    buildSpy = jest.spyOn(SystemPromptBuilder.prototype, 'build').mockImplementation(function (
+      this: SystemPromptBuilder,
+      ...args: Parameters<SystemPromptBuilder['build']>
+    ) {
+      capturedPrompt = '';
+      const result: string = originalBuild.apply(this, args);
+      capturedPrompt = result;
 
-        capturedPrompt = '';
-        const result: string = originalBuild.apply(this, args);
-        capturedPrompt = result;
-
-        return result;
-      },
-    );
+      return result;
+    });
 
     capturedPrompt = '';
   });
@@ -193,7 +199,6 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
   // PROD-TEN-04-a: residentA's phone → prompt must contain FAQ_A, not FAQ_B
   // -------------------------------------------------------------------------
   it('[PROD-TEN-04-a] residentA phone → system prompt contains FAQ_A and NOT FAQ_B', async () => {
-
     const { service, repos } = buildConversationService();
 
     const seed = await seedTwoTenants(repos);
@@ -216,7 +221,6 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
   // PROD-TEN-04-b: residentB's phone → prompt must contain FAQ_B, not FAQ_A
   // -------------------------------------------------------------------------
   it('[PROD-TEN-04-b] residentB phone → system prompt contains FAQ_B and NOT FAQ_A', async () => {
-
     const { service, repos } = buildConversationService();
 
     const seed = await seedTwoTenants(repos);
@@ -261,7 +265,6 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
   // TENANT_ID is tenantA.
   // -------------------------------------------------------------------------
   it('[PROD-TEN-04-c] cross-tenant condominium access blocked by FIX-05 — tenant-scoped findById prevents FAQ leak', async () => {
-
     const { repos } = buildConversationService();
     const seed = await seedTwoTenants(repos);
 
@@ -273,25 +276,32 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
 
     // Use real CondominiumService and CondominiumRulesService backed by the same repos
     const condominiumService = new CondominiumService(repos.condominiumRepo);
-    const condominiumRulesService = new CondominiumRulesService(repos.rulesRepo, repos.condominiumRepo);
+    const condominiumRulesService = new CondominiumRulesService(
+      repos.rulesRepo,
+      repos.condominiumRepo,
+    );
     const sessionService = new SessionService(repos.sessionRepo);
     const systemPromptBuilder = new SystemPromptBuilder();
 
     const leakyCaptured = { prompt: '' };
 
-    const leakyBuildSpy = jest
-      .spyOn(systemPromptBuilder, 'build')
-      .mockImplementation(function (this: SystemPromptBuilder, ...args: Parameters<SystemPromptBuilder['build']>) {
-        leakyBuildSpy.mockRestore();
-        const result = systemPromptBuilder.build(...args);
-        leakyCaptured.prompt = result;
-        leakyBuildSpy.mockImplementation(() => result);
-        return result;
-      });
+    const leakyBuildSpy = jest.spyOn(systemPromptBuilder, 'build').mockImplementation(function (
+      this: SystemPromptBuilder,
+      ...args: Parameters<SystemPromptBuilder['build']>
+    ) {
+      leakyBuildSpy.mockRestore();
+      const result = systemPromptBuilder.build(...args);
+      leakyCaptured.prompt = result;
+      leakyBuildSpy.mockImplementation(() => result);
+      return result;
+    });
 
     const stubs = {
       situatorService: { getCondominiumProcedures: jest.fn().mockRejectedValue(new Error('n/a')) },
-      messageService: { create: jest.fn().mockResolvedValue({ id: 'msg1' }), findBySessionId: jest.fn().mockResolvedValue([]) },
+      messageService: {
+        create: jest.fn().mockResolvedValue({ id: 'msg1' }),
+        findBySessionId: jest.fn().mockResolvedValue([]),
+      },
       metaSenderService: { sendText: jest.fn().mockResolvedValue(undefined) },
       llmService: {
         chat: jest.fn().mockResolvedValue({
@@ -301,10 +311,20 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
         }),
       },
       toolExecutorService: { execute: jest.fn() },
-      escalationService: { create: jest.fn().mockResolvedValue({ id: 'esc-1' }), findBySessionId: jest.fn().mockResolvedValue([]), addReview: jest.fn().mockResolvedValue(undefined) },
+      escalationService: {
+        create: jest.fn().mockResolvedValue({ id: 'esc-1' }),
+        findBySessionId: jest.fn().mockResolvedValue([]),
+        addReview: jest.fn().mockResolvedValue(undefined),
+      },
       messageDispatcherService: { dispatch: jest.fn().mockResolvedValue(undefined) },
       syndicService: { findActiveByPhone: jest.fn().mockResolvedValue([]) },
-      redis: { set: jest.fn().mockResolvedValue('OK'), del: jest.fn().mockResolvedValue(1), exists: jest.fn().mockResolvedValue(0), incr: jest.fn().mockResolvedValue(1), expire: jest.fn().mockResolvedValue(1) },
+      redis: {
+        set: jest.fn().mockResolvedValue('OK'),
+        del: jest.fn().mockResolvedValue(1),
+        exists: jest.fn().mockResolvedValue(0),
+        incr: jest.fn().mockResolvedValue(1),
+        expire: jest.fn().mockResolvedValue(1),
+      },
       whatsAppQueue: { add: jest.fn().mockResolvedValue(undefined) },
     };
 

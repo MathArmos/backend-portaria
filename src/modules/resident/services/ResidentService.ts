@@ -1,90 +1,92 @@
-import { Resident, CreateResidentDTO, UpdateResidentDTO } from "../models/Resident";
-import { IResidentRepository } from "../repositories/IResidentRepository";
-import { IApartmentRepository } from "../../apartment/repositories/IApartmentRepository";
+import { Resident, CreateResidentDTO, UpdateResidentDTO } from '../models/Resident';
+import { IResidentRepository } from '../repositories/IResidentRepository';
+import { IApartmentRepository } from '../../apartment/repositories/IApartmentRepository';
 
 class ResidentService {
+  constructor(
+    private repository: IResidentRepository,
+    private apartmentRepository: IApartmentRepository,
+  ) {}
 
-    constructor(
-        private repository: IResidentRepository,
-        private apartmentRepository: IApartmentRepository,
-    ) { }
+  async create(data: CreateResidentDTO) {
+    await this.validateApartment(data.apartmentId, data.tenantId, data.condominiumId);
 
-    async create(data: CreateResidentDTO) {
+    const normalizedPhone = this.normalizePhone(data.phone);
+    await this.validateCreate({ ...data, phone: normalizedPhone });
 
-        await this.validateApartment(data.apartmentId, data.tenantId, data.condominiumId);
+    return this.repository.create({ ...data, phone: normalizedPhone });
+  }
 
-        const normalizedPhone = this.normalizePhone(data.phone);
-        await this.validateCreate({ ...data, phone: normalizedPhone });
+  async update(id: string, tenantId: string, data: UpdateResidentDTO) {
+    const existing = await this.repository.findById(id, tenantId);
 
-        return this.repository.create({ ...data, phone: normalizedPhone });
+    if (!existing) throw new Error('Resident not found');
+
+    if (data.apartmentId && data.apartmentId !== existing.apartmentId) {
+      await this.validateApartment(data.apartmentId, existing.tenantId, existing.condominiumId);
     }
 
-    async update(id: string, tenantId: string, data: UpdateResidentDTO) {
-        const existing = await this.repository.findById(id, tenantId);
-
-        if (!existing) throw new Error("Resident not found");
-
-        if (data.apartmentId && data.apartmentId !== existing.apartmentId) {
-            await this.validateApartment(data.apartmentId, existing.tenantId, existing.condominiumId);
-        }
-
-        if (data.phone && data.phone !== existing.phone) {
-            const normalizedPhone = this.normalizePhone(data.phone);
-            const phoneInUse = await this.repository.findByPhone(existing.tenantId, normalizedPhone);
-            if (phoneInUse) throw new Error("Phone already exists");
-            data = { ...data, phone: normalizedPhone };
-        }
-
-        return this.repository.update(id, data);
+    if (data.phone && data.phone !== existing.phone) {
+      const normalizedPhone = this.normalizePhone(data.phone);
+      const phoneInUse = await this.repository.findByPhone(existing.tenantId, normalizedPhone);
+      if (phoneInUse) throw new Error('Phone already exists');
+      data = { ...data, phone: normalizedPhone };
     }
 
-    async delete(id: string, tenantId: string): Promise<void> {
-        const existing = await this.repository.findById(id, tenantId);
+    return this.repository.update(id, data);
+  }
 
-        if (!existing) throw new Error("Resident not found");
+  async delete(id: string, tenantId: string): Promise<void> {
+    const existing = await this.repository.findById(id, tenantId);
 
-        await this.repository.delete(id);
-    }
+    if (!existing) throw new Error('Resident not found');
 
-    async findById(id: string, tenantId: string): Promise<Resident> {
-        const resident = await this.repository.findById(id, tenantId);
+    await this.repository.delete(id);
+  }
 
-        if (!resident) throw new Error("Resident not found");
+  async findById(id: string, tenantId: string): Promise<Resident> {
+    const resident = await this.repository.findById(id, tenantId);
 
-        return resident;
-    }
+    if (!resident) throw new Error('Resident not found');
 
-    async findByCondominiumId(tenantId: string, condominiumId: string): Promise<Resident[]> {
-        return this.repository.findByCondominiumId(tenantId, condominiumId);
-    }
+    return resident;
+  }
 
-    async findAll(tenantId: string): Promise<Resident[]> {
-        return this.repository.findAll(tenantId);
-    }
+  async findByCondominiumId(tenantId: string, condominiumId: string): Promise<Resident[]> {
+    return this.repository.findByCondominiumId(tenantId, condominiumId);
+  }
 
-    async findByPhone(tenantId: string, phone: string): Promise<Resident | null> {
-        const normalizedPhone = this.normalizePhone(phone);
-        return this.repository.findByPhone(tenantId, normalizedPhone);
-    }
+  async findAll(tenantId: string): Promise<Resident[]> {
+    return this.repository.findAll(tenantId);
+  }
 
-    private normalizePhone(phone: string): string {
-        return phone.replace(/[\s\-().+]/g, "");
-    }
+  async findByPhone(tenantId: string, phone: string): Promise<Resident | null> {
+    const normalizedPhone = this.normalizePhone(phone);
+    return this.repository.findByPhone(tenantId, normalizedPhone);
+  }
 
-    private async validateCreate(data: CreateResidentDTO) {
-        const existingPhone = await this.repository.findByPhone(data.tenantId, data.phone);
+  private normalizePhone(phone: string): string {
+    return phone.replace(/[\s\-().+]/g, '');
+  }
 
-        if (existingPhone) throw new Error("Phone already exists");
-    }
+  private async validateCreate(data: CreateResidentDTO) {
+    const existingPhone = await this.repository.findByPhone(data.tenantId, data.phone);
 
-    private async validateApartment(apartmentId: string, tenantId: string, condominiumId: string): Promise<void> {
+    if (existingPhone) throw new Error('Phone already exists');
+  }
 
-        const apt = await this.apartmentRepository.findById(apartmentId, tenantId);
+  private async validateApartment(
+    apartmentId: string,
+    tenantId: string,
+    condominiumId: string,
+  ): Promise<void> {
+    const apt = await this.apartmentRepository.findById(apartmentId, tenantId);
 
-        if (!apt) throw new Error('Apartment not found');
+    if (!apt) throw new Error('Apartment not found');
 
-        if (apt.condominiumId !== condominiumId) throw new Error('Apartment does not belong to the specified condominium');
-    }
+    if (apt.condominiumId !== condominiumId)
+      throw new Error('Apartment does not belong to the specified condominium');
+  }
 }
 
 export default ResidentService;

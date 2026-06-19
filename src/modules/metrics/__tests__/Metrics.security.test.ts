@@ -19,18 +19,16 @@ jest.mock('../../../lib/config', () => ({ config: { jwtSecret: 'a'.repeat(32) } 
 const mockResponse = () => {
   const res: any = {};
   res.status = jest.fn().mockReturnValue(res);
-  res.json   = jest.fn().mockReturnValue(res);
-  res.send   = jest.fn().mockReturnValue(res);
+  res.json = jest.fn().mockReturnValue(res);
+  res.send = jest.fn().mockReturnValue(res);
   return res;
 };
 
 describe('MetricsController — Security', () => {
-
   let mockService: jest.Mocked<Pick<MetricsService, 'getSummary'>>;
   let controller: MetricsController;
 
   beforeEach(() => {
-
     mockService = { getSummary: jest.fn() };
 
     controller = new MetricsController(mockService as unknown as MetricsService);
@@ -39,7 +37,6 @@ describe('MetricsController — Security', () => {
   // --- 401 via authenticate middleware ---
 
   it('401 — GET /metrics/summary sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -53,7 +50,6 @@ describe('MetricsController — Security', () => {
   // --- 403 via requireRole middleware ---
 
   it('403 — role "admin" não autorizado → requireRole retorna 403', () => {
-
     const req: any = { role: 'admin' };
     const res = mockResponse();
     const next = jest.fn();
@@ -66,7 +62,6 @@ describe('MetricsController — Security', () => {
   });
 
   it('403 — role ausente → requireRole retorna 403', () => {
-
     const req: any = {};
     const res = mockResponse();
     const next = jest.fn();
@@ -80,7 +75,6 @@ describe('MetricsController — Security', () => {
   // --- 400 via schema validation (controller path) ---
 
   it('400 — period ausente retorna 400', async () => {
-
     const req: any = { query: {}, tenantId: 'tenant-A' };
     const res = mockResponse();
 
@@ -90,7 +84,6 @@ describe('MetricsController — Security', () => {
   });
 
   it('400 — period inválido retorna 400', async () => {
-
     const req: any = { query: { period: 'month' }, tenantId: 'tenant-A' };
     const res = mockResponse();
 
@@ -100,7 +93,6 @@ describe('MetricsController — Security', () => {
   });
 
   it('400 — campo desconhecido no query → schema strict rejeita', async () => {
-
     await expect(
       metricsQuerySchema.validate({ period: 'day', unknown: 'evil' }, { abortEarly: false }),
     ).rejects.toThrow();
@@ -109,7 +101,6 @@ describe('MetricsController — Security', () => {
   // --- no raw-500: unexpected error routes through ErrorHandler ---
 
   it('erro inesperado → ErrorHandler.handle chamado (sem raw-500)', async () => {
-
     const { ErrorHandler } = require('../../../lib/errors/ErrorHandler');
 
     mockService.getSummary.mockRejectedValue(new Error('DB connection lost'));
@@ -126,7 +117,6 @@ describe('MetricsController — Security', () => {
   // --- generalRateLimiter smoke test ---
 
   it('generalRateLimiter é uma função (middleware registrado nas rotas)', () => {
-
     expect(typeof generalRateLimiter).toBe('function');
   });
 });

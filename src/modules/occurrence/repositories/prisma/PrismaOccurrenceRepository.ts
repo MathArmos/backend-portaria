@@ -23,11 +23,9 @@ const INCLUDE = {
 } as const;
 
 class PrismaOccurrenceRepository implements IOccurrenceRepository {
-
   constructor(private prisma: PrismaClient) {}
 
   async create(data: CreateOccurrenceRepositoryDTO): Promise<Occurrence> {
-
     const result = await this.prisma.occurrence.create({
       data: {
         tenantId: data.tenantId,
@@ -35,11 +33,12 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
         residentId: data.residentId,
         type: data.type,
         reason: data.reason ?? null,
-        metadata: data.metadata !== undefined && data.metadata !== null
-          ? (data.metadata as Prisma.InputJsonValue)
-          : data.metadata === null
-          ? Prisma.JsonNull
-          : undefined,
+        metadata:
+          data.metadata !== undefined && data.metadata !== null
+            ? (data.metadata as Prisma.InputJsonValue)
+            : data.metadata === null
+              ? Prisma.JsonNull
+              : undefined,
         status: data.status,
         createdBy: data.createdBy,
       },
@@ -52,7 +51,6 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
   }
 
   async findById(id: string, tenantId: string): Promise<Occurrence | null> {
-
     const result = await this.prisma.occurrence.findFirst({
       where: { id, tenantId },
       include: INCLUDE,
@@ -62,7 +60,6 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
   }
 
   async findAll(tenantId: string): Promise<Occurrence[]> {
-
     const results = await this.prisma.occurrence.findMany({
       where: { tenantId },
       include: INCLUDE,
@@ -73,7 +70,6 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
   }
 
   async findByResidentId(residentId: string, tenantId: string): Promise<Occurrence[]> {
-
     const results = await this.prisma.occurrence.findMany({
       where: { residentId, tenantId },
       include: INCLUDE,
@@ -84,7 +80,6 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
   }
 
   async findByCondominiumId(condominiumId: string, tenantId: string): Promise<Occurrence[]> {
-
     const results = await this.prisma.occurrence.findMany({
       where: { condominiumId, tenantId },
       include: INCLUDE,
@@ -95,7 +90,6 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
   }
 
   async findByType(type: OccurrenceType, tenantId: string): Promise<Occurrence[]> {
-
     const results = await this.prisma.occurrence.findMany({
       where: { type, tenantId },
       include: INCLUDE,
@@ -105,8 +99,11 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
     return results as unknown as Occurrence[];
   }
 
-  async findOpenByResident(residentId: string, type: OccurrenceType, tenantId: string): Promise<Occurrence | null> {
-
+  async findOpenByResident(
+    residentId: string,
+    type: OccurrenceType,
+    tenantId: string,
+  ): Promise<Occurrence | null> {
     const result = await this.prisma.occurrence.findFirst({
       where: {
         residentId,
@@ -121,7 +118,6 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
   }
 
   async update(id: string, tenantId: string, data: UpdateOccurrenceDTO): Promise<Occurrence> {
-
     const result = await this.prisma.occurrence.update({
       where: { id, tenantId },
       data,
@@ -132,19 +128,19 @@ class PrismaOccurrenceRepository implements IOccurrenceRepository {
   }
 
   async createAttachment(data: CreateAttachmentDTO): Promise<OccurrenceAttachment> {
-
     return this.prisma.occurrenceAttachment.create({ data }) as unknown as OccurrenceAttachment;
   }
 
   async findAttachmentsByOccurrenceId(occurrenceId: string): Promise<OccurrenceAttachment[]> {
-
     return this.prisma.occurrenceAttachment.findMany({
       where: { occurrenceId },
     }) as unknown as OccurrenceAttachment[];
   }
 
-  async groupByStatus(tenantId: string, statuses: OccurrenceStatus[]): Promise<Array<{ status: OccurrenceStatus; count: number }>> {
-
+  async groupByStatus(
+    tenantId: string,
+    statuses: OccurrenceStatus[],
+  ): Promise<Array<{ status: OccurrenceStatus; count: number }>> {
     const rows = await this.prisma.occurrence.groupBy({
       by: ['status'],
       where: { tenantId, status: { in: statuses as any[] } },

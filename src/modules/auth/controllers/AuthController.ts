@@ -11,60 +11,71 @@ function emailHash(email: string): string {
 }
 
 class AuthController {
+  constructor(private service: AuthService) {}
 
-    constructor(private service: AuthService) { }
+  login = async (req: Request, res: Response): Promise<Response> => {
+    try {
+      const data = (await loginSchema.validate(req.body, {
+        abortEarly: false,
+        stripUnknown: false,
+      })) as LoginDTO;
+      const result = await this.service.login(data);
 
-    login = async (req: Request, res: Response): Promise<Response> => {
-        try {
+      logger.info(
+        { event: 'auth_success', ip: req.ip, tenantId: (result as any).tenantId ?? undefined },
+        'Authentication success',
+      );
 
-            const data = await loginSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as LoginDTO;
-            const result = await this.service.login(data);
+      return res.status(200).json(result);
+    } catch (err: any) {
+      if (err.name === 'ValidationError') {
+        return res.status(400).json({ message: err.message });
+      }
 
-            logger.info({ event: 'auth_success', ip: req.ip, tenantId: (result as any).tenantId ?? undefined }, 'Authentication success');
+      if (err.message === 'Invalid credentials') {
+        logger.warn(
+          { event: 'auth_failure', ip: req.ip, emailHash: emailHash(req.body?.email ?? '') },
+          'Authentication failure',
+        );
+        return res.status(401).json({ message: err.message });
+      }
 
-            return res.status(200).json(result);
-
-        } catch (err: any) {
-
-            if (err.name === 'ValidationError') {
-                return res.status(400).json({ message: err.message });
-            }
-
-            if (err.message === 'Invalid credentials') {
-                logger.warn({ event: 'auth_failure', ip: req.ip, emailHash: emailHash(req.body?.email ?? '') }, 'Authentication failure');
-                return res.status(401).json({ message: err.message });
-            }
-
-            ErrorHandler.handle(err, res);
-            return res;
-        }
+      ErrorHandler.handle(err, res);
+      return res;
     }
+  };
 
-    loginOperator = async (req: Request, res: Response): Promise<Response> => {
-        try {
+  loginOperator = async (req: Request, res: Response): Promise<Response> => {
+    try {
+      const data = (await operatorLoginSchema.validate(req.body, {
+        abortEarly: false,
+        stripUnknown: false,
+      })) as OperatorLoginDTO;
+      const result = await this.service.loginOperator(data);
 
-            const data = await operatorLoginSchema.validate(req.body, { abortEarly: false, stripUnknown: false }) as OperatorLoginDTO;
-            const result = await this.service.loginOperator(data);
+      logger.info(
+        { event: 'auth_success', ip: req.ip, operatorId: (result as any).operatorId ?? undefined },
+        'Authentication success',
+      );
 
-            logger.info({ event: 'auth_success', ip: req.ip, operatorId: (result as any).operatorId ?? undefined }, 'Authentication success');
+      return res.status(200).json(result);
+    } catch (err: any) {
+      if (err.name === 'ValidationError') {
+        return res.status(400).json({ message: err.message });
+      }
 
-            return res.status(200).json(result);
+      if (err.message === 'Invalid credentials') {
+        logger.warn(
+          { event: 'auth_failure', ip: req.ip, emailHash: emailHash(req.body?.email ?? '') },
+          'Authentication failure',
+        );
+        return res.status(401).json({ message: err.message });
+      }
 
-        } catch (err: any) {
-
-            if (err.name === 'ValidationError') {
-                return res.status(400).json({ message: err.message });
-            }
-
-            if (err.message === 'Invalid credentials') {
-                logger.warn({ event: 'auth_failure', ip: req.ip, emailHash: emailHash(req.body?.email ?? '') }, 'Authentication failure');
-                return res.status(401).json({ message: err.message });
-            }
-
-            ErrorHandler.handle(err, res);
-            return res;
-        }
-    };
+      ErrorHandler.handle(err, res);
+      return res;
+    }
+  };
 }
 
 export default AuthController;

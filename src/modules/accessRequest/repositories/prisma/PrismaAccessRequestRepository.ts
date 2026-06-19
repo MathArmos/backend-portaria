@@ -1,75 +1,74 @@
 import { PrismaClient } from '@prisma/client';
-import { AccessRequest, AccessRequestStatus, CreateAccessRequestRepositoryDTO, UpdateAccessRequestDTO } from '../../models/AccessRequest';
+import {
+  AccessRequest,
+  AccessRequestStatus,
+  CreateAccessRequestRepositoryDTO,
+  UpdateAccessRequestDTO,
+} from '../../models/AccessRequest';
 import { IAccessRequestRepository } from '../IAccessRequestRepository';
 
 export class PrismaAccessRequestRepository implements IAccessRequestRepository {
-    constructor(private prisma: PrismaClient) {}
+  constructor(private prisma: PrismaClient) {}
 
-    async create(data: CreateAccessRequestRepositoryDTO): Promise<AccessRequest> {
+  async create(data: CreateAccessRequestRepositoryDTO): Promise<AccessRequest> {
+    const { guests, ...accessRequestData } = data;
 
-        const { guests, ...accessRequestData } = data;
+    const result = await this.prisma.accessRequest.create({
+      data: {
+        ...accessRequestData,
+        guests: {
+          create: guests,
+        },
+      },
+      include: { guests: true },
+    });
 
-        const result = await this.prisma.accessRequest.create({
-            data: {
-                ...accessRequestData,
-                guests: {
-                    create: guests,
-                },
-            },
-            include: { guests: true },
-        });
+    return result as unknown as AccessRequest;
+  }
 
-        return result as unknown as AccessRequest;
-    }
+  async update(id: string, data: UpdateAccessRequestDTO): Promise<AccessRequest> {
+    const result = await this.prisma.accessRequest.update({
+      where: { id },
+      data,
+      include: { guests: true },
+    });
 
-    async update(id: string, data: UpdateAccessRequestDTO): Promise<AccessRequest> {
+    return result as unknown as AccessRequest;
+  }
 
-        const result = await this.prisma.accessRequest.update({
-            where: { id },
-            data,
-            include: { guests: true },
-        });
+  async findById(tenantId: string, id: string): Promise<AccessRequest | null> {
+    const result = await this.prisma.accessRequest.findFirst({
+      where: { id, tenantId },
+      include: { guests: true },
+    });
 
-        return result as unknown as AccessRequest;
-    }
+    return result as unknown as AccessRequest | null;
+  }
 
-    async findById(tenantId: string, id: string): Promise<AccessRequest | null> {
+  async findByResidentId(tenantId: string, residentId: string): Promise<AccessRequest[]> {
+    const results = await this.prisma.accessRequest.findMany({
+      where: { tenantId, residentId },
+      include: { guests: true },
+    });
 
-        const result = await this.prisma.accessRequest.findFirst({
-            where: { id, tenantId },
-            include: { guests: true },
-        });
+    return results as unknown as AccessRequest[];
+  }
 
-        return result as unknown as AccessRequest | null;
-    }
+  async findAll(tenantId: string): Promise<AccessRequest[]> {
+    const results = await this.prisma.accessRequest.findMany({
+      where: { tenantId },
+      include: { guests: true },
+    });
 
-    async findByResidentId(tenantId: string, residentId: string): Promise<AccessRequest[]> {
+    return results as unknown as AccessRequest[];
+  }
 
-        const results = await this.prisma.accessRequest.findMany({
-            where: { tenantId, residentId },
-            include: { guests: true },
-        });
+  async findByStatus(tenantId: string, status: AccessRequestStatus): Promise<AccessRequest[]> {
+    const results = await this.prisma.accessRequest.findMany({
+      where: { tenantId, status },
+      include: { guests: true },
+    });
 
-        return results as unknown as AccessRequest[];
-    }
-
-    async findAll(tenantId: string): Promise<AccessRequest[]> {
-
-        const results = await this.prisma.accessRequest.findMany({
-            where: { tenantId },
-            include: { guests: true },
-        });
-
-        return results as unknown as AccessRequest[];
-    }
-
-    async findByStatus(tenantId: string, status: AccessRequestStatus): Promise<AccessRequest[]> {
-
-        const results = await this.prisma.accessRequest.findMany({
-            where: { tenantId, status },
-            include: { guests: true },
-        });
-
-        return results as unknown as AccessRequest[];
-    }
+    return results as unknown as AccessRequest[];
+  }
 }

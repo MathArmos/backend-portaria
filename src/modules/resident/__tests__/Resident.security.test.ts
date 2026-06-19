@@ -18,23 +18,21 @@ jest.mock('../../../lib/config', () => ({ config: { jwtSecret: 'a'.repeat(32) } 
 const mockResponse = () => {
   const res: any = {};
   res.status = jest.fn().mockReturnValue(res);
-  res.json   = jest.fn().mockReturnValue(res);
-  res.send   = jest.fn().mockReturnValue(res);
+  res.json = jest.fn().mockReturnValue(res);
+  res.send = jest.fn().mockReturnValue(res);
   return res;
 };
 
 describe('ResidentController — Security', () => {
-
   let mockService: jest.Mocked<Pick<ResidentService, 'findById' | 'update' | 'delete' | 'create'>>;
   let controller: ResidentController;
 
   beforeEach(() => {
-
     mockService = {
       findById: jest.fn(),
-      update:   jest.fn(),
-      delete:   jest.fn(),
-      create:   jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      create: jest.fn(),
     };
 
     controller = new ResidentController(mockService as unknown as ResidentService);
@@ -43,7 +41,6 @@ describe('ResidentController — Security', () => {
   // --- 401 tests via authenticate middleware ---
 
   it('401 — GET /residents/:id sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -55,7 +52,6 @@ describe('ResidentController — Security', () => {
   });
 
   it('401 — PUT /residents/:id sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -69,7 +65,6 @@ describe('ResidentController — Security', () => {
   // --- 403 test via requireRole middleware (writes restricted to quality/tenant) ---
 
   it('403 — POST /residents com role operator → requireRole retorna 403', () => {
-
     const req: any = { role: 'operator' };
     const res = mockResponse();
     const next = jest.fn();
@@ -84,7 +79,6 @@ describe('ResidentController — Security', () => {
   // --- IDOR tests via controller ---
 
   it('IDOR — GET /residents/:id retorna 404 para resident de outro tenant', async () => {
-
     mockService.findById.mockRejectedValue(new Error('Resident not found'));
 
     const req: any = { params: { id: 'some-resident-id' }, tenantId: 'tenant-B' };
@@ -97,10 +91,13 @@ describe('ResidentController — Security', () => {
   });
 
   it('IDOR — PUT /residents/:id retorna 404 para resident de outro tenant', async () => {
-
     mockService.update.mockRejectedValue(new Error('Resident not found'));
 
-    const req: any = { params: { id: 'some-resident-id' }, tenantId: 'tenant-B', body: { name: 'New Name' } };
+    const req: any = {
+      params: { id: 'some-resident-id' },
+      tenantId: 'tenant-B',
+      body: { name: 'New Name' },
+    };
     const res = mockResponse();
 
     await controller.update(req, res);
@@ -110,7 +107,6 @@ describe('ResidentController — Security', () => {
   });
 
   it('IDOR — DELETE /residents/:id retorna 404 para resident de outro tenant', async () => {
-
     mockService.delete.mockRejectedValue(new Error('Resident not found'));
 
     const req: any = { params: { id: 'some-resident-id' }, tenantId: 'tenant-B' };
@@ -125,15 +121,14 @@ describe('ResidentController — Security', () => {
   // --- 400 validation tests via Yup schema (strict — unknown field rejected) ---
 
   it('400 — createResidentSchema rejeita campo desconhecido', async () => {
-
     await expect(
       createResidentSchema.validate(
         {
           condominiumId: 'f47ac10b-58cc-4372-a567-0e02b2c3d001',
-          apartmentId:   'f47ac10b-58cc-4372-a567-0e02b2c3d002',
-          name:          'Valid Name',
-          phone:         '5511999998888',
-          unknownField:  'evil',
+          apartmentId: 'f47ac10b-58cc-4372-a567-0e02b2c3d002',
+          name: 'Valid Name',
+          phone: '5511999998888',
+          unknownField: 'evil',
         },
         { abortEarly: false },
       ),
@@ -141,7 +136,6 @@ describe('ResidentController — Security', () => {
   });
 
   it('400 — updateResidentSchema rejeita campo desconhecido', async () => {
-
     await expect(
       updateResidentSchema.validate(
         { name: 'Valid Name', unknownField: 'evil' },

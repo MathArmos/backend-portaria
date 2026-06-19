@@ -49,9 +49,9 @@ const TEST_SECRET = 'test-secret-for-auth-tenant-32chars!';
 const mockResponse = () => {
   const res: any = {};
   res.status = jest.fn().mockReturnValue(res);
-  res.json   = jest.fn().mockReturnValue(res);
-  res.send   = jest.fn().mockReturnValue(res);
-  res.type   = jest.fn().mockReturnValue(res);
+  res.json = jest.fn().mockReturnValue(res);
+  res.send = jest.fn().mockReturnValue(res);
+  res.type = jest.fn().mockReturnValue(res);
   return res;
 };
 
@@ -61,18 +61,17 @@ const signToken = (payload: object, secret = TEST_SECRET) =>
 // ── Test Suite ────────────────────────────────────────────────────────────────
 
 describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
-
-  let tenantRepo:      InMemoryTenantRepository;
+  let tenantRepo: InMemoryTenantRepository;
   let condominiumRepo: InMemoryCondominiumRepository;
-  let rulesRepo:       InMemoryCondominiumRulesRepository;
-  let residentRepo:    InMemoryResidentRepository;
-  let operatorRepo:    InMemoryOperatorRepository;
-  let apartmentRepo:   InMemoryApartmentRepository;
+  let rulesRepo: InMemoryCondominiumRulesRepository;
+  let residentRepo: InMemoryResidentRepository;
+  let operatorRepo: InMemoryOperatorRepository;
+  let apartmentRepo: InMemoryApartmentRepository;
 
   let seed: Awaited<ReturnType<typeof seedTwoTenants>>;
 
-  let condoRepo:       InMemoryCondominiumRepository;
-  let condoService:    CondominiumService;
+  let condoRepo: InMemoryCondominiumRepository;
+  let condoService: CondominiumService;
   let condoController: CondominiumController;
 
   beforeAll(() => {
@@ -80,12 +79,12 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
   });
 
   beforeEach(async () => {
-    tenantRepo      = new InMemoryTenantRepository();
+    tenantRepo = new InMemoryTenantRepository();
     condominiumRepo = new InMemoryCondominiumRepository();
-    rulesRepo       = new InMemoryCondominiumRulesRepository();
-    residentRepo    = new InMemoryResidentRepository();
-    operatorRepo    = new InMemoryOperatorRepository();
-    apartmentRepo   = new InMemoryApartmentRepository();
+    rulesRepo = new InMemoryCondominiumRulesRepository();
+    residentRepo = new InMemoryResidentRepository();
+    operatorRepo = new InMemoryOperatorRepository();
+    apartmentRepo = new InMemoryApartmentRepository();
 
     seed = await seedTwoTenants({
       tenantRepo,
@@ -96,8 +95,8 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
       apartmentRepo,
     });
 
-    condoRepo       = condominiumRepo;
-    condoService    = new CondominiumService(condoRepo);
+    condoRepo = condominiumRepo;
+    condoService = new CondominiumService(condoRepo);
     condoController = new CondominiumController(condoService);
 
     mockTokenVersionLookup.mockReset();
@@ -106,7 +105,6 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
   // ── PROD-TEN-05-a ────────────────────────────────────────────────────────
 
   describe('[PROD-TEN-05-a] JWT signed with tenantA.id → req.tenantId is tenantA.id (not tenantB.id)', () => {
-
     it('sets req.tenantId to the value encoded in the JWT', async () => {
       mockTokenVersionLookup.mockResolvedValue(0);
       const token = signToken({ tenantId: seed.tenantA.id, role: 'tenant' });
@@ -114,7 +112,7 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
         headers: { authorization: `Bearer ${token}` },
         ip: '127.0.0.1',
       };
-      const res  = mockResponse();
+      const res = mockResponse();
       const next = jest.fn();
 
       await authenticate(req, res, next);
@@ -130,7 +128,7 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
         headers: { authorization: `Bearer ${token}` },
         ip: '127.0.0.1',
       };
-      const res  = mockResponse();
+      const res = mockResponse();
       const next = jest.fn();
 
       await authenticate(req, res, next);
@@ -147,17 +145,18 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
    * Cross-tenant requests correctly return 404.
    */
   describe('[PROD-TEN-05-b] operatorA (tenantA) requests condoB resource by ID', () => {
-
     it('returns 404 — tenant-scoped findById blocks cross-tenant access (FIX-05)', async () => {
       const req: any = {
-        headers: { authorization: `Bearer ${signToken({ tenantId: seed.tenantA.id, role: 'tenant' })}` },
-        params:  { id: seed.condoB.id },
+        headers: {
+          authorization: `Bearer ${signToken({ tenantId: seed.tenantA.id, role: 'tenant' })}`,
+        },
+        params: { id: seed.condoB.id },
         ip: '127.0.0.1',
       };
-      const res  = mockResponse();
+      const res = mockResponse();
 
       req.tenantId = seed.tenantA.id;
-      req.role     = 'tenant';
+      req.role = 'tenant';
 
       await condoController.findById(req, res);
 
@@ -172,7 +171,6 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
    * tenant, so the middleware now correctly rejects with 401.
    */
   describe('[PROD-EDGE-04-a] JWT with orphan tenantId (non-existent tenant)', () => {
-
     it('returns 401 for orphan tenantId (tokenVersionLookup returns null)', async () => {
       mockTokenVersionLookup.mockResolvedValue(null);
       const orphanTenantId = crypto.randomUUID();
@@ -182,7 +180,7 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
         headers: { authorization: `Bearer ${token}` },
         ip: '127.0.0.1',
       };
-      const res  = mockResponse();
+      const res = mockResponse();
       const next = jest.fn();
 
       await authenticate(req, res, next);
@@ -195,7 +193,6 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
   // ── PROD-EDGE-04-b ───────────────────────────────────────────────────────
 
   describe('[PROD-EDGE-04-b] JWT payload missing tenantId field entirely', () => {
-
     it('returns 401 when JWT has no tenantId claim', async () => {
       mockTokenVersionLookup.mockResolvedValue(null);
       const token = signToken({ role: 'tenant' }); // no tenantId
@@ -203,7 +200,7 @@ describe('Auth — Tenant Isolation (PROD-TEN-05 + PROD-EDGE-04)', () => {
         headers: { authorization: `Bearer ${token}` },
         ip: '127.0.0.1',
       };
-      const res  = mockResponse();
+      const res = mockResponse();
       const next = jest.fn();
 
       await authenticate(req, res, next);

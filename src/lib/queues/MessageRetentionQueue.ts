@@ -11,10 +11,6 @@ const messageRetentionQueue = new Queue(MESSAGE_RETENTION_QUEUE, {
   },
 });
 
-messageRetentionQueue.add(
-  'purge',
-  {},
-  { repeat: { pattern: '0 3 * * *' } },
-);
+messageRetentionQueue.add('purge', {}, { repeat: { pattern: '0 3 * * *' } });
 
 export default messageRetentionQueue;

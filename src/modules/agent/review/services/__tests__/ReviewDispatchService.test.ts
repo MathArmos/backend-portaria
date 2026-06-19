@@ -24,8 +24,10 @@ function makeEscalation(status: string) {
   };
 }
 
-function makeService(sendTemplateResult: boolean, escalationScenario: EscalationScenario = 'RESOLVED') {
-
+function makeService(
+  sendTemplateResult: boolean,
+  escalationScenario: EscalationScenario = 'RESOLVED',
+) {
   const metaSenderService = {
     sendText: jest.fn().mockResolvedValue(undefined),
     sendTemplate: jest.fn().mockResolvedValue(sendTemplateResult),
@@ -40,15 +42,20 @@ function makeService(sendTemplateResult: boolean, escalationScenario: Escalation
   };
 
   const escalationGateway = {
-    findById: escalationScenario === 'MISSING'
-      ? jest.fn().mockRejectedValue(new Error('Escalation not found'))
-      : jest.fn().mockResolvedValue(makeEscalation(escalationScenario)),
+    findById:
+      escalationScenario === 'MISSING'
+        ? jest.fn().mockRejectedValue(new Error('Escalation not found'))
+        : jest.fn().mockResolvedValue(makeEscalation(escalationScenario)),
     create: jest.fn(),
     findBySessionId: jest.fn(),
     addReview: jest.fn(),
   };
 
-  const service = new ReviewDispatchService(metaSenderService as any, sessionService as any, escalationGateway as any);
+  const service = new ReviewDispatchService(
+    metaSenderService as any,
+    sessionService as any,
+    escalationGateway as any,
+  );
 
   return { service, metaSenderService, sessionService, escalationGateway };
 }
@@ -61,28 +68,29 @@ const job: ReviewJobData = {
 };
 
 describe('ReviewDispatchService.dispatch (RF-2.2)', () => {
-
   beforeEach(() => jest.clearAllMocks());
 
   it('[RD-01] sendTemplate → true → flips session to AWAITING_FOLLOWUP', async () => {
-
     const { service, metaSenderService, sessionService } = makeService(true);
 
     await service.dispatch(job);
 
     expect(metaSenderService.sendTemplate).toHaveBeenCalledTimes(1);
-    expect(sessionService.updateStatus).toHaveBeenCalledWith('s1', 'tenant-test', 'AWAITING_FOLLOWUP');
+    expect(sessionService.updateStatus).toHaveBeenCalledWith(
+      's1',
+      'tenant-test',
+      'AWAITING_FOLLOWUP',
+    );
   });
 
   it('[RD-02] sendTemplate → false → does NOT change session status, logs a warning', async () => {
-
     const { service, metaSenderService, sessionService } = makeService(false);
 
     await service.dispatch(job);
 
     expect(metaSenderService.sendTemplate).toHaveBeenCalledTimes(1);
     expect(sessionService.updateStatus).not.toHaveBeenCalled();
-    expect((logger.warn as jest.Mock)).toHaveBeenCalledWith(
+    expect(logger.warn as jest.Mock).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: 's1' }),
       expect.stringContaining('not delivered'),
     );
@@ -90,36 +98,35 @@ describe('ReviewDispatchService.dispatch (RF-2.2)', () => {
 });
 
 describe('ReviewDispatchService.dispatch — ERL-03 escalation guard', () => {
-
   beforeEach(() => jest.clearAllMocks());
 
-  it.each([
-    ['IN_PROGRESS'],
-    ['PENDING'],
-    ['EXPIRED'],
-  ])('[RD-03] escalation status %s → no send + session untouched + warns', async (status) => {
+  it.each([['IN_PROGRESS'], ['PENDING'], ['EXPIRED']])(
+    '[RD-03] escalation status %s → no send + session untouched + warns',
+    async (status) => {
+      const { service, metaSenderService, sessionService } = makeService(
+        true,
+        status as EscalationScenario,
+      );
 
-    const { service, metaSenderService, sessionService } = makeService(true, status as EscalationScenario);
+      await service.dispatch(job);
 
-    await service.dispatch(job);
-
-    expect(metaSenderService.sendTemplate).not.toHaveBeenCalled();
-    expect(sessionService.updateStatus).not.toHaveBeenCalled();
-    expect((logger.warn as jest.Mock)).toHaveBeenCalledWith(
-      expect.objectContaining({ escalationId: 'esc-1', status }),
-      expect.stringContaining('not RESOLVED'),
-    );
-  });
+      expect(metaSenderService.sendTemplate).not.toHaveBeenCalled();
+      expect(sessionService.updateStatus).not.toHaveBeenCalled();
+      expect(logger.warn as jest.Mock).toHaveBeenCalledWith(
+        expect.objectContaining({ escalationId: 'esc-1', status }),
+        expect.stringContaining('not RESOLVED'),
+      );
+    },
+  );
 
   it('[RD-04] escalation missing → no send + session untouched + warns', async () => {
-
     const { service, metaSenderService, sessionService } = makeService(true, 'MISSING');
 
     await service.dispatch(job);
 
     expect(metaSenderService.sendTemplate).not.toHaveBeenCalled();
     expect(sessionService.updateStatus).not.toHaveBeenCalled();
-    expect((logger.warn as jest.Mock)).toHaveBeenCalledWith(
+    expect(logger.warn as jest.Mock).toHaveBeenCalledWith(
       expect.objectContaining({ escalationId: 'esc-1' }),
       expect.stringContaining('not found'),
     );

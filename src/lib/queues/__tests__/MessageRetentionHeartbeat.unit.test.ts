@@ -16,18 +16,19 @@ import {
 } from '../MessageRetentionHeartbeat';
 
 const redis = require('../../redis').default as { get: jest.Mock; set: jest.Mock };
-const logger = require('../../logger').default as { info: jest.Mock; warn: jest.Mock; error: jest.Mock };
+const logger = require('../../logger').default as {
+  info: jest.Mock;
+  warn: jest.Mock;
+  error: jest.Mock;
+};
 
 describe('MessageRetentionHeartbeat', () => {
-
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   describe('recordPurgeSuccess', () => {
-
     it('[T7-a] grava heartbeat no Redis com a key, deletedCount no payload e TTL via EX', async () => {
-
       const now = 1_700_000_000_000;
 
       await recordPurgeSuccess(5, now);
@@ -42,9 +43,7 @@ describe('MessageRetentionHeartbeat', () => {
   });
 
   describe('checkRetentionHeartbeatOnBoot', () => {
-
     it('[T7-b] heartbeat vencido (> threshold) → logger.error com LGPD_RETENTION_STALE', async () => {
-
       const now = 1_700_000_000_000;
       const staleTs = now - RETENTION_STALE_THRESHOLD_MS - 1;
       redis.get.mockResolvedValue(JSON.stringify({ ts: staleTs, deletedCount: 3 }));
@@ -58,7 +57,6 @@ describe('MessageRetentionHeartbeat', () => {
     });
 
     it('[T7-c] heartbeat ausente → logger.warn com LGPD_RETENTION_NO_HEARTBEAT', async () => {
-
       redis.get.mockResolvedValue(null);
 
       await checkRetentionHeartbeatOnBoot();
@@ -70,7 +68,6 @@ describe('MessageRetentionHeartbeat', () => {
     });
 
     it('[T7-d] heartbeat fresco → logger.info (saudável), sem error/warn', async () => {
-
       const now = 1_700_000_000_000;
       redis.get.mockResolvedValue(JSON.stringify({ ts: now - 1000, deletedCount: 7 }));
 
@@ -85,7 +82,6 @@ describe('MessageRetentionHeartbeat', () => {
     });
 
     it('[T7-e] erro do Redis é engolido — não lança e loga LGPD_RETENTION_HEARTBEAT_CHECK_FAILED', async () => {
-
       redis.get.mockRejectedValue(new Error('redis down'));
 
       await expect(checkRetentionHeartbeatOnBoot()).resolves.toBeUndefined();

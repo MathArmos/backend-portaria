@@ -3,6 +3,8 @@ import PrismaVisitorPreregistrationRepository from '../repositories/prisma/Prism
 import VisitorPreregistrationService from '../services/VisitorPreregistrationService';
 
 const visitorPreregistrationRepository = new PrismaVisitorPreregistrationRepository(prisma);
-const visitorPreregistrationService = new VisitorPreregistrationService(visitorPreregistrationRepository);
+const visitorPreregistrationService = new VisitorPreregistrationService(
+  visitorPreregistrationRepository,
+);
 
 export { visitorPreregistrationService };

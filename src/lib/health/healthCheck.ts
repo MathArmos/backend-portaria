@@ -13,8 +13,14 @@ function race<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('timeout')), ms);
     promise.then(
-      (v) => { clearTimeout(timer); resolve(v); },
-      (e) => { clearTimeout(timer); reject(e); }
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
     );
   });
 }
@@ -34,22 +40,19 @@ async function checkPostgres(ms: number): Promise<boolean> {
         }
       }
     })(),
-    ms
+    ms,
   ).catch(() => false);
 }
 
 async function checkRedis(ms: number): Promise<boolean> {
   return race(
     redisClient.ping().then(() => true),
-    ms
+    ms,
   ).catch(() => false);
 }
 
 export async function checkReadiness(timeoutMs = 2000): Promise<ReadinessResult> {
-  const [postgres, redis] = await Promise.all([
-    checkPostgres(timeoutMs),
-    checkRedis(timeoutMs),
-  ]);
+  const [postgres, redis] = await Promise.all([checkPostgres(timeoutMs), checkRedis(timeoutMs)]);
 
   return { ready: postgres && redis, checks: { postgres, redis } };
 }

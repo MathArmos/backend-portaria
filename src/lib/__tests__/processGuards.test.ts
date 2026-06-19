@@ -9,7 +9,6 @@ jest.mock('../logger', () => ({
 import logger from '../logger';
 
 describe('processGuards.handleFatal (GR-7.1)', () => {
-
   afterEach(() => {
     jest.restoreAllMocks();
     (logger.error as jest.Mock).mockClear();

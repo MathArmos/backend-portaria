@@ -17,7 +17,6 @@ import logger from '../../../lib/logger';
 export const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 class OccurrenceService implements IOccurrenceGateway {
-
   constructor(
     private repository: IOccurrenceRepository,
     private situatorRepository: ISituatorRepository,
@@ -33,7 +32,10 @@ class OccurrenceService implements IOccurrenceGateway {
     try {
       return await this.spaces.getReadUrl(value);
     } catch (err) {
-      logger.error({ event: 'attachment_sign_failed', key: value, err }, 'Failed to sign attachment URL');
+      logger.error(
+        { event: 'attachment_sign_failed', key: value, err },
+        'Failed to sign attachment URL',
+      );
       throw err;
     }
   }
@@ -42,7 +44,6 @@ class OccurrenceService implements IOccurrenceGateway {
   // public DTO shape (resident.unit) so the frontend contract stays unchanged.
   // Expands attachment keys to fresh V4 signed URLs; absolute URLs pass through.
   private async mapToPublicDTO(raw: any): Promise<Occurrence> {
-
     if (raw?.resident?.apartment) {
       raw.resident.unit = raw.resident.apartment.identifier;
       delete raw.resident.apartment;
@@ -61,19 +62,21 @@ class OccurrenceService implements IOccurrenceGateway {
   }
 
   async create(data: CreateOccurrenceDTO): Promise<Occurrence> {
-
     await this.referenceValidator.assertReferences(
       { residentId: data.residentId, condominiumId: data.condominiumId },
       data.tenantId,
     );
 
-    const occurrence = await this.repository.create({ ...data, status: 'OPEN', metadata: data.metadata ?? null });
+    const occurrence = await this.repository.create({
+      ...data,
+      status: 'OPEN',
+      metadata: data.metadata ?? null,
+    });
 
     return this.mapToPublicDTO(occurrence);
   }
 
   async findById(id: string, tenantId: string): Promise<Occurrence> {
-
     const occurrence = await this.repository.findById(id, tenantId);
 
     if (!occurrence) {
@@ -84,35 +87,34 @@ class OccurrenceService implements IOccurrenceGateway {
   }
 
   async findAll(tenantId: string): Promise<Occurrence[]> {
-
     const results = await this.repository.findAll(tenantId);
 
     return Promise.all(results.map((r) => this.mapToPublicDTO(r)));
   }
 
   async findByResidentId(residentId: string, tenantId: string): Promise<Occurrence[]> {
-
     const results = await this.repository.findByResidentId(residentId, tenantId);
 
     return Promise.all(results.map((r) => this.mapToPublicDTO(r)));
   }
 
-  async findOpenByResident(residentId: string, type: OccurrenceType, tenantId: string): Promise<Occurrence | null> {
-
+  async findOpenByResident(
+    residentId: string,
+    type: OccurrenceType,
+    tenantId: string,
+  ): Promise<Occurrence | null> {
     const result = await this.repository.findOpenByResident(residentId, type, tenantId);
 
     return result ? this.mapToPublicDTO(result) : null;
   }
 
   async findByCondominiumId(condominiumId: string, tenantId: string): Promise<Occurrence[]> {
-
     const results = await this.repository.findByCondominiumId(condominiumId, tenantId);
 
     return Promise.all(results.map((r) => this.mapToPublicDTO(r)));
   }
 
   async update(id: string, tenantId: string, data: UpdateOccurrenceDTO): Promise<Occurrence> {
-
     const existing = await this.repository.findById(id, tenantId);
 
     if (!existing) {
@@ -125,7 +127,6 @@ class OccurrenceService implements IOccurrenceGateway {
   }
 
   async resolve(id: string, tenantId: string): Promise<Occurrence> {
-
     const existing = await this.repository.findById(id, tenantId);
 
     if (!existing) {
@@ -136,13 +137,15 @@ class OccurrenceService implements IOccurrenceGateway {
       throw new Error('Only OPEN or IN_PROGRESS occurrences can be resolved');
     }
 
-    const updated = await this.repository.update(id, tenantId, { status: 'RESOLVED', resolvedAt: new Date() });
+    const updated = await this.repository.update(id, tenantId, {
+      status: 'RESOLVED',
+      resolvedAt: new Date(),
+    });
 
     return this.mapToPublicDTO(updated);
   }
 
   async startProgress(id: string, tenantId: string): Promise<Occurrence> {
-
     const existing = await this.repository.findById(id, tenantId);
 
     if (!existing) {
@@ -166,7 +169,6 @@ class OccurrenceService implements IOccurrenceGateway {
     tenantId: string,
     situatorPersonId: number,
   ): Promise<Occurrence> {
-
     const occurrence = await this.repository.findById(occurrenceId, tenantId);
 
     if (!occurrence) {
@@ -181,15 +183,25 @@ class OccurrenceService implements IOccurrenceGateway {
       throw new Error('Occurrence must be OPEN or IN_PROGRESS to execute block');
     }
 
-    const condominium = await this.condominiumRepository.findById(occurrence.condominiumId, tenantId);
+    const condominium = await this.condominiumRepository.findById(
+      occurrence.condominiumId,
+      tenantId,
+    );
 
     if (!condominium?.situatorAccountId) {
       throw new Error('Condominium does not have a Situator account configured');
     }
 
-    await this.situatorRepository.deletePerson(tenantId, condominium.situatorAccountId, situatorPersonId);
+    await this.situatorRepository.deletePerson(
+      tenantId,
+      condominium.situatorAccountId,
+      situatorPersonId,
+    );
 
-    const updated = await this.repository.update(occurrenceId, tenantId, { status: 'RESOLVED', resolvedAt: new Date() });
+    const updated = await this.repository.update(occurrenceId, tenantId, {
+      status: 'RESOLVED',
+      resolvedAt: new Date(),
+    });
 
     return this.mapToPublicDTO(updated);
   }
@@ -197,7 +209,6 @@ class OccurrenceService implements IOccurrenceGateway {
   // Confirms the occurrence exists for this tenant. Exposed so callers (the
   // upload controller) can validate ownership BEFORE writing to GCS (GR-3.2).
   async assertOwnership(occurrenceId: string, tenantId: string): Promise<void> {
-
     const existing = await this.repository.findById(occurrenceId, tenantId);
 
     if (!existing) {
@@ -205,8 +216,11 @@ class OccurrenceService implements IOccurrenceGateway {
     }
   }
 
-  async addAttachment(occurrenceId: string, tenantId: string, data: Omit<CreateAttachmentDTO, 'occurrenceId'>): Promise<OccurrenceAttachment> {
-
+  async addAttachment(
+    occurrenceId: string,
+    tenantId: string,
+    data: Omit<CreateAttachmentDTO, 'occurrenceId'>,
+  ): Promise<OccurrenceAttachment> {
     await this.assertOwnership(occurrenceId, tenantId);
 
     if (data.sizeBytes > MAX_ATTACHMENT_SIZE_BYTES) {

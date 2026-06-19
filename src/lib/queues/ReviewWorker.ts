@@ -6,7 +6,6 @@ import { reviewDispatchService } from '../../modules/agent/review/factories/Revi
 const reviewWorker = new Worker<ReviewJobData>(
   REVIEW_QUEUE,
   async (job: Job<ReviewJobData>) => {
-
     await reviewDispatchService.dispatch(job.data);
   },
   { connection: redisConnection, concurrency: 5 },
@@ -15,7 +14,6 @@ const reviewWorker = new Worker<ReviewJobData>(
 console.log('[ReviewWorker] Started');
 
 reviewWorker.on('failed', (job, err) => {
-
   console.error(`[ReviewWorker] Job ${job?.id} failed: ${err.message}`);
 });
 

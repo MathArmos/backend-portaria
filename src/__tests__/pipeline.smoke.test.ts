@@ -85,7 +85,8 @@ import { LLMResponse } from '../modules/agent/models/AgentDTOs';
 
 const SECRET = 'smoketest-secret-32chars-xxxxxxxxx';
 const PHONE_NUMBER_ID = 'smoke-phone-id-001';
-const FALLBACK_MESSAGE = 'Não consegui completar sua solicitação. Um atendente irá lhe ajudar em breve.';
+const FALLBACK_MESSAGE =
+  'Não consegui completar sua solicitação. Um atendente irá lhe ajudar em breve.';
 
 // ── LLM response helpers ──────────────────────────────────────────────────────
 
@@ -123,7 +124,6 @@ const toolThenTextThenStructured = (finalText: string): LLMResponse[] => [
 let wamidSeq = 0;
 
 function makeWebhookPayload(from: string, wamid?: string): { body: object; sig: string } {
-
   wamidSeq += 1;
   const id = wamid ?? `wamid-smoke-${wamidSeq}-${Math.random().toString(36).slice(2)}`;
 
@@ -186,7 +186,6 @@ interface ServiceTree {
 }
 
 function buildServiceTree(llmService: FakeLLMService): ServiceTree {
-
   const redis = new IORedisMock() as any;
 
   // Repositories
@@ -208,10 +207,22 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
   const sessionService = new SessionService(sessionRepo);
   const messageService = new MessageService(messageRepo);
   const frequentVisitorService = new FrequentVisitorService(frequentVisitorRepo);
-  const referenceValidatorStub = { assertReferences: jest.fn().mockResolvedValue(undefined) } as any;
-  const noopSessionGateway = { findById: jest.fn(), findOpenByPhone: jest.fn(), create: jest.fn(), updateStatus: jest.fn() };
+  const referenceValidatorStub = {
+    assertReferences: jest.fn().mockResolvedValue(undefined),
+  } as any;
+  const noopSessionGateway = {
+    findById: jest.fn(),
+    findOpenByPhone: jest.fn(),
+    create: jest.fn(),
+    updateStatus: jest.fn(),
+  };
   const noopReviewScheduler = { schedule: jest.fn() };
-  const escalationService = new EscalationService(escalationRepo, referenceValidatorStub, noopSessionGateway as any, noopReviewScheduler);
+  const escalationService = new EscalationService(
+    escalationRepo,
+    referenceValidatorStub,
+    noopSessionGateway as any,
+    noopReviewScheduler,
+  );
 
   // Stubs
   const metaSenderStub = {
@@ -231,10 +242,10 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
   const situatorMockRepo = new SituatorMockRepository();
   const toolExecutorService = new ToolExecutorService(
     frequentVisitorService,
-    { create: jest.fn().mockResolvedValue({ id: 'prereg-1' }) } as any,  // visitorPreregistrationService
+    { create: jest.fn().mockResolvedValue({ id: 'prereg-1' }) } as any, // visitorPreregistrationService
     situatorMockRepo,
-    { findByResidentId: jest.fn().mockResolvedValue([]) } as any,  // deviceService
-    { create: jest.fn().mockResolvedValue({ id: 'occ-1' }) } as any,  // occurrenceService
+    { findByResidentId: jest.fn().mockResolvedValue([]) } as any, // deviceService
+    { create: jest.fn().mockResolvedValue({ id: 'occ-1' }) } as any, // occurrenceService
     redis,
   );
 
@@ -280,7 +291,16 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     metaSenderStub,
     messageDispatcherStub,
     queueStub,
-    repos: { residentRepo, condominiumRepo, rulesRepo, sessionRepo, messageRepo, tenantRepo, operatorRepo, apartmentRepo },
+    repos: {
+      residentRepo,
+      condominiumRepo,
+      rulesRepo,
+      sessionRepo,
+      messageRepo,
+      tenantRepo,
+      operatorRepo,
+      apartmentRepo,
+    },
   };
 }
 
@@ -303,13 +323,12 @@ afterEach(() => {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', () => {
-
   // ── PROD-SMOKE-01 ───────────────────────────────────────────────────────────
 
   it('[PROD-SMOKE-01] HTTP POST valid webhook → 200 + job enqueued + LLM called + dispatch invoked', async () => {
-
     const llm = new FakeLLMService(textThenStructured('Olá! Posso ajudar com o acesso.'));
-    const { controller, metaWebhookService, queueStub, messageDispatcherStub, repos } = buildServiceTree(llm);
+    const { controller, metaWebhookService, queueStub, messageDispatcherStub, repos } =
+      buildServiceTree(llm);
 
     const seed = await seedTwoTenants(repos);
     process.env.TENANT_ID = seed.tenantA.id;
@@ -344,7 +363,6 @@ describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', (
   // ── PROD-SMOKE-02 ───────────────────────────────────────────────────────────
 
   it('[PROD-SMOKE-02] tool_call registerAccess → ToolExecutor invoked + LLM called 3×', async () => {
-
     const finalText = 'Acesso de visitante registrado com sucesso!';
     const llm = new FakeLLMService(toolThenTextThenStructured(finalText));
     const { conversationService, repos, messageDispatcherStub } = buildServiceTree(llm);
@@ -376,8 +394,7 @@ describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', (
   // ── PROD-SMOKE-03 ───────────────────────────────────────────────────────────
 
   it('[PROD-SMOKE-03] LLM throws → fallback sendText called, no crash', async () => {
-
-    const throwingLLM = new FakeLLMService([]);  // empty queue → throws on first call
+    const throwingLLM = new FakeLLMService([]); // empty queue → throws on first call
     const { conversationService, repos, metaSenderStub } = buildServiceTree(throwingLLM);
 
     const seed = await seedTwoTenants(repos);
@@ -396,16 +413,12 @@ describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', (
     await expect(conversationService.processMessage(jobData)).resolves.not.toThrow();
 
     // Fallback message sent to user
-    expect(metaSenderStub.sendText).toHaveBeenCalledWith(
-      seed.residentA.phone,
-      FALLBACK_MESSAGE,
-    );
+    expect(metaSenderStub.sendText).toHaveBeenCalledWith(seed.residentA.phone, FALLBACK_MESSAGE);
   });
 
   // ── PROD-SMOKE-04 ───────────────────────────────────────────────────────────
 
   it('[PROD-SMOKE-04] no real network calls — fetch and generateContent are never invoked', async () => {
-
     const fetchSpy = jest.spyOn(global, 'fetch' as any).mockResolvedValue({} as any);
     const { GoogleGenAI } = require('@google/genai');
     const geminiInstance = new GoogleGenAI({} as any);
@@ -436,7 +449,6 @@ describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', (
   // ── PROD-EDGE-05 ────────────────────────────────────────────────────────────
 
   it('[PROD-EDGE-05] resident deleted between enqueue and process → worker aborts gracefully without crash', async () => {
-
     const llm = new FakeLLMService(textThenStructured('Nunca deve ser chamado'));
     const { conversationService, repos, metaSenderStub } = buildServiceTree(llm);
 
@@ -474,7 +486,6 @@ describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', (
   // ── PROD-EDGE-06 ────────────────────────────────────────────────────────────
 
   it('[PROD-EDGE-06] mutex lock already held → second job re-queued with delay, not double-processed', async () => {
-
     const llm = new FakeLLMService(textThenStructured('Resposta sob lock'));
     const { conversationService, repos, queueStub } = buildServiceTree(llm);
 

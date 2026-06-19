@@ -34,11 +34,12 @@ const mockResponse = () => {
 };
 
 describe('occurrenceAttachmentUpload', () => {
-
   afterEach(() => jest.clearAllMocks());
 
   it('LIMIT_FILE_SIZE → 413, does not call next', () => {
-    mockSingle.mockImplementation((_req, _res, cb) => cb(new (multer as any).MulterError('LIMIT_FILE_SIZE')));
+    mockSingle.mockImplementation((_req, _res, cb) =>
+      cb(new (multer as any).MulterError('LIMIT_FILE_SIZE')),
+    );
 
     const req: any = {};
     const res = mockResponse();

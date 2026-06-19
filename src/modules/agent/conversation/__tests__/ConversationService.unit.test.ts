@@ -19,13 +19,19 @@ jest.mock('../../../../lib/queues/ReviewQueue', () => ({
 }));
 
 function makeService(overrides: Record<string, any> = {}) {
-
   const mocks = {
     residentService: {
-      findByPhone: jest.fn().mockResolvedValue({ id: 'r1', name: 'Ana', apartmentId: 'apt-1', condominiumId: 'c1' }),
+      findByPhone: jest
+        .fn()
+        .mockResolvedValue({ id: 'r1', name: 'Ana', apartmentId: 'apt-1', condominiumId: 'c1' }),
     },
     condominiumService: {
-      findById: jest.fn().mockResolvedValue({ id: 'c1', name: 'Cond. Teste', personalityJson: null, situatorAccountId: null }),
+      findById: jest.fn().mockResolvedValue({
+        id: 'c1',
+        name: 'Cond. Teste',
+        personalityJson: null,
+        situatorAccountId: null,
+      }),
     },
     condominiumRulesService: {
       findByCondominiumId: jest.fn().mockRejectedValue(new Error('not configured')),
@@ -69,7 +75,18 @@ function makeService(overrides: Record<string, any> = {}) {
       findActiveByPhone: jest.fn().mockResolvedValue([]),
     },
     apartmentRepository: {
-      findById: jest.fn().mockResolvedValue({ id: 'apt-1', tenantId: 'tenant-test', condominiumId: 'c1', identifier: '101', block: null, floor: null, type: 'APARTMENT', active: true, createdAt: new Date(), updatedAt: new Date() }),
+      findById: jest.fn().mockResolvedValue({
+        id: 'apt-1',
+        tenantId: 'tenant-test',
+        condominiumId: 'c1',
+        identifier: '101',
+        block: null,
+        floor: null,
+        type: 'APARTMENT',
+        active: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }),
     },
     redis: {
       set: jest.fn().mockResolvedValue('OK'),
@@ -116,12 +133,14 @@ const baseJob = {
 };
 
 describe('ConversationService — Dispatch', () => {
-
-  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
-  afterAll(() => { delete process.env.TENANT_ID; });
+  beforeAll(() => {
+    process.env.TENANT_ID = 'tenant-test';
+  });
+  afterAll(() => {
+    delete process.env.TENANT_ID;
+  });
 
   it('[DISP-001] MessageSequence com múltiplas mensagens é despachada sem colapso', async () => {
-
     const splitJson = JSON.stringify({
       messages: [
         { text: 'Olá, Matheus! Vamos solicitar seu controle.' },
@@ -133,7 +152,8 @@ describe('ConversationService — Dispatch', () => {
 
     const { service, mocks } = makeService({
       llmService: {
-        chat: jest.fn()
+        chat: jest
+          .fn()
           .mockResolvedValueOnce({ stopReason: 'end_turn', text: 'preview', toolCalls: [] })
           .mockResolvedValue({ stopReason: 'end_turn', text: splitJson, toolCalls: [] }),
       },
@@ -149,18 +169,15 @@ describe('ConversationService — Dispatch', () => {
   });
 
   it('[DISP-002] MessageSequence normal com múltiplas mensagens é preservada intacta', async () => {
-
     const normalJson = JSON.stringify({
-      messages: [
-        { text: 'Olá, Matheus!' },
-        { text: 'Como posso ajudá-lo hoje?' },
-      ],
+      messages: [{ text: 'Olá, Matheus!' }, { text: 'Como posso ajudá-lo hoje?' }],
       awaitingConfirmation: false,
     });
 
     const { service, mocks } = makeService({
       llmService: {
-        chat: jest.fn()
+        chat: jest
+          .fn()
           .mockResolvedValueOnce({ stopReason: 'end_turn', text: 'hello', toolCalls: [] })
           .mockResolvedValue({ stopReason: 'end_turn', text: normalJson, toolCalls: [] }),
       },
@@ -176,18 +193,20 @@ describe('ConversationService — Dispatch', () => {
 });
 
 describe('ConversationService — Guards', () => {
-
-  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
-  afterAll(() => { delete process.env.TENANT_ID; });
+  beforeAll(() => {
+    process.env.TENANT_ID = 'tenant-test';
+  });
+  afterAll(() => {
+    delete process.env.TENANT_ID;
+  });
 
   it('[GUARD-IDEMPOTENT] replied:${wamid} já setado — não redespacha nem reenvia (GR-6)', async () => {
-
     const { service, mocks } = makeService({
       redis: {
-        set: jest.fn().mockResolvedValue('OK'),   // lock acquired
+        set: jest.fn().mockResolvedValue('OK'), // lock acquired
         get: jest.fn().mockResolvedValue(null),
         del: jest.fn().mockResolvedValue(1),
-        exists: jest.fn().mockResolvedValue(1),    // replied marker present
+        exists: jest.fn().mockResolvedValue(1), // replied marker present
         incr: jest.fn().mockResolvedValue(1),
         expire: jest.fn().mockResolvedValue(1),
       },
@@ -203,33 +222,33 @@ describe('ConversationService — Guards', () => {
   });
 
   it('[GUARD-REQUEUE] lock ocupado, abaixo do limite → reenfileira com delay (GR-7.4)', async () => {
-
     const { service, mocks } = makeService({
       redis: {
-        set: jest.fn().mockResolvedValue(null),   // lock NOT acquired
+        set: jest.fn().mockResolvedValue(null), // lock NOT acquired
         get: jest.fn().mockResolvedValue(null),
         del: jest.fn().mockResolvedValue(1),
         exists: jest.fn().mockResolvedValue(0),
-        incr: jest.fn().mockResolvedValue(1),      // first requeue
+        incr: jest.fn().mockResolvedValue(1), // first requeue
         expire: jest.fn().mockResolvedValue(1),
       },
     });
 
     await service.processMessage(baseJob as any);
 
-    expect(mocks.whatsAppQueue.add).toHaveBeenCalledWith('msg:wamid-1', expect.anything(), { delay: 1000 });
+    expect(mocks.whatsAppQueue.add).toHaveBeenCalledWith('msg:wamid-1', expect.anything(), {
+      delay: 1000,
+    });
     expect(mocks.metaSenderService.sendTextOrFallback).not.toHaveBeenCalled();
   });
 
   it('[GUARD-REQUEUE-CAP] lock ocupado, limite excedido → escala e não reenfileira (GR-7.4)', async () => {
-
     const { service, mocks } = makeService({
       redis: {
-        set: jest.fn().mockResolvedValue(null),    // lock NOT acquired
+        set: jest.fn().mockResolvedValue(null), // lock NOT acquired
         get: jest.fn().mockResolvedValue(null),
         del: jest.fn().mockResolvedValue(1),
         exists: jest.fn().mockResolvedValue(0),
-        incr: jest.fn().mockResolvedValue(11),     // over MAX_REQUEUE_ATTEMPTS (10)
+        incr: jest.fn().mockResolvedValue(11), // over MAX_REQUEUE_ATTEMPTS (10)
         expire: jest.fn().mockResolvedValue(1),
       },
     });
@@ -242,7 +261,6 @@ describe('ConversationService — Guards', () => {
   });
 
   it('[GUARD-01] sessão ESCALATED — retorna sem chamar llmService.chat', async () => {
-
     const { service, mocks } = makeService({
       sessionService: {
         findOpenByPhone: jest.fn().mockResolvedValue({ id: 's1', status: 'ESCALATED' }),
@@ -258,7 +276,6 @@ describe('ConversationService — Guards', () => {
   });
 
   it('[GUARD-02] wamid duplicado — messageService.create lança erro → retorna sem dispatch', async () => {
-
     const { service, mocks } = makeService({
       messageService: {
         create: jest.fn().mockRejectedValue(new Error('Message with this wamid already exists.')),
@@ -272,7 +289,6 @@ describe('ConversationService — Guards', () => {
   });
 
   it('[GUARD-03] keyword escalation — "quero falar com atendente" → escalationService.create chamado, sem review enqueue', async () => {
-
     const keywordJob = { ...baseJob, text: 'quero falar com atendente' };
     const { service, mocks } = makeService();
     (reviewQueue.add as jest.Mock).mockClear();
@@ -285,7 +301,6 @@ describe('ConversationService — Guards', () => {
   });
 
   it('[GUARD-04] redis.set chamado com lockKey, wamid, EX e NX antes do processamento', async () => {
-
     const { service, mocks } = makeService();
 
     await service.processMessage(baseJob as any);
@@ -294,7 +309,6 @@ describe('ConversationService — Guards', () => {
   });
 
   it('[GUARD-05] redis.del chamado no finally mesmo quando sessionService lança erro', async () => {
-
     const { service, mocks } = makeService({
       sessionService: {
         findOpenByPhone: jest.fn().mockRejectedValue(new Error('DB down')),
@@ -310,12 +324,15 @@ describe('ConversationService — Guards', () => {
 });
 
 describe('ConversationService — AWAITING_FOLLOWUP expiry (RF-1)', () => {
-
-  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
-  afterAll(() => { delete process.env.TENANT_ID; delete process.env.REVIEW_RESPONSE_WINDOW_HOURS; });
+  beforeAll(() => {
+    process.env.TENANT_ID = 'tenant-test';
+  });
+  afterAll(() => {
+    delete process.env.TENANT_ID;
+    delete process.env.REVIEW_RESPONSE_WINDOW_HOURS;
+  });
 
   it('[RF1-01] sessão AWAITING_FOLLOWUP fora da janela → fecha, limpa attempts, cria sessão nova e processa normal (sem "1 a 5")', async () => {
-
     const staleSession = {
       id: 's1',
       status: 'AWAITING_FOLLOWUP',
@@ -348,7 +365,6 @@ describe('ConversationService — AWAITING_FOLLOWUP expiry (RF-1)', () => {
   });
 
   it('[RF1-02] sessão AWAITING_FOLLOWUP dentro da janela → roteia para handleReviewResponse (pede "1 a 5"), não processa como nova', async () => {
-
     const freshSession = {
       id: 's1',
       status: 'AWAITING_FOLLOWUP',
@@ -376,13 +392,17 @@ describe('ConversationService — AWAITING_FOLLOWUP expiry (RF-1)', () => {
 });
 
 describe('ConversationService — silent-drop observability (RF-3)', () => {
-
-  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
-  afterAll(() => { delete process.env.TENANT_ID; });
-  beforeEach(() => { (logger.info as jest.Mock).mockClear(); });
+  beforeAll(() => {
+    process.env.TENANT_ID = 'tenant-test';
+  });
+  afterAll(() => {
+    delete process.env.TENANT_ID;
+  });
+  beforeEach(() => {
+    (logger.info as jest.Mock).mockClear();
+  });
 
   it('[RF3-01] sessão ESCALATED → loga drop distinto com reason/sessionId/phone mascarado', async () => {
-
     const { service, mocks } = makeService({
       sessionService: {
         findOpenByPhone: jest.fn().mockResolvedValue({ id: 's-esc', status: 'ESCALATED' }),
@@ -408,7 +428,6 @@ describe('ConversationService — silent-drop observability (RF-3)', () => {
 });
 
 describe('ConversationService — escalateFailedJob', () => {
-
   const failedJob = {
     tenantId: 'tenant-test',
     from: '5511999',
@@ -419,7 +438,6 @@ describe('ConversationService — escalateFailedJob', () => {
   };
 
   it('[EFJ-001] com sessão aberta → cria escalation e envia reassurance', async () => {
-
     const { service, mocks } = makeService();
 
     await service.escalateFailedJob(failedJob as any);
@@ -433,7 +451,6 @@ describe('ConversationService — escalateFailedJob', () => {
   });
 
   it('[EFJ-002] sem sessão aberta → não cria escalation, apenas envia reassurance', async () => {
-
     const { service, mocks } = makeService({
       sessionService: {
         findOpenByPhone: jest.fn().mockResolvedValue(null),
@@ -453,7 +470,6 @@ describe('ConversationService — escalateFailedJob', () => {
   });
 
   it('[EFJ-003] erro interno em findOpenByPhone → nunca lança e ainda envia reassurance', async () => {
-
     const { service, mocks } = makeService({
       sessionService: {
         findOpenByPhone: jest.fn().mockRejectedValue(new Error('DB down')),

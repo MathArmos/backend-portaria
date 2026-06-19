@@ -1,27 +1,21 @@
-import { ISituatorRepository } from "../interfaces/ISituatorRepository";
+import { ISituatorRepository } from '../interfaces/ISituatorRepository';
 import {
   RegisterAccessDTO,
   RegisterAccessResult,
   CreateSituatorPersonDTO,
   SituatorPersonResult,
-} from "../models/SituatorDTOs";
+} from '../models/SituatorDTOs';
 
 class SituatorMockRepository implements ISituatorRepository {
-
-  async registerAccess(
-    _tenantId: string,
-    _data: RegisterAccessDTO
-  ): Promise<RegisterAccessResult> {
-
+  async registerAccess(_tenantId: string, _data: RegisterAccessDTO): Promise<RegisterAccessResult> {
     return { situatorRef: crypto.randomUUID() };
   }
 
   async createPerson(
     _tenantId: string,
     _accountId: string,
-    _data: CreateSituatorPersonDTO
+    _data: CreateSituatorPersonDTO,
   ): Promise<SituatorPersonResult> {
-
     return { situatorPersonId: Date.now() };
   }
 
@@ -29,7 +23,7 @@ class SituatorMockRepository implements ISituatorRepository {
     _tenantId: string,
     _accountId: string,
     _situatorPersonId: number,
-    _data: Partial<CreateSituatorPersonDTO>
+    _data: Partial<CreateSituatorPersonDTO>,
   ): Promise<void> {
     // no-op: mock apenas simula sucesso
   }
@@ -37,7 +31,7 @@ class SituatorMockRepository implements ISituatorRepository {
   async deletePerson(
     _tenantId: string,
     _accountId: string,
-    _situatorPersonId: number
+    _situatorPersonId: number,
   ): Promise<void> {
     // no-op: mock apenas simula sucesso
   }
