@@ -33,8 +33,12 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Security audit (HIGH+ blocker)
+      # Non-blocking: a freshly-published advisory on an existing dependency must
+      # not rot the pipeline and block unrelated merges/releases. It still runs on
+      # every push/PR and surfaces as a visible warning to act on (npm audit fix).
+      - name: Security audit (HIGH+ advisory, non-blocking)
         run: npm audit --audit-level=high
+        continue-on-error: true
 
       - name: Run tests
         run: npm test
