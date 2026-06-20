@@ -1,80 +1,79 @@
-import { AccessRequest, AccessRequestStatus, CreateAccessRequestRepositoryDTO, Guest, UpdateAccessRequestDTO } from "../../models/AccessRequest";
-import { IAccessRequestRepository } from "../IAccessRequestRepository";
+import {
+  AccessRequest,
+  AccessRequestStatus,
+  CreateAccessRequestRepositoryDTO,
+  Guest,
+  UpdateAccessRequestDTO,
+} from '../../models/AccessRequest';
+import { IAccessRequestRepository } from '../IAccessRequestRepository';
 
 class InMemoryAccessRequestRepository implements IAccessRequestRepository {
+  public storage: AccessRequest[] = [];
 
-    public storage: AccessRequest[] = [];
+  async create(data: CreateAccessRequestRepositoryDTO): Promise<AccessRequest> {
+    const now = new Date();
+    const accessRequestId = crypto.randomUUID();
 
-    async create(data: CreateAccessRequestRepositoryDTO): Promise<AccessRequest> {
+    const guests: Guest[] = data.guests.map((g) => ({
+      id: crypto.randomUUID(),
+      accessRequestId,
+      name: g.name,
+      document: g.document,
+      createdAt: now,
+    }));
 
-        const now = new Date();
-        const accessRequestId = crypto.randomUUID();
+    const accessRequest: AccessRequest = {
+      id: accessRequestId,
+      tenantId: data.tenantId,
+      residentId: data.residentId,
+      condominiumId: data.condominiumId,
+      actionId: data.actionId,
+      type: data.type,
+      scheduledAt: data.scheduledAt,
+      scheduledEndAt: data.scheduledEndAt,
+      allowReentry: data.allowReentry,
+      status: data.status,
+      guests,
+      createdAt: now,
+      updatedAt: now,
+    };
 
-        const guests: Guest[] = data.guests.map((g) => ({
-            id: crypto.randomUUID(),
-            accessRequestId,
-            name: g.name,
-            document: g.document,
-            createdAt: now,
-        }));
+    this.storage.push(accessRequest);
 
-        const accessRequest: AccessRequest = {
-            id: accessRequestId,
-            tenantId: data.tenantId,
-            residentId: data.residentId,
-            condominiumId: data.condominiumId,
-            actionId: data.actionId,
-            type: data.type,
-            scheduledAt: data.scheduledAt,
-            scheduledEndAt: data.scheduledEndAt,
-            allowReentry: data.allowReentry,
-            status: data.status,
-            guests,
-            createdAt: now,
-            updatedAt: now,
-        };
+    return accessRequest;
+  }
 
-        this.storage.push(accessRequest);
+  async update(id: string, data: UpdateAccessRequestDTO): Promise<AccessRequest> {
+    const index = this.storage.findIndex((r) => r.id === id);
 
-        return accessRequest;
-    }
+    const updated: AccessRequest = {
+      ...this.storage[index],
+      ...data,
+      updatedAt: new Date(),
+    };
 
-    async update(id: string, data: UpdateAccessRequestDTO): Promise<AccessRequest> {
+    this.storage[index] = updated;
 
-        const index = this.storage.findIndex((r) => r.id === id);
+    return updated;
+  }
 
-        const updated: AccessRequest = {
-            ...this.storage[index],
-            ...data,
-            updatedAt: new Date(),
-        };
+  async findById(tenantId: string, id: string): Promise<AccessRequest | null> {
+    const accessRequest = this.storage.find((r) => r.tenantId === tenantId && r.id === id);
 
-        this.storage[index] = updated;
+    return accessRequest ?? null;
+  }
 
-        return updated;
-    }
+  async findByResidentId(tenantId: string, residentId: string): Promise<AccessRequest[]> {
+    return this.storage.filter((r) => r.tenantId === tenantId && r.residentId === residentId);
+  }
 
-    async findById(tenantId: string, id: string): Promise<AccessRequest | null> {
+  async findAll(tenantId: string): Promise<AccessRequest[]> {
+    return this.storage.filter((r) => r.tenantId === tenantId);
+  }
 
-        const accessRequest = this.storage.find((r) => r.tenantId === tenantId && r.id === id);
-
-        return accessRequest ?? null;
-    }
-
-    async findByResidentId(tenantId: string, residentId: string): Promise<AccessRequest[]> {
-
-        return this.storage.filter((r) => r.tenantId === tenantId && r.residentId === residentId);
-    }
-
-    async findAll(tenantId: string): Promise<AccessRequest[]> {
-
-        return this.storage.filter((r) => r.tenantId === tenantId);
-    }
-
-    async findByStatus(tenantId: string, status: AccessRequestStatus): Promise<AccessRequest[]> {
-
-        return this.storage.filter((r) => r.tenantId === tenantId && r.status === status);
-    }
+  async findByStatus(tenantId: string, status: AccessRequestStatus): Promise<AccessRequest[]> {
+    return this.storage.filter((r) => r.tenantId === tenantId && r.status === status);
+  }
 }
 
 export default InMemoryAccessRequestRepository;

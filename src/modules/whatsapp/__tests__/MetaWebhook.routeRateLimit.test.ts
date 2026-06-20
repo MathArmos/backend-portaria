@@ -12,9 +12,7 @@ import request from 'supertest';
 import { generalRateLimiter } from '../../../middlewares/generalRateLimiter';
 
 describe('POST /webhook — route-level rate limiting (TM-005)', () => {
-
   it('[ROUTE-RL-01] generalRateLimiter blocks 61st request within 1-minute window', async () => {
-
     const app = express();
     app.use(express.json());
 

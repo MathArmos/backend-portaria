@@ -36,7 +36,6 @@ interface SeedResult {
 }
 
 export async function seedTwoTenants(repos: SeedRepos): Promise<SeedResult> {
-
   const tenantA = await repos.tenantRepo.create({
     document: '11111111000111',
     name: 'Tenant Alpha',

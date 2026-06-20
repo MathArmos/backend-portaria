@@ -2,73 +2,64 @@ import { Tenant, CreateTenantDTO, UpdateTenantDTO } from '../../models/Tenant';
 import { ITenantRepository } from '../ITenantRepository';
 
 export class InMemoryTenantRepository implements ITenantRepository {
-    public storage: Tenant[] = [];
+  public storage: Tenant[] = [];
 
-    async create(data: CreateTenantDTO): Promise<Tenant> {
+  async create(data: CreateTenantDTO): Promise<Tenant> {
+    const tenant: Tenant = {
+      id: crypto.randomUUID(),
+      ...data,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
 
-        const tenant: Tenant = {
-            id: crypto.randomUUID(),
-            ...data,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-        };
+    this.storage.push(tenant);
 
-        this.storage.push(tenant);
+    return tenant;
+  }
 
-        return tenant;
-    }
+  async update(id: string, data: UpdateTenantDTO): Promise<Tenant> {
+    const index = this.storage.findIndex((item) => item.id === id);
 
-    async update(id: string, data: UpdateTenantDTO): Promise<Tenant> {
+    this.storage[index] = { ...this.storage[index], ...data, updatedAt: new Date() };
 
-        const index = this.storage.findIndex((item) => item.id === id);
+    return this.storage[index];
+  }
 
-        this.storage[index] = { ...this.storage[index], ...data, updatedAt: new Date() };
+  async delete(id: string): Promise<void> {
+    this.storage = this.storage.filter((item) => item.id !== id);
+  }
 
-        return this.storage[index];
-    }
+  async findById(id: string): Promise<Tenant | null> {
+    return this.storage.find((item) => item.id === id) ?? null;
+  }
 
-    async delete(id: string): Promise<void> {
+  async findByDocument(document: string): Promise<Tenant | null> {
+    return this.storage.find((item) => item.document === document) ?? null;
+  }
 
-        this.storage = this.storage.filter((item) => item.id !== id);
-    }
+  async findByEmail(email: string): Promise<Tenant | null> {
+    return this.storage.find((item) => item.email === email) ?? null;
+  }
 
-    async findById(id: string): Promise<Tenant | null> {
+  async findBySlug(slug: string): Promise<Tenant | null> {
+    return this.storage.find((item) => item.slug === slug) ?? null;
+  }
 
-        return this.storage.find((item) => item.id === id) ?? null;
-    }
+  async findAll(): Promise<Tenant[]> {
+    return this.storage;
+  }
 
-    async findByDocument(document: string): Promise<Tenant | null> {
+  async updatePasswordAndBumpToken(id: string, passwordHash: string): Promise<void> {
+    const index = this.storage.findIndex((item) => item.id === id);
 
-        return this.storage.find((item) => item.document === document) ?? null;
-    }
+    if (index === -1) return;
 
-    async findByEmail(email: string): Promise<Tenant | null> {
-
-        return this.storage.find((item) => item.email === email) ?? null;
-    }
-
-    async findBySlug(slug: string): Promise<Tenant | null> {
-
-        return this.storage.find((item) => item.slug === slug) ?? null;
-    }
-
-    async findAll(): Promise<Tenant[]> {
-
-        return this.storage;
-    }
-
-    async updatePasswordAndBumpToken(id: string, passwordHash: string): Promise<void> {
-
-        const index = this.storage.findIndex((item) => item.id === id);
-
-        if (index === -1) return;
-
-        const current = this.storage[index];
-        this.storage[index] = {
-            ...current,
-            passwordHash,
-            tokenVersion: (current.tokenVersion ?? 0) + 1,
-            updatedAt: new Date(),
-        };
-    }
+    const current = this.storage[index];
+    this.storage[index] = {
+      ...current,
+      passwordHash,
+      tokenVersion: (current.tokenVersion ?? 0) + 1,
+      updatedAt: new Date(),
+    };
+  }
 }

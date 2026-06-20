@@ -49,7 +49,9 @@ jest.mock('http', () => {
       cb?.();
       return fakeServer;
     }),
-    close: jest.fn().mockImplementation((cb?: () => void) => { cb?.(); }),
+    close: jest.fn().mockImplementation((cb?: () => void) => {
+      cb?.();
+    }),
   };
   return { ...real, createServer: jest.fn().mockReturnValue(fakeServer) };
 });

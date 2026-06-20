@@ -63,7 +63,6 @@ function makeSuccessResponse() {
 // ---------------------------------------------------------------------------
 
 describe('GeminiService — CircuitBreaker integration [PROD-CB-06]', () => {
-
   // Read the same default the CircuitBreaker constructor reads so the test is
   // not hard-coded to a magic number.
   const FAILURE_THRESHOLD = parseInt(process.env.CB_FAILURE_THRESHOLD ?? '3', 10);
@@ -75,7 +74,6 @@ describe('GeminiService — CircuitBreaker integration [PROD-CB-06]', () => {
   });
 
   it(`[PROD-CB-06] trips the circuit after ${FAILURE_THRESHOLD} consecutive failures and throws CircuitOpenError on the next call`, async () => {
-
     // Use a long cooldown so the breaker stays OPEN during the test.
     process.env.CB_COOLDOWN_MS = '60000';
 
@@ -100,7 +98,6 @@ describe('GeminiService — CircuitBreaker integration [PROD-CB-06]', () => {
   });
 
   it(`[PROD-CB-06] does not open the circuit when failures are below the threshold`, async () => {
-
     mockGenerateContent
       .mockRejectedValueOnce(new Error('transient'))
       .mockResolvedValue(makeSuccessResponse());
@@ -116,7 +113,6 @@ describe('GeminiService — CircuitBreaker integration [PROD-CB-06]', () => {
   });
 
   it(`[PROD-CB-06] propagates CircuitOpenError — never wraps or swallows it`, async () => {
-
     process.env.CB_COOLDOWN_MS = '60000';
 
     mockGenerateContent.mockRejectedValue(new Error('provider error'));

@@ -2,8 +2,14 @@ import CondominiumController from '../controllers/CondominiumController';
 import CondominiumRulesController from '../controllers/CondominiumRulesController';
 import CondominiumService from '../services/CondomiumService';
 import CondominiumRulesService from '../services/CondominiumRulesService';
-import { createCondominiumSchema, updateCondominiumSchema } from '../controllers/schemas/CondominiumSchema';
-import { createCondominiumRulesSchema, updateCondominiumRulesSchema } from '../controllers/schemas/CondominiumRulesSchema';
+import {
+  createCondominiumSchema,
+  updateCondominiumSchema,
+} from '../controllers/schemas/CondominiumSchema';
+import {
+  createCondominiumRulesSchema,
+  updateCondominiumRulesSchema,
+} from '../controllers/schemas/CondominiumRulesSchema';
 import { authenticate } from '../../../middlewares/authenticate';
 import { requireRole } from '../../../middlewares/requireRole';
 
@@ -21,25 +27,25 @@ jest.mock('../../../lib/config', () => ({ config: { jwtSecret: 'a'.repeat(32) } 
 const mockResponse = () => {
   const res: any = {};
   res.status = jest.fn().mockReturnValue(res);
-  res.json   = jest.fn().mockReturnValue(res);
-  res.send   = jest.fn().mockReturnValue(res);
+  res.json = jest.fn().mockReturnValue(res);
+  res.send = jest.fn().mockReturnValue(res);
   return res;
 };
 
 // ─── CondominiumController ────────────────────────────────────────────────────
 
 describe('CondominiumController — Security', () => {
-
-  let mockService: jest.Mocked<Pick<CondominiumService, 'findById' | 'update' | 'delete' | 'create'>>;
+  let mockService: jest.Mocked<
+    Pick<CondominiumService, 'findById' | 'update' | 'delete' | 'create'>
+  >;
   let controller: CondominiumController;
 
   beforeEach(() => {
-
     mockService = {
       findById: jest.fn(),
-      update:   jest.fn(),
-      delete:   jest.fn(),
-      create:   jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      create: jest.fn(),
     };
 
     controller = new CondominiumController(mockService as unknown as CondominiumService);
@@ -48,7 +54,6 @@ describe('CondominiumController — Security', () => {
   // --- 401 tests via authenticate middleware ---
 
   it('401 — GET /condominiums/:id sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -60,7 +65,6 @@ describe('CondominiumController — Security', () => {
   });
 
   it('401 — PUT /condominiums/:id sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -74,7 +78,6 @@ describe('CondominiumController — Security', () => {
   // --- 403 test via requireRole middleware (writes restricted to quality/tenant) ---
 
   it('403 — POST /condominiums com role operator → requireRole retorna 403', () => {
-
     const req: any = { role: 'operator' };
     const res = mockResponse();
     const next = jest.fn();
@@ -89,7 +92,6 @@ describe('CondominiumController — Security', () => {
   // --- IDOR tests via controller ---
 
   it('IDOR — GET /condominiums/:id retorna 404 para condominium de outro tenant', async () => {
-
     mockService.findById.mockRejectedValue(new Error('Condominium not found'));
 
     const req: any = { params: { id: 'some-condo-id' }, tenantId: 'tenant-B' };
@@ -102,10 +104,13 @@ describe('CondominiumController — Security', () => {
   });
 
   it('IDOR — PUT /condominiums/:id retorna 404 para condominium de outro tenant', async () => {
-
     mockService.update.mockRejectedValue(new Error('Condominium not found'));
 
-    const req: any = { params: { id: 'some-condo-id' }, tenantId: 'tenant-B', body: { name: 'New Name' } };
+    const req: any = {
+      params: { id: 'some-condo-id' },
+      tenantId: 'tenant-B',
+      body: { name: 'New Name' },
+    };
     const res = mockResponse();
 
     await controller.update(req, res);
@@ -115,7 +120,6 @@ describe('CondominiumController — Security', () => {
   });
 
   it('IDOR — DELETE /condominiums/:id retorna 404 para condominium de outro tenant', async () => {
-
     mockService.delete.mockRejectedValue(new Error('Condominium not found'));
 
     const req: any = { params: { id: 'some-condo-id' }, tenantId: 'tenant-B' };
@@ -130,7 +134,6 @@ describe('CondominiumController — Security', () => {
   // --- 400 validation tests via Yup schema (strict — unknown field rejected) ---
 
   it('400 — createCondominiumSchema rejeita campo desconhecido', async () => {
-
     await expect(
       createCondominiumSchema.validate(
         { name: 'Residencial Flores', unknownField: 'evil' },
@@ -140,7 +143,6 @@ describe('CondominiumController — Security', () => {
   });
 
   it('400 — updateCondominiumSchema rejeita campo desconhecido', async () => {
-
     await expect(
       updateCondominiumSchema.validate(
         { name: 'Residencial Flores', unknownField: 'evil' },
@@ -153,17 +155,17 @@ describe('CondominiumController — Security', () => {
 // ─── CondominiumRulesController ───────────────────────────────────────────────
 
 describe('CondominiumRulesController — Security', () => {
-
-  let mockService: jest.Mocked<Pick<CondominiumRulesService, 'findByCondominiumId' | 'update' | 'delete' | 'create'>>;
+  let mockService: jest.Mocked<
+    Pick<CondominiumRulesService, 'findByCondominiumId' | 'update' | 'delete' | 'create'>
+  >;
   let controller: CondominiumRulesController;
 
   beforeEach(() => {
-
     mockService = {
       findByCondominiumId: jest.fn(),
-      update:              jest.fn(),
-      delete:              jest.fn(),
-      create:              jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      create: jest.fn(),
     };
 
     controller = new CondominiumRulesController(mockService as unknown as CondominiumRulesService);
@@ -172,7 +174,6 @@ describe('CondominiumRulesController — Security', () => {
   // --- 401 test via authenticate middleware ---
 
   it('401 — GET /condominium-rules/:condominiumId sem Authorization header', () => {
-
     const req: any = { headers: {}, ip: '127.0.0.1' };
     const res = mockResponse();
     const next = jest.fn();
@@ -186,7 +187,6 @@ describe('CondominiumRulesController — Security', () => {
   // --- 403 test via requireRole middleware (writes restricted to quality/tenant) ---
 
   it('403 — POST /condominium-rules com role operator → requireRole retorna 403', () => {
-
     const req: any = { role: 'operator' };
     const res = mockResponse();
     const next = jest.fn();
@@ -201,7 +201,6 @@ describe('CondominiumRulesController — Security', () => {
   // --- IDOR tests via controller ---
 
   it('IDOR — GET /condominium-rules/:condominiumId retorna 404 para rules de outro tenant', async () => {
-
     mockService.findByCondominiumId.mockRejectedValue(new Error('Condominium rules not found'));
 
     const req: any = { params: { condominiumId: 'some-condo-id' }, tenantId: 'tenant-B' };
@@ -214,7 +213,6 @@ describe('CondominiumRulesController — Security', () => {
   });
 
   it('IDOR — PUT /condominium-rules/:condominiumId retorna 404 para rules de outro tenant', async () => {
-
     mockService.update.mockRejectedValue(new Error('Condominium rules not found'));
 
     const req: any = { params: { condominiumId: 'some-condo-id' }, tenantId: 'tenant-B', body: {} };
@@ -227,7 +225,6 @@ describe('CondominiumRulesController — Security', () => {
   });
 
   it('IDOR — DELETE /condominium-rules/:condominiumId retorna 404 para rules de outro tenant', async () => {
-
     mockService.delete.mockRejectedValue(new Error('Condominium rules not found'));
 
     const req: any = { params: { condominiumId: 'some-condo-id' }, tenantId: 'tenant-B' };
@@ -240,7 +237,6 @@ describe('CondominiumRulesController — Security', () => {
   });
 
   it('IDOR — POST /condominium-rules com condominiumId de outro tenant retorna 404', async () => {
-
     mockService.create.mockRejectedValue(new Error('Condominium not found'));
 
     const req: any = {
@@ -264,7 +260,6 @@ describe('CondominiumRulesController — Security', () => {
   // --- 400 validation tests via Yup schema (strict — unknown field rejected) ---
 
   it('400 — createCondominiumRulesSchema rejeita campo desconhecido', async () => {
-
     await expect(
       createCondominiumRulesSchema.validate(
         {
@@ -280,7 +275,6 @@ describe('CondominiumRulesController — Security', () => {
   });
 
   it('400 — updateCondominiumRulesSchema rejeita campo desconhecido', async () => {
-
     await expect(
       updateCondominiumRulesSchema.validate(
         { requiresVisitorDocument: false, unknownField: 'evil' },

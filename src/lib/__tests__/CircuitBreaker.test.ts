@@ -106,7 +106,9 @@ describe('CircuitBreaker', () => {
       await driveToOpen(breaker);
 
       // Circuit should be OPEN; immediate call rejected
-      await expect(breaker.fire(() => Promise.resolve('x'))).rejects.toBeInstanceOf(CircuitOpenError);
+      await expect(breaker.fire(() => Promise.resolve('x'))).rejects.toBeInstanceOf(
+        CircuitOpenError,
+      );
 
       // Advance time past cooldown
       jest.advanceTimersByTime(OPTIONS.cooldownMs);

@@ -9,7 +9,6 @@ const concurrency = parseInt(process.env.WHATSAPP_WORKER_CONCURRENCY ?? '10', 10
 const whatsAppWorker = new Worker<WhatsAppJobData>(
   WHATSAPP_QUEUE,
   async (job: Job<WhatsAppJobData>) => {
-
     await conversationService.processMessage(job.data);
   },
   { connection: redisConnection, concurrency, lockDuration: 120_000 },
@@ -18,7 +17,6 @@ const whatsAppWorker = new Worker<WhatsAppJobData>(
 logger.info({ concurrency }, '[WhatsAppWorker] Starting');
 
 whatsAppWorker.on('failed', async (job, err) => {
-
   logger.error({ jobId: job?.id, err: err.message }, '[WhatsAppWorker] Job failed');
   if (job?.data) {
     await conversationService.escalateFailedJob(job.data);

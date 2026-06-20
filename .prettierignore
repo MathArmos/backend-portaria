@@ -1,0 +1,8 @@
+dist/
+node_modules/
+coverage/
+prisma/migrations/
+*.md
+package-lock.json
+.claude/
+.agents/

@@ -17,6 +17,9 @@ import { CircuitBreaker } from '../../../../lib/CircuitBreaker';
 const MODEL = process.env.GEMINI_MODEL ?? 'gemini-2.5-flash';
 const LOCATION = process.env.GEMINI_LOCATION ?? 'southamerica-east1';
 const THINKING_BUDGET = parseInt(process.env.GEMINI_THINKING_BUDGET ?? '0', 10);
+// The @google/genai SDK applies no default request timeout; without one a hung
+// upstream would stall the worker indefinitely (GR-4.2).
+const TIMEOUT_MS = parseInt(process.env.GEMINI_TIMEOUT_MS ?? '15000', 10);
 
 class GeminiService implements ILLMService {
   private ai: GoogleGenAI;
@@ -132,10 +135,13 @@ class GeminiService implements ILLMService {
     const config: GenerateContentConfig = {
       systemInstruction: systemPrompt,
       thinkingConfig: { thinkingBudget: THINKING_BUDGET },
+      httpOptions: { timeout: TIMEOUT_MS },
     };
 
     if (tools?.length) {
-      const toolList: Tool[] = [{ functionDeclarations: tools.map((t) => this.toFunctionDeclaration(t)) }];
+      const toolList: Tool[] = [
+        { functionDeclarations: tools.map((t) => this.toFunctionDeclaration(t)) },
+      ];
       config.tools = toolList;
     }
 

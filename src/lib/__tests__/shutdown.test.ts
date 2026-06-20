@@ -56,13 +56,30 @@ describe('registerGracefulShutdown', () => {
     const calls: string[] = [];
 
     const server = makeServer();
-    (server.close as jest.Mock).mockImplementation((cb?: Function) => { calls.push('server'); cb?.(); });
+    (server.close as jest.Mock).mockImplementation((cb?: Function) => {
+      calls.push('server');
+      cb?.();
+    });
 
-    const c1: Closable = { close: jest.fn(async () => { calls.push('c1'); }) };
-    const c2: Closable = { close: jest.fn(async () => { calls.push('c2'); }) };
-    mockQuit.mockImplementation(async () => { calls.push('redis'); });
-    mockDisconnect.mockImplementation(async () => { calls.push('prisma'); });
-    exitSpy.mockImplementation((code?: number) => { calls.push(`exit:${code}`); });
+    const c1: Closable = {
+      close: jest.fn(async () => {
+        calls.push('c1');
+      }),
+    };
+    const c2: Closable = {
+      close: jest.fn(async () => {
+        calls.push('c2');
+      }),
+    };
+    mockQuit.mockImplementation(async () => {
+      calls.push('redis');
+    });
+    mockDisconnect.mockImplementation(async () => {
+      calls.push('prisma');
+    });
+    exitSpy.mockImplementation((code?: number) => {
+      calls.push(`exit:${code}`);
+    });
 
     registerGracefulShutdown({ httpServer: server, closables: [c1, c2] });
     await lastSIGTERM()();

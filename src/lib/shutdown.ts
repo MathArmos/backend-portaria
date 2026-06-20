@@ -20,6 +20,12 @@ export function _resetShutdownState(): void {
   _shuttingDown = false;
 }
 
+/** True once a graceful shutdown has begun. Used by the process guards so a
+ *  late error during shutdown does not force its own competing exit. */
+export function isShuttingDown(): boolean {
+  return _shuttingDown;
+}
+
 export function registerGracefulShutdown({
   httpServer,
   closables = [],

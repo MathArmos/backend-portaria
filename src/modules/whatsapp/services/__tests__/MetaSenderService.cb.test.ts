@@ -41,7 +41,6 @@ import MetaSenderService from '../MetaSenderService';
 
 /** Build a minimal Response-like object that globalThis.fetch can return. */
 function makeResponse(ok: boolean, status = 500): Response {
-
   return {
     ok,
     status,
@@ -66,12 +65,10 @@ const FAILURE_THRESHOLD = 3;
 // ---------------------------------------------------------------------------
 
 describe('MetaSenderService — circuit breaker [PROD-CB-06]', () => {
-
   let service: MetaSenderService;
   let fetchSpy: jest.SpyInstance;
 
   beforeAll(() => {
-
     // Env vars required by sendText guard.
     process.env.META_PHONE_NUMBER_ID = 'test-phone-id';
     process.env.META_ACCESS_TOKEN = 'test-access-token';
@@ -87,13 +84,11 @@ describe('MetaSenderService — circuit breaker [PROD-CB-06]', () => {
   });
 
   afterAll(() => {
-
     jest.clearAllTimers();
     jest.useRealTimers();
   });
 
   beforeEach(() => {
-
     // Each test gets a fresh service instance so the breaker starts CLOSED.
     service = new MetaSenderService();
 
@@ -103,7 +98,6 @@ describe('MetaSenderService — circuit breaker [PROD-CB-06]', () => {
   });
 
   afterEach(() => {
-
     fetchSpy.mockRestore();
   });
 
@@ -114,7 +108,6 @@ describe('MetaSenderService — circuit breaker [PROD-CB-06]', () => {
   // -------------------------------------------------------------------------
 
   async function callSendText(phone: string, text: string): Promise<void> {
-
     const promise = service.sendText(phone, text);
 
     // Advance all pending fake timers (the sleep() calls inside fetchWithRetry)
@@ -127,10 +120,8 @@ describe('MetaSenderService — circuit breaker [PROD-CB-06]', () => {
   // -------------------------------------------------------------------------
 
   it('[PROD-CB-06] breaker trips after failureThreshold failures and next call does not reach fetch', async () => {
-
     // Trip the breaker.
     for (let i = 0; i < FAILURE_THRESHOLD; i++) {
-
       await callSendText('5511999', 'hello');
     }
 
@@ -146,10 +137,8 @@ describe('MetaSenderService — circuit breaker [PROD-CB-06]', () => {
   // -------------------------------------------------------------------------
 
   it('[PROD-CB-06] fetch call count grows only during CLOSED state, not after breaker opens', async () => {
-
     // Trip breaker.
     for (let i = 0; i < FAILURE_THRESHOLD; i++) {
-
       await callSendText('5511999', 'world');
     }
 
@@ -165,10 +154,8 @@ describe('MetaSenderService — circuit breaker [PROD-CB-06]', () => {
   // -------------------------------------------------------------------------
 
   it('[PROD-CB-06] CircuitOpenError is swallowed — sendText resolves void after breaker opens', async () => {
-
     // Trip breaker.
     for (let i = 0; i < FAILURE_THRESHOLD; i++) {
-
       await callSendText('5511999', 'trip');
     }
 
@@ -182,12 +169,10 @@ describe('MetaSenderService — circuit breaker [PROD-CB-06]', () => {
   // -------------------------------------------------------------------------
 
   it('[PROD-CB-06] fetch IS called during CLOSED phase (sanity: breaker does not short-circuit early)', async () => {
-
     // Fewer calls than threshold — breaker stays CLOSED, fetch must be called.
     const callsBelowThreshold = FAILURE_THRESHOLD - 1;
 
     for (let i = 0; i < callsBelowThreshold; i++) {
-
       await callSendText('5511999', 'pre-trip');
     }
 

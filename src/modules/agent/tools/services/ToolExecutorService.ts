@@ -39,13 +39,11 @@ const PII_FIELDS = new Set([
 ]);
 
 export function sanitizeToolResult(value: unknown): unknown {
-
   if (Array.isArray(value)) {
     return value.map(sanitizeToolResult);
   }
 
   if (value !== null && typeof value === 'object') {
-
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .filter(([key]) => !PII_FIELDS.has(key))
@@ -67,7 +65,6 @@ const VISITOR_PREREG_TYPE_MAP: Record<string, 'VISITOR' | 'SERVICE_PROVIDER'> = 
 };
 
 class ToolExecutorService {
-
   constructor(
     private frequentVisitorService: FrequentVisitorService,
     private visitorPreregistrationService: IVisitorPreregistrationGateway,
@@ -78,7 +75,6 @@ class ToolExecutorService {
   ) {}
 
   async execute(toolCall: LLMToolCall, context: ToolExecutionContext): Promise<ToolResult> {
-
     if (toolCall.name === 'preregisterVisitor') {
       return this.preregisterVisitor(toolCall.input, context);
     }
@@ -121,7 +117,6 @@ class ToolExecutorService {
     input: Record<string, unknown>,
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
-
     const { visitorType, visitorName, document, phone } = input;
 
     if (typeof visitorType !== 'string' || typeof visitorName !== 'string') {
@@ -136,10 +131,14 @@ class ToolExecutorService {
     }
 
     if (visitorName.trim().length === 0 || visitorName.length > 120) {
-      return { success: false, error: 'Invalid visitorName: must be a non-empty string up to 120 characters.' };
+      return {
+        success: false,
+        error: 'Invalid visitorName: must be a non-empty string up to 120 characters.',
+      };
     }
 
-    const docValue = typeof document === 'string' && document.trim().length > 0 ? document.trim() : null;
+    const docValue =
+      typeof document === 'string' && document.trim().length > 0 ? document.trim() : null;
     const phoneValue = typeof phone === 'string' && phone.trim().length > 0 ? phone.trim() : null;
 
     const { tenantId, condominiumId, residentId } = context;
@@ -149,7 +148,6 @@ class ToolExecutorService {
     let situatorPersonId: number;
 
     try {
-
       const result = await this.situatorRepository.createPerson(tenantId, accountId, {
         name: visitorName.trim(),
         personType,
@@ -162,8 +160,10 @@ class ToolExecutorService {
 
       situatorPersonId = result.situatorPersonId;
     } catch (err: unknown) {
-
-      return { success: false, error: 'Serviço temporariamente indisponível. Tente novamente em instantes.' };
+      return {
+        success: false,
+        error: 'Serviço temporariamente indisponível. Tente novamente em instantes.',
+      };
     }
 
     const preregistration = await this.visitorPreregistrationService.create({
@@ -189,16 +189,16 @@ class ToolExecutorService {
 
   // TM-003: apartmentId is no longer accepted from LLM input.
   // Device lookup is scoped to the authenticated resident via context.residentId.
-  private async queryResidentDevice(
-    context: ToolExecutionContext,
-  ): Promise<ToolResult> {
-
+  private async queryResidentDevice(context: ToolExecutionContext): Promise<ToolResult> {
     const { tenantId, residentId } = context;
 
     const devices = await this.deviceService.findByResidentId(residentId, tenantId);
 
     const apartmentData = context.apartment
-      ? { identifier: context.apartment.identifier, ...(context.apartment.block ? { block: context.apartment.block } : {}) }
+      ? {
+          identifier: context.apartment.identifier,
+          ...(context.apartment.block ? { block: context.apartment.block } : {}),
+        }
       : undefined;
 
     if (devices.length === 0) {
@@ -216,7 +216,6 @@ class ToolExecutorService {
     let shouldEscalate = false;
 
     for (const device of devices) {
-
       const label = `${device.type} (serial: ${device.serial})`;
 
       if (device.status === 'ACTIVE') {
@@ -260,10 +259,14 @@ class ToolExecutorService {
     input: Record<string, unknown>,
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
-
     const REQUIRED = [
-      'beneficiaryName', 'hasExistingDevice', 'blockExisting',
-      'vehicleModel', 'vehicleBrand', 'vehiclePlate', 'vehicleColor',
+      'beneficiaryName',
+      'hasExistingDevice',
+      'blockExisting',
+      'vehicleModel',
+      'vehicleBrand',
+      'vehiclePlate',
+      'vehicleColor',
     ] as const;
 
     const key = `collection:control:${context.sessionId}`;
@@ -274,7 +277,6 @@ class ToolExecutorService {
     const merged: Record<string, unknown> = { ...existing };
 
     for (const field of REQUIRED) {
-
       if (input[field] !== undefined) {
         merged[field] = input[field];
       }
@@ -289,7 +291,6 @@ class ToolExecutorService {
     const missing = REQUIRED.filter((f) => merged[f] === undefined);
 
     if (missing.length > 0) {
-
       return {
         success: true,
         data: { complete: false, missing, collected: Object.keys(merged) },
@@ -307,35 +308,72 @@ class ToolExecutorService {
     } = merged;
 
     // V1 — typeof + maxLength
-    if (typeof beneficiaryName !== 'string' || beneficiaryName.trim().length === 0 || beneficiaryName.length > 100) {
-      return { success: false, error: 'Invalid beneficiaryName: must be a non-empty string up to 100 characters.' };
+    if (
+      typeof beneficiaryName !== 'string' ||
+      beneficiaryName.trim().length === 0 ||
+      beneficiaryName.length > 100
+    ) {
+      return {
+        success: false,
+        error: 'Invalid beneficiaryName: must be a non-empty string up to 100 characters.',
+      };
     }
 
-    if (typeof vehicleModel !== 'string' || vehicleModel.trim().length === 0 || vehicleModel.length > 60) {
-      return { success: false, error: 'Invalid vehicleModel: must be a non-empty string up to 60 characters.' };
+    if (
+      typeof vehicleModel !== 'string' ||
+      vehicleModel.trim().length === 0 ||
+      vehicleModel.length > 60
+    ) {
+      return {
+        success: false,
+        error: 'Invalid vehicleModel: must be a non-empty string up to 60 characters.',
+      };
     }
 
-    if (typeof vehicleBrand !== 'string' || vehicleBrand.trim().length === 0 || vehicleBrand.length > 60) {
-      return { success: false, error: 'Invalid vehicleBrand: must be a non-empty string up to 60 characters.' };
+    if (
+      typeof vehicleBrand !== 'string' ||
+      vehicleBrand.trim().length === 0 ||
+      vehicleBrand.length > 60
+    ) {
+      return {
+        success: false,
+        error: 'Invalid vehicleBrand: must be a non-empty string up to 60 characters.',
+      };
     }
 
-    if (typeof vehicleColor !== 'string' || vehicleColor.trim().length === 0 || vehicleColor.length > 30) {
-      return { success: false, error: 'Invalid vehicleColor: must be a non-empty string up to 30 characters.' };
+    if (
+      typeof vehicleColor !== 'string' ||
+      vehicleColor.trim().length === 0 ||
+      vehicleColor.length > 30
+    ) {
+      return {
+        success: false,
+        error: 'Invalid vehicleColor: must be a non-empty string up to 30 characters.',
+      };
     }
 
     if (typeof hasExistingDevice !== 'boolean' || typeof blockExisting !== 'boolean') {
-      return { success: false, error: 'Missing or invalid required parameters for openControlRequest.' };
+      return {
+        success: false,
+        error: 'Missing or invalid required parameters for openControlRequest.',
+      };
     }
 
     // V2 — vehiclePlate format (old ABC-1234 or Mercosul ABC1D23)
     if (typeof vehiclePlate !== 'string' || vehiclePlate.length > 10) {
-      return { success: false, error: 'Invalid vehiclePlate: must be a string up to 10 characters.' };
+      return {
+        success: false,
+        error: 'Invalid vehiclePlate: must be a string up to 10 characters.',
+      };
     }
 
     const PLATE_REGEX = /^[A-Z]{3}-?\d{4}$|^[A-Z]{3}\d[A-Z\d]\d{2}$/i;
 
     if (!PLATE_REGEX.test(vehiclePlate.trim())) {
-      return { success: false, error: 'Invalid vehiclePlate: must match Brazilian plate format (ABC-1234 or ABC1D23).' };
+      return {
+        success: false,
+        error: 'Invalid vehiclePlate: must match Brazilian plate format (ABC-1234 or ABC1D23).',
+      };
     }
 
     // V3 — blockExisting invariant: cannot block a device that doesn't exist
@@ -343,7 +381,11 @@ class ToolExecutorService {
 
     const { tenantId, condominiumId, residentId } = context;
 
-    const existingControl = await this.occurrenceService.findOpenByResident(residentId, 'SOLICITACAO_CONTROLE', tenantId);
+    const existingControl = await this.occurrenceService.findOpenByResident(
+      residentId,
+      'SOLICITACAO_CONTROLE',
+      tenantId,
+    );
 
     if (existingControl) {
       await this.redis.del(key);
@@ -362,7 +404,15 @@ class ToolExecutorService {
       condominiumId,
       residentId,
       type: 'SOLICITACAO_CONTROLE',
-      metadata: { beneficiaryName, hasExistingDevice, blockExisting: safeBlockExisting, vehicleModel, vehicleBrand, vehiclePlate: vehiclePlate.trim().toUpperCase(), vehicleColor },
+      metadata: {
+        beneficiaryName,
+        hasExistingDevice,
+        blockExisting: safeBlockExisting,
+        vehicleModel,
+        vehicleBrand,
+        vehiclePlate: vehiclePlate.trim().toUpperCase(),
+        vehicleColor,
+      },
       createdBy: 'AGENT',
     });
 
@@ -382,7 +432,6 @@ class ToolExecutorService {
     input: Record<string, unknown>,
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
-
     const REQUIRED = ['beneficiaryName', 'hasExistingTag', 'blockExisting'] as const;
 
     const key = `collection:tag:${context.sessionId}`;
@@ -393,7 +442,6 @@ class ToolExecutorService {
     const merged: Record<string, unknown> = { ...existing };
 
     for (const field of REQUIRED) {
-
       if (input[field] !== undefined) {
         merged[field] = input[field];
       }
@@ -408,7 +456,6 @@ class ToolExecutorService {
     const missing = REQUIRED.filter((f) => merged[f] === undefined);
 
     if (missing.length > 0) {
-
       return {
         success: true,
         data: { complete: false, missing, collected: Object.keys(merged) },
@@ -418,12 +465,22 @@ class ToolExecutorService {
     const { beneficiaryName, hasExistingTag, blockExisting } = merged;
 
     // V1 — typeof + maxLength
-    if (typeof beneficiaryName !== 'string' || beneficiaryName.trim().length === 0 || beneficiaryName.length > 100) {
-      return { success: false, error: 'Invalid beneficiaryName: must be a non-empty string up to 100 characters.' };
+    if (
+      typeof beneficiaryName !== 'string' ||
+      beneficiaryName.trim().length === 0 ||
+      beneficiaryName.length > 100
+    ) {
+      return {
+        success: false,
+        error: 'Invalid beneficiaryName: must be a non-empty string up to 100 characters.',
+      };
     }
 
     if (typeof hasExistingTag !== 'boolean' || typeof blockExisting !== 'boolean') {
-      return { success: false, error: 'Missing or invalid required parameters for openPedestrianTagRequest.' };
+      return {
+        success: false,
+        error: 'Missing or invalid required parameters for openPedestrianTagRequest.',
+      };
     }
 
     // V3 — blockExisting invariant
@@ -431,7 +488,11 @@ class ToolExecutorService {
 
     const { tenantId, condominiumId, residentId } = context;
 
-    const existingTag = await this.occurrenceService.findOpenByResident(residentId, 'SOLICITACAO_TAG_PEDESTRE', tenantId);
+    const existingTag = await this.occurrenceService.findOpenByResident(
+      residentId,
+      'SOLICITACAO_TAG_PEDESTRE',
+      tenantId,
+    );
 
     if (existingTag) {
       await this.redis.del(key);
@@ -466,15 +527,14 @@ class ToolExecutorService {
     };
   }
 
-  private async queryPendingRequests(
-    context: ToolExecutionContext,
-  ): Promise<ToolResult> {
-
+  private async queryPendingRequests(context: ToolExecutionContext): Promise<ToolResult> {
     const { tenantId, residentId } = context;
 
     const allOccurrences = await this.occurrenceService.findByResidentId(residentId, tenantId);
 
-    const openOccurrences = allOccurrences.filter((o) => o.status === 'OPEN' || o.status === 'IN_PROGRESS');
+    const openOccurrences = allOccurrences.filter(
+      (o) => o.status === 'OPEN' || o.status === 'IN_PROGRESS',
+    );
 
     return {
       success: true,
@@ -482,10 +542,7 @@ class ToolExecutorService {
     };
   }
 
-  private async queryFrequentVisitors(
-    context: ToolExecutionContext,
-  ): Promise<ToolResult> {
-
+  private async queryFrequentVisitors(context: ToolExecutionContext): Promise<ToolResult> {
     const { tenantId, residentId } = context;
 
     const visitors = await this.frequentVisitorService.findByResidentId(residentId, tenantId);
@@ -497,7 +554,6 @@ class ToolExecutorService {
   }
 
   private async initiateControlRequest(context: ToolExecutionContext): Promise<ToolResult> {
-
     const key = `collection:control:${context.sessionId}`;
     const ttl = parseInt(process.env.COLLECTION_TTL_SECONDS ?? '14400', 10);
 
@@ -507,7 +563,6 @@ class ToolExecutorService {
   }
 
   private async initiatePedestrianTagRequest(context: ToolExecutionContext): Promise<ToolResult> {
-
     const key = `collection:tag:${context.sessionId}`;
     const ttl = parseInt(process.env.COLLECTION_TTL_SECONDS ?? '14400', 10);
 
@@ -520,7 +575,6 @@ class ToolExecutorService {
     range: { start: string; end: string } | null,
     label: string,
   ): string | null {
-
     if (!range) {
       return null;
     }

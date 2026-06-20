@@ -11,7 +11,6 @@ import { makeSituatorRepository } from '../factories/SituatorFactory';
 import SituatorMockRepository from '../repositories/SituatorMockRepository';
 
 describe('SituatorFactory — SITUATOR_USE_MOCK production guard (TM-005)', () => {
-
   const originalNodeEnv = process.env.NODE_ENV;
   const originalUseMock = process.env.SITUATOR_USE_MOCK;
 
@@ -26,7 +25,6 @@ describe('SituatorFactory — SITUATOR_USE_MOCK production guard (TM-005)', () =
   });
 
   it('[MOCK-GUARD-01] NODE_ENV=production + SITUATOR_USE_MOCK=true → throws', () => {
-
     process.env.NODE_ENV = 'production';
     process.env.SITUATOR_USE_MOCK = 'true';
 
@@ -36,7 +34,6 @@ describe('SituatorFactory — SITUATOR_USE_MOCK production guard (TM-005)', () =
   });
 
   it('[MOCK-GUARD-02] NODE_ENV=development + SITUATOR_USE_MOCK=true → returns mock (dev convenience preserved)', () => {
-
     process.env.NODE_ENV = 'development';
     process.env.SITUATOR_USE_MOCK = 'true';
 
@@ -44,7 +41,6 @@ describe('SituatorFactory — SITUATOR_USE_MOCK production guard (TM-005)', () =
   });
 
   it('[MOCK-GUARD-03] NODE_ENV=test → always returns mock regardless of flag (test isolation preserved)', () => {
-
     process.env.NODE_ENV = 'test';
     delete process.env.SITUATOR_USE_MOCK;
 

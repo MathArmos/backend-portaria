@@ -9,46 +9,44 @@
 //
 // Defaults: from = 554490000001 (Matheus Ramos / Residencial Exemplo seed resident).
 
-require("dotenv/config");
-const crypto = require("crypto");
+require('dotenv/config');
+const crypto = require('crypto');
 
-const FROM = process.argv[2] || "554490000001";
-const TEXT =
-  process.argv[3] ||
-  "Olá, quero registrar uma visita do João Silva para amanhã às 15h";
-const URL = process.env.SMOKE_WEBHOOK_URL || "http://localhost:3000/webhook";
+const FROM = process.argv[2] || '554490000001';
+const TEXT = process.argv[3] || 'Olá, quero registrar uma visita do João Silva para amanhã às 15h';
+const URL = process.env.SMOKE_WEBHOOK_URL || 'http://localhost:3000/webhook';
 
 const secret = process.env.META_APP_SECRET;
 if (!secret) {
-  console.error("META_APP_SECRET não está no .env — impossível assinar.");
+  console.error('META_APP_SECRET não está no .env — impossível assinar.');
   process.exit(1);
 }
 
 const payload = {
-  object: "whatsapp_business_account",
+  object: 'whatsapp_business_account',
   entry: [
     {
-      id: "0",
+      id: '0',
       changes: [
         {
           value: {
-            messaging_product: "whatsapp",
+            messaging_product: 'whatsapp',
             metadata: {
-              display_phone_number: "15550000000",
-              phone_number_id: "000000000000000",
+              display_phone_number: '15550000000',
+              phone_number_id: '000000000000000',
             },
-            contacts: [{ profile: { name: "Matheus" }, wa_id: FROM }],
+            contacts: [{ profile: { name: 'Matheus' }, wa_id: FROM }],
             messages: [
               {
                 from: FROM,
-                id: "wamid.smoke" + Date.now(),
+                id: 'wamid.smoke' + Date.now(),
                 timestamp: String(Math.floor(Date.now() / 1000)),
                 text: { body: TEXT },
-                type: "text",
+                type: 'text',
               },
             ],
           },
-          field: "messages",
+          field: 'messages',
         },
       ],
     },
@@ -57,31 +55,30 @@ const payload = {
 
 // Serialize ONCE; sign and send these exact bytes.
 const raw = JSON.stringify(payload);
-const signature =
-  "sha256=" + crypto.createHmac("sha256", secret).update(raw).digest("hex");
+const signature = 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex');
 
 (async () => {
   console.log(`POST ${URL}  from=${FROM}`);
   console.log(`text: ${TEXT}`);
   try {
     const res = await fetch(URL, {
-      method: "POST",
+      method: 'POST',
       headers: {
-        "Content-Type": "application/json",
-        "x-hub-signature-256": signature,
+        'Content-Type': 'application/json',
+        'x-hub-signature-256': signature,
       },
       body: raw,
     });
     const body = await res.text();
     console.log(`HTTP ${res.status} ${res.statusText}`);
-    console.log(`response body: ${body || "(vazio)"}`);
+    console.log(`response body: ${body || '(vazio)'}`);
     if (res.status === 200) {
       console.log(
-        "\nOK — mensagem aceita e enfileirada. Veja o log do WORKER por '[Gemini] chat completed'."
+        "\nOK — mensagem aceita e enfileirada. Veja o log do WORKER por '[Gemini] chat completed'.",
       );
     }
   } catch (err) {
-    console.error("Falha no POST (a API está rodando em :3000?):", err.message);
+    console.error('Falha no POST (a API está rodando em :3000?):', err.message);
     process.exit(1);
   }
 })();

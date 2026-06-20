@@ -15,9 +15,16 @@ export interface IOccurrenceRepository {
   findByResidentId(residentId: string, tenantId: string): Promise<Occurrence[]>;
   findByCondominiumId(condominiumId: string, tenantId: string): Promise<Occurrence[]>;
   findByType(type: OccurrenceType, tenantId: string): Promise<Occurrence[]>;
-  findOpenByResident(residentId: string, type: OccurrenceType, tenantId: string): Promise<Occurrence | null>;
+  findOpenByResident(
+    residentId: string,
+    type: OccurrenceType,
+    tenantId: string,
+  ): Promise<Occurrence | null>;
   update(id: string, tenantId: string, data: UpdateOccurrenceDTO): Promise<Occurrence>;
   createAttachment(data: CreateAttachmentDTO): Promise<OccurrenceAttachment>;
   findAttachmentsByOccurrenceId(occurrenceId: string): Promise<OccurrenceAttachment[]>;
-  groupByStatus(tenantId: string, statuses: OccurrenceStatus[]): Promise<Array<{ status: OccurrenceStatus; count: number }>>;
+  groupByStatus(
+    tenantId: string,
+    statuses: OccurrenceStatus[],
+  ): Promise<Array<{ status: OccurrenceStatus; count: number }>>;
 }

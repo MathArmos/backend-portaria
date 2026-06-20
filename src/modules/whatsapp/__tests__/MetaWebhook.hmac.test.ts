@@ -63,7 +63,6 @@ const VALID_PAYLOAD = {
 // ---------------------------------------------------------------------------
 
 describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-EDGE-03)', () => {
-
   let app: Express;
   let queueStub: { add: jest.Mock };
   let service: MetaWebhookService;
@@ -78,7 +77,7 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
     // MetaSenderService is only used for rate-limit notifications; stub it out
     const metaSenderStub = {
       sendText: jest.fn().mockResolvedValue(undefined),
-      sendTemplate: jest.fn().mockResolvedValue(undefined),
+      sendTemplate: jest.fn().mockResolvedValue(true),
     } as any;
 
     queueStub = { add: jest.fn().mockResolvedValue(undefined) };
@@ -120,7 +119,10 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
     const res = await request(app)
       .post('/webhook')
       .set('Content-Type', 'application/json')
-      .set('x-hub-signature-256', 'sha256=deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef')
+      .set(
+        'x-hub-signature-256',
+        'sha256=deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+      )
       .send(body);
 
     expect(res.status).toBe(401);

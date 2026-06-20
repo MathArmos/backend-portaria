@@ -3,65 +3,55 @@ import { ISyndicRepository } from '../repositories/ISyndicRepository';
 import { TenantReferenceValidator } from '../../../shared/validation/TenantReferenceValidator';
 
 class SyndicService {
+  constructor(
+    private repository: ISyndicRepository,
+    private referenceValidator: TenantReferenceValidator,
+  ) {}
 
-    constructor(
-        private repository: ISyndicRepository,
-        private referenceValidator: TenantReferenceValidator,
-    ) {}
+  async create(data: CreateSyndicDTO): Promise<Syndic> {
+    await this.referenceValidator.assertReferences(
+      { condominiumId: data.condominiumId, residentId: data.residentId },
+      data.tenantId,
+    );
 
-    async create(data: CreateSyndicDTO): Promise<Syndic> {
+    return this.repository.create(data);
+  }
 
-        await this.referenceValidator.assertReferences(
-            { condominiumId: data.condominiumId, residentId: data.residentId },
-            data.tenantId,
-        );
+  async findById(id: string, tenantId: string): Promise<Syndic> {
+    const syndic = await this.repository.findById(id, tenantId);
 
-        return this.repository.create(data);
+    if (!syndic) {
+      throw new Error('Syndic not found');
     }
 
-    async findById(id: string, tenantId: string): Promise<Syndic> {
+    return syndic;
+  }
 
-        const syndic = await this.repository.findById(id, tenantId);
+  async findAll(tenantId: string): Promise<Syndic[]> {
+    return this.repository.findAll(tenantId);
+  }
 
-        if (!syndic) {
-            throw new Error('Syndic not found');
-        }
+  async findActiveByPhone(phoneNumber: string, tenantId: string): Promise<Syndic[]> {
+    const syndics = await this.repository.findByPhone(phoneNumber, tenantId);
 
-        return syndic;
-    }
+    const now = new Date();
 
-    async findAll(tenantId: string): Promise<Syndic[]> {
+    return syndics.filter((s) => s.mandateEnd === null || s.mandateEnd > now);
+  }
 
-        return this.repository.findAll(tenantId);
-    }
+  async update(id: string, tenantId: string, data: UpdateSyndicDTO): Promise<Syndic> {
+    await this.findById(id, tenantId);
 
-    async findActiveByPhone(phoneNumber: string, tenantId: string): Promise<Syndic[]> {
+    await this.referenceValidator.assertReferences({ residentId: data.residentId }, tenantId);
 
-        const syndics = await this.repository.findByPhone(phoneNumber, tenantId);
+    return this.repository.update(id, data);
+  }
 
-        const now = new Date();
+  async delete(id: string, tenantId: string): Promise<void> {
+    await this.findById(id, tenantId);
 
-        return syndics.filter((s) => s.mandateEnd === null || s.mandateEnd > now);
-    }
-
-    async update(id: string, tenantId: string, data: UpdateSyndicDTO): Promise<Syndic> {
-
-        await this.findById(id, tenantId);
-
-        await this.referenceValidator.assertReferences(
-            { residentId: data.residentId },
-            tenantId,
-        );
-
-        return this.repository.update(id, data);
-    }
-
-    async delete(id: string, tenantId: string): Promise<void> {
-
-        await this.findById(id, tenantId);
-
-        return this.repository.delete(id);
-    }
+    return this.repository.delete(id);
+  }
 }
 
 export default SyndicService;

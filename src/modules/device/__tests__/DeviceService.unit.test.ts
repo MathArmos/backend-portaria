@@ -2,469 +2,408 @@ import DeviceService from '../services/DeviceService';
 import InMemoryDeviceRepository from '../repositories/in-memory/InMemoryDeviceRepository';
 
 jest.mock('../../../lib/logger', () => ({
-    __esModule: true,
-    default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+  __esModule: true,
+  default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
 jest.mock('../../../lib/errors/ErrorHandler', () => ({
-    ErrorHandler: { handle: jest.fn() },
+  ErrorHandler: { handle: jest.fn() },
 }));
 
 const BASE_DTO = {
-    tenantId:        'tenant-a',
-    condominiumId:   'condo-1',
-    apartmentId:     'apt-1',
-    residentId:      'res-1',
-    serial:          'SN-001',
-    type:            'TAG' as const,
-    deliverySLADays: 3,
+  tenantId: 'tenant-a',
+  condominiumId: 'condo-1',
+  apartmentId: 'apt-1',
+  residentId: 'res-1',
+  serial: 'SN-001',
+  type: 'TAG' as const,
+  deliverySLADays: 3,
 };
 
 const noopValidator = { assertReferences: jest.fn().mockResolvedValue(undefined) };
 
 function makeService() {
+  const repo = new InMemoryDeviceRepository();
+  const service = new DeviceService(repo, noopValidator as any);
 
-    const repo = new InMemoryDeviceRepository();
-    const service = new DeviceService(repo, noopValidator as any);
-
-    return { service, repo };
+  return { service, repo };
 }
 
 describe('create', () => {
+  let service: DeviceService;
 
-    let service: DeviceService;
+  beforeEach(() => {
+    ({ service } = makeService());
+  });
 
-    beforeEach(() => {
+  it('1. retorna device com status REQUESTED', async () => {
+    const result = await service.create(BASE_DTO);
 
-        ({ service } = makeService());
-    });
+    expect(result.status).toBe('REQUESTED');
+  });
 
-    it('1. retorna device com status REQUESTED', async () => {
+  it('2. estimatedDeliveryAt é requestedAt + deliverySLADays dias', async () => {
+    const result = await service.create(BASE_DTO);
 
-        const result = await service.create(BASE_DTO);
+    const deltaDays = Math.round(
+      (result.estimatedDeliveryAt.getTime() - result.requestedAt.getTime()) / 86400000,
+    );
 
-        expect(result.status).toBe('REQUESTED');
-    });
+    expect(deltaDays).toBe(BASE_DTO.deliverySLADays);
+  });
 
-    it('2. estimatedDeliveryAt é requestedAt + deliverySLADays dias', async () => {
+  it('3. lança erro ao criar segundo device com mesmo serial no mesmo tenant', async () => {
+    await service.create(BASE_DTO);
 
-        const result = await service.create(BASE_DTO);
+    await expect(service.create(BASE_DTO)).rejects.toThrow(
+      'Serial number already exists for this tenant.',
+    );
+  });
 
-        const deltaDays = Math.round(
-            (result.estimatedDeliveryAt.getTime() - result.requestedAt.getTime()) / 86400000,
-        );
+  it('4. permite mesmo serial para tenant diferente', async () => {
+    await service.create(BASE_DTO);
 
-        expect(deltaDays).toBe(BASE_DTO.deliverySLADays);
-    });
-
-    it('3. lança erro ao criar segundo device com mesmo serial no mesmo tenant', async () => {
-
-        await service.create(BASE_DTO);
-
-        await expect(service.create(BASE_DTO)).rejects.toThrow(
-            'Serial number already exists for this tenant.',
-        );
-    });
-
-    it('4. permite mesmo serial para tenant diferente', async () => {
-
-        await service.create(BASE_DTO);
-
-        await expect(
-            service.create({ ...BASE_DTO, tenantId: 'tenant-b' }),
-        ).resolves.toBeDefined();
-    });
+    await expect(service.create({ ...BASE_DTO, tenantId: 'tenant-b' })).resolves.toBeDefined();
+  });
 });
 
 describe('findById', () => {
+  let service: DeviceService;
 
-    let service: DeviceService;
+  beforeEach(() => {
+    ({ service } = makeService());
+  });
 
-    beforeEach(() => {
+  it('5. retorna device existente do mesmo tenant', async () => {
+    const created = await service.create(BASE_DTO);
 
-        ({ service } = makeService());
-    });
+    const found = await service.findById(created.id, BASE_DTO.tenantId);
 
-    it('5. retorna device existente do mesmo tenant', async () => {
+    expect(found.id).toBe(created.id);
+  });
 
-        const created = await service.create(BASE_DTO);
+  it('6. lança Device not found quando id não existe', async () => {
+    await expect(service.findById('non-existent-id', BASE_DTO.tenantId)).rejects.toThrow(
+      'Device not found',
+    );
+  });
 
-        const found = await service.findById(created.id, BASE_DTO.tenantId);
+  it('7. lança Device not found quando device existe mas tenantId difere (IDOR)', async () => {
+    const created = await service.create(BASE_DTO);
 
-        expect(found.id).toBe(created.id);
-    });
-
-    it('6. lança Device not found quando id não existe', async () => {
-
-        await expect(
-            service.findById('non-existent-id', BASE_DTO.tenantId),
-        ).rejects.toThrow('Device not found');
-    });
-
-    it('7. lança Device not found quando device existe mas tenantId difere (IDOR)', async () => {
-
-        const created = await service.create(BASE_DTO);
-
-        await expect(
-            service.findById(created.id, 'tenant-b'),
-        ).rejects.toThrow('Device not found');
-    });
+    await expect(service.findById(created.id, 'tenant-b')).rejects.toThrow('Device not found');
+  });
 });
 
 describe('findAll', () => {
+  let service: DeviceService;
 
-    let service: DeviceService;
+  beforeEach(() => {
+    ({ service } = makeService());
+  });
 
-    beforeEach(() => {
+  it('8. retorna apenas devices do tenantId correto e não retorna devices de outro tenant', async () => {
+    await service.create(BASE_DTO);
+    await service.create({ ...BASE_DTO, serial: 'SN-002', tenantId: 'tenant-b' });
 
-        ({ service } = makeService());
-    });
+    const results = await service.findAll(BASE_DTO.tenantId);
 
-    it('8. retorna apenas devices do tenantId correto e não retorna devices de outro tenant', async () => {
-
-        await service.create(BASE_DTO);
-        await service.create({ ...BASE_DTO, serial: 'SN-002', tenantId: 'tenant-b' });
-
-        const results = await service.findAll(BASE_DTO.tenantId);
-
-        expect(results).toHaveLength(1);
-        expect(results[0].tenantId).toBe(BASE_DTO.tenantId);
-    });
+    expect(results).toHaveLength(1);
+    expect(results[0].tenantId).toBe(BASE_DTO.tenantId);
+  });
 });
 
 describe('findByResidentId', () => {
+  let service: DeviceService;
 
-    let service: DeviceService;
+  beforeEach(() => {
+    ({ service } = makeService());
+  });
 
-    beforeEach(() => {
+  it('9. retorna apenas devices do residentId + tenantId corretos', async () => {
+    await service.create(BASE_DTO);
+    await service.create({ ...BASE_DTO, serial: 'SN-002', residentId: 'res-other' });
 
-        ({ service } = makeService());
-    });
+    const results = await service.findByResidentId(BASE_DTO.residentId, BASE_DTO.tenantId);
 
-    it('9. retorna apenas devices do residentId + tenantId corretos', async () => {
-
-        await service.create(BASE_DTO);
-        await service.create({ ...BASE_DTO, serial: 'SN-002', residentId: 'res-other' });
-
-        const results = await service.findByResidentId(BASE_DTO.residentId, BASE_DTO.tenantId);
-
-        expect(results).toHaveLength(1);
-        expect(results[0].residentId).toBe(BASE_DTO.residentId);
-    });
+    expect(results).toHaveLength(1);
+    expect(results[0].residentId).toBe(BASE_DTO.residentId);
+  });
 });
 
 describe('findByApartmentId', () => {
+  let service: DeviceService;
 
-    let service: DeviceService;
+  beforeEach(() => {
+    ({ service } = makeService());
+  });
 
-    beforeEach(() => {
+  it('10. retorna apenas devices do apartmentId + tenantId corretos', async () => {
+    await service.create(BASE_DTO);
+    await service.create({ ...BASE_DTO, serial: 'SN-002', apartmentId: 'apt-other' });
 
-        ({ service } = makeService());
-    });
+    const results = await service.findByApartmentId(BASE_DTO.apartmentId, BASE_DTO.tenantId);
 
-    it('10. retorna apenas devices do apartmentId + tenantId corretos', async () => {
-
-        await service.create(BASE_DTO);
-        await service.create({ ...BASE_DTO, serial: 'SN-002', apartmentId: 'apt-other' });
-
-        const results = await service.findByApartmentId(BASE_DTO.apartmentId, BASE_DTO.tenantId);
-
-        expect(results).toHaveLength(1);
-        expect(results[0].apartmentId).toBe(BASE_DTO.apartmentId);
-    });
+    expect(results).toHaveLength(1);
+    expect(results[0].apartmentId).toBe(BASE_DTO.apartmentId);
+  });
 });
 
 describe('update', () => {
+  let service: DeviceService;
 
-    let service: DeviceService;
+  beforeEach(() => {
+    ({ service } = makeService());
+  });
 
-    beforeEach(() => {
+  it('1. retorna device com deliverySLADays atualizado quando device existe', async () => {
+    const created = await service.create(BASE_DTO);
 
-        ({ service } = makeService());
-    });
+    const updated = await service.update(created.id, BASE_DTO.tenantId, { deliverySLADays: 7 });
 
-    it('1. retorna device com deliverySLADays atualizado quando device existe', async () => {
+    expect(updated.deliverySLADays).toBe(7);
+  });
 
-        const created = await service.create(BASE_DTO);
-
-        const updated = await service.update(created.id, BASE_DTO.tenantId, { deliverySLADays: 7 });
-
-        expect(updated.deliverySLADays).toBe(7);
-    });
-
-    it('2. lança Device not found quando id não existe', async () => {
-
-        await expect(
-            service.update('non-existent-id', BASE_DTO.tenantId, { deliverySLADays: 7 }),
-        ).rejects.toThrow('Device not found');
-    });
+  it('2. lança Device not found quando id não existe', async () => {
+    await expect(
+      service.update('non-existent-id', BASE_DTO.tenantId, { deliverySLADays: 7 }),
+    ).rejects.toThrow('Device not found');
+  });
 });
 
 describe('advanceStatus', () => {
+  let service: DeviceService;
+  let deviceId: string;
 
-    let service: DeviceService;
-    let deviceId: string;
+  beforeEach(async () => {
+    ({ service } = makeService());
 
-    beforeEach(async () => {
+    const created = await service.create(BASE_DTO);
 
-        ({ service } = makeService());
+    deviceId = created.id;
+  });
 
-        const created = await service.create(BASE_DTO);
+  it('3. Device REQUESTED → status SEPARATING', async () => {
+    const result = await service.advanceStatus(deviceId, BASE_DTO.tenantId);
 
-        deviceId = created.id;
-    });
+    expect(result.status).toBe('SEPARATING');
+  });
 
-    it('3. Device REQUESTED → status SEPARATING', async () => {
+  it('4. Device SEPARATING → status SHIPPED', async () => {
+    await service.advanceStatus(deviceId, BASE_DTO.tenantId);
 
-        const result = await service.advanceStatus(deviceId, BASE_DTO.tenantId);
+    const result = await service.advanceStatus(deviceId, BASE_DTO.tenantId);
 
-        expect(result.status).toBe('SEPARATING');
-    });
+    expect(result.status).toBe('SHIPPED');
+  });
 
-    it('4. Device SEPARATING → status SHIPPED', async () => {
+  it('5. Device SHIPPED → status DELIVERED', async () => {
+    await service.advanceStatus(deviceId, BASE_DTO.tenantId);
+    await service.advanceStatus(deviceId, BASE_DTO.tenantId);
 
-        await service.advanceStatus(deviceId, BASE_DTO.tenantId);
+    const result = await service.advanceStatus(deviceId, BASE_DTO.tenantId);
 
-        const result = await service.advanceStatus(deviceId, BASE_DTO.tenantId);
+    expect(result.status).toBe('DELIVERED');
+  });
 
-        expect(result.status).toBe('SHIPPED');
-    });
+  it('6. Device DELIVERED → lança Cannot advance status from DELIVERED', async () => {
+    await service.advanceStatus(deviceId, BASE_DTO.tenantId);
+    await service.advanceStatus(deviceId, BASE_DTO.tenantId);
+    await service.advanceStatus(deviceId, BASE_DTO.tenantId);
 
-    it('5. Device SHIPPED → status DELIVERED', async () => {
+    await expect(service.advanceStatus(deviceId, BASE_DTO.tenantId)).rejects.toThrow(
+      'Cannot advance status from DELIVERED',
+    );
+  });
 
-        await service.advanceStatus(deviceId, BASE_DTO.tenantId);
-        await service.advanceStatus(deviceId, BASE_DTO.tenantId);
+  it('7. Device ACTIVE → lança Cannot advance status from ACTIVE', async () => {
+    await service.advanceStatus(deviceId, BASE_DTO.tenantId);
+    await service.advanceStatus(deviceId, BASE_DTO.tenantId);
+    await service.advanceStatus(deviceId, BASE_DTO.tenantId);
+    await service.activate(deviceId, BASE_DTO.tenantId);
 
-        const result = await service.advanceStatus(deviceId, BASE_DTO.tenantId);
+    await expect(service.advanceStatus(deviceId, BASE_DTO.tenantId)).rejects.toThrow(
+      'Cannot advance status from ACTIVE',
+    );
+  });
 
-        expect(result.status).toBe('DELIVERED');
-    });
-
-    it('6. Device DELIVERED → lança Cannot advance status from DELIVERED', async () => {
-
-        await service.advanceStatus(deviceId, BASE_DTO.tenantId);
-        await service.advanceStatus(deviceId, BASE_DTO.tenantId);
-        await service.advanceStatus(deviceId, BASE_DTO.tenantId);
-
-        await expect(
-            service.advanceStatus(deviceId, BASE_DTO.tenantId),
-        ).rejects.toThrow('Cannot advance status from DELIVERED');
-    });
-
-    it('7. Device ACTIVE → lança Cannot advance status from ACTIVE', async () => {
-
-        await service.advanceStatus(deviceId, BASE_DTO.tenantId);
-        await service.advanceStatus(deviceId, BASE_DTO.tenantId);
-        await service.advanceStatus(deviceId, BASE_DTO.tenantId);
-        await service.activate(deviceId, BASE_DTO.tenantId);
-
-        await expect(
-            service.advanceStatus(deviceId, BASE_DTO.tenantId),
-        ).rejects.toThrow('Cannot advance status from ACTIVE');
-    });
-
-    it('8. lança Device not found quando id não existe', async () => {
-
-        await expect(
-            service.advanceStatus('non-existent-id', BASE_DTO.tenantId),
-        ).rejects.toThrow('Device not found');
-    });
+  it('8. lança Device not found quando id não existe', async () => {
+    await expect(service.advanceStatus('non-existent-id', BASE_DTO.tenantId)).rejects.toThrow(
+      'Device not found',
+    );
+  });
 });
 
 async function advanceToDelivered(service: DeviceService, id: string, tenantId: string) {
+  await service.advanceStatus(id, tenantId);
+  await service.advanceStatus(id, tenantId);
 
-    await service.advanceStatus(id, tenantId);
-    await service.advanceStatus(id, tenantId);
-
-    return service.advanceStatus(id, tenantId);
+  return service.advanceStatus(id, tenantId);
 }
 
 describe('activate', () => {
+  let service: DeviceService;
+  let deviceId: string;
 
-    let service: DeviceService;
-    let deviceId: string;
+  beforeEach(async () => {
+    ({ service } = makeService());
 
-    beforeEach(async () => {
+    const created = await service.create(BASE_DTO);
 
-        ({ service } = makeService());
+    deviceId = created.id;
+    await advanceToDelivered(service, deviceId, BASE_DTO.tenantId);
+  });
 
-        const created = await service.create(BASE_DTO);
+  it('1. Device DELIVERED → retorna device com status ACTIVE', async () => {
+    const result = await service.activate(deviceId, BASE_DTO.tenantId);
 
-        deviceId = created.id;
-        await advanceToDelivered(service, deviceId, BASE_DTO.tenantId);
-    });
+    expect(result.status).toBe('ACTIVE');
+  });
 
-    it('1. Device DELIVERED → retorna device com status ACTIVE', async () => {
+  it('2. Device REQUESTED → lança Only DELIVERED devices can be activated', async () => {
+    const fresh = await service.create({ ...BASE_DTO, serial: 'SN-002' });
 
-        const result = await service.activate(deviceId, BASE_DTO.tenantId);
+    await expect(service.activate(fresh.id, BASE_DTO.tenantId)).rejects.toThrow(
+      'Only DELIVERED devices can be activated',
+    );
+  });
 
-        expect(result.status).toBe('ACTIVE');
-    });
-
-    it('2. Device REQUESTED → lança Only DELIVERED devices can be activated', async () => {
-
-        const fresh = await service.create({ ...BASE_DTO, serial: 'SN-002' });
-
-        await expect(
-            service.activate(fresh.id, BASE_DTO.tenantId),
-        ).rejects.toThrow('Only DELIVERED devices can be activated');
-    });
-
-    it('3. lança Device not found quando id não existe', async () => {
-
-        await expect(
-            service.activate('non-existent-id', BASE_DTO.tenantId),
-        ).rejects.toThrow('Device not found');
-    });
+  it('3. lança Device not found quando id não existe', async () => {
+    await expect(service.activate('non-existent-id', BASE_DTO.tenantId)).rejects.toThrow(
+      'Device not found',
+    );
+  });
 });
 
 describe('block', () => {
+  let service: DeviceService;
+  let deviceId: string;
 
-    let service: DeviceService;
-    let deviceId: string;
+  beforeEach(async () => {
+    ({ service } = makeService());
 
-    beforeEach(async () => {
+    const created = await service.create(BASE_DTO);
 
-        ({ service } = makeService());
+    deviceId = created.id;
+    await advanceToDelivered(service, deviceId, BASE_DTO.tenantId);
+    await service.activate(deviceId, BASE_DTO.tenantId);
+  });
 
-        const created = await service.create(BASE_DTO);
+  it('4. Device ACTIVE → retorna device com status BLOCKED', async () => {
+    const result = await service.block(deviceId, BASE_DTO.tenantId);
 
-        deviceId = created.id;
-        await advanceToDelivered(service, deviceId, BASE_DTO.tenantId);
-        await service.activate(deviceId, BASE_DTO.tenantId);
-    });
+    expect(result.status).toBe('BLOCKED');
+  });
 
-    it('4. Device ACTIVE → retorna device com status BLOCKED', async () => {
+  it('5. Device DELIVERED → lança Only ACTIVE devices can be blocked', async () => {
+    const fresh = await service.create({ ...BASE_DTO, serial: 'SN-002' });
 
-        const result = await service.block(deviceId, BASE_DTO.tenantId);
+    await advanceToDelivered(service, fresh.id, BASE_DTO.tenantId);
 
-        expect(result.status).toBe('BLOCKED');
-    });
+    await expect(service.block(fresh.id, BASE_DTO.tenantId)).rejects.toThrow(
+      'Only ACTIVE devices can be blocked',
+    );
+  });
 
-    it('5. Device DELIVERED → lança Only ACTIVE devices can be blocked', async () => {
-
-        const fresh = await service.create({ ...BASE_DTO, serial: 'SN-002' });
-
-        await advanceToDelivered(service, fresh.id, BASE_DTO.tenantId);
-
-        await expect(
-            service.block(fresh.id, BASE_DTO.tenantId),
-        ).rejects.toThrow('Only ACTIVE devices can be blocked');
-    });
-
-    it('6. lança Device not found quando id não existe', async () => {
-
-        await expect(
-            service.block('non-existent-id', BASE_DTO.tenantId),
-        ).rejects.toThrow('Device not found');
-    });
+  it('6. lança Device not found quando id não existe', async () => {
+    await expect(service.block('non-existent-id', BASE_DTO.tenantId)).rejects.toThrow(
+      'Device not found',
+    );
+  });
 });
 
 describe('markLost', () => {
+  let service: DeviceService;
+  let deviceId: string;
 
-    let service: DeviceService;
-    let deviceId: string;
+  beforeEach(async () => {
+    ({ service } = makeService());
 
-    beforeEach(async () => {
+    const created = await service.create(BASE_DTO);
 
-        ({ service } = makeService());
+    deviceId = created.id;
+    await advanceToDelivered(service, deviceId, BASE_DTO.tenantId);
+    await service.activate(deviceId, BASE_DTO.tenantId);
+  });
 
-        const created = await service.create(BASE_DTO);
+  it('7. Device ACTIVE → retorna device com status LOST', async () => {
+    const result = await service.markLost(deviceId, BASE_DTO.tenantId);
 
-        deviceId = created.id;
-        await advanceToDelivered(service, deviceId, BASE_DTO.tenantId);
-        await service.activate(deviceId, BASE_DTO.tenantId);
-    });
+    expect(result.status).toBe('LOST');
+  });
 
-    it('7. Device ACTIVE → retorna device com status LOST', async () => {
+  it('8. Device BLOCKED → retorna device com status LOST', async () => {
+    await service.block(deviceId, BASE_DTO.tenantId);
 
-        const result = await service.markLost(deviceId, BASE_DTO.tenantId);
+    const result = await service.markLost(deviceId, BASE_DTO.tenantId);
 
-        expect(result.status).toBe('LOST');
-    });
+    expect(result.status).toBe('LOST');
+  });
 
-    it('8. Device BLOCKED → retorna device com status LOST', async () => {
+  it('9. Device DELIVERED → lança Only ACTIVE or BLOCKED devices can be marked as lost', async () => {
+    const fresh = await service.create({ ...BASE_DTO, serial: 'SN-002' });
 
-        await service.block(deviceId, BASE_DTO.tenantId);
+    await advanceToDelivered(service, fresh.id, BASE_DTO.tenantId);
 
-        const result = await service.markLost(deviceId, BASE_DTO.tenantId);
+    await expect(service.markLost(fresh.id, BASE_DTO.tenantId)).rejects.toThrow(
+      'Only ACTIVE or BLOCKED devices can be marked as lost',
+    );
+  });
 
-        expect(result.status).toBe('LOST');
-    });
-
-    it('9. Device DELIVERED → lança Only ACTIVE or BLOCKED devices can be marked as lost', async () => {
-
-        const fresh = await service.create({ ...BASE_DTO, serial: 'SN-002' });
-
-        await advanceToDelivered(service, fresh.id, BASE_DTO.tenantId);
-
-        await expect(
-            service.markLost(fresh.id, BASE_DTO.tenantId),
-        ).rejects.toThrow('Only ACTIVE or BLOCKED devices can be marked as lost');
-    });
-
-    it('10. lança Device not found quando id não existe', async () => {
-
-        await expect(
-            service.markLost('non-existent-id', BASE_DTO.tenantId),
-        ).rejects.toThrow('Device not found');
-    });
+  it('10. lança Device not found quando id não existe', async () => {
+    await expect(service.markLost('non-existent-id', BASE_DTO.tenantId)).rejects.toThrow(
+      'Device not found',
+    );
+  });
 });
 
 describe('markReturned', () => {
+  let service: DeviceService;
+  let deviceId: string;
 
-    let service: DeviceService;
-    let deviceId: string;
+  beforeEach(async () => {
+    ({ service } = makeService());
 
-    beforeEach(async () => {
+    const created = await service.create(BASE_DTO);
 
-        ({ service } = makeService());
+    deviceId = created.id;
+    await advanceToDelivered(service, deviceId, BASE_DTO.tenantId);
+    await service.activate(deviceId, BASE_DTO.tenantId);
+  });
 
-        const created = await service.create(BASE_DTO);
+  it('11. Device ACTIVE → retorna device com status RETURNED', async () => {
+    const result = await service.markReturned(deviceId, BASE_DTO.tenantId);
 
-        deviceId = created.id;
-        await advanceToDelivered(service, deviceId, BASE_DTO.tenantId);
-        await service.activate(deviceId, BASE_DTO.tenantId);
-    });
+    expect(result.status).toBe('RETURNED');
+  });
 
-    it('11. Device ACTIVE → retorna device com status RETURNED', async () => {
+  it('12. Device BLOCKED → retorna device com status RETURNED', async () => {
+    await service.block(deviceId, BASE_DTO.tenantId);
 
-        const result = await service.markReturned(deviceId, BASE_DTO.tenantId);
+    const result = await service.markReturned(deviceId, BASE_DTO.tenantId);
 
-        expect(result.status).toBe('RETURNED');
-    });
+    expect(result.status).toBe('RETURNED');
+  });
 
-    it('12. Device BLOCKED → retorna device com status RETURNED', async () => {
+  it('13. Device LOST → retorna device com status RETURNED', async () => {
+    await service.markLost(deviceId, BASE_DTO.tenantId);
 
-        await service.block(deviceId, BASE_DTO.tenantId);
+    const result = await service.markReturned(deviceId, BASE_DTO.tenantId);
 
-        const result = await service.markReturned(deviceId, BASE_DTO.tenantId);
+    expect(result.status).toBe('RETURNED');
+  });
 
-        expect(result.status).toBe('RETURNED');
-    });
+  it('14. Device REQUESTED → lança Only ACTIVE, BLOCKED or LOST devices can be marked as returned', async () => {
+    const fresh = await service.create({ ...BASE_DTO, serial: 'SN-002' });
 
-    it('13. Device LOST → retorna device com status RETURNED', async () => {
+    await expect(service.markReturned(fresh.id, BASE_DTO.tenantId)).rejects.toThrow(
+      'Only ACTIVE, BLOCKED or LOST devices can be marked as returned',
+    );
+  });
 
-        await service.markLost(deviceId, BASE_DTO.tenantId);
-
-        const result = await service.markReturned(deviceId, BASE_DTO.tenantId);
-
-        expect(result.status).toBe('RETURNED');
-    });
-
-    it('14. Device REQUESTED → lança Only ACTIVE, BLOCKED or LOST devices can be marked as returned', async () => {
-
-        const fresh = await service.create({ ...BASE_DTO, serial: 'SN-002' });
-
-        await expect(
-            service.markReturned(fresh.id, BASE_DTO.tenantId),
-        ).rejects.toThrow('Only ACTIVE, BLOCKED or LOST devices can be marked as returned');
-    });
-
-    it('15. lança Device not found quando id não existe', async () => {
-
-        await expect(
-            service.markReturned('non-existent-id', BASE_DTO.tenantId),
-        ).rejects.toThrow('Device not found');
-    });
+  it('15. lança Device not found quando id não existe', async () => {
+    await expect(service.markReturned('non-existent-id', BASE_DTO.tenantId)).rejects.toThrow(
+      'Device not found',
+    );
+  });
 });

@@ -15,7 +15,6 @@ jest.mock('../../../../lib/errors/ErrorHandler', () => ({
 }));
 
 describe('MessageService — LGPD', () => {
-
   let service: MessageService;
   let mockRepo: {
     findByWamid: jest.Mock;
@@ -35,12 +34,13 @@ describe('MessageService — LGPD', () => {
   };
 
   beforeEach(() => {
-
     (config as any).lgpdRetentionDaysMessages = 90;
 
     mockRepo = {
       findByWamid: jest.fn().mockResolvedValue(null),
-      create: jest.fn().mockImplementation((data: any) => Promise.resolve({ id: 'msg-1', ...data })),
+      create: jest
+        .fn()
+        .mockImplementation((data: any) => Promise.resolve({ id: 'msg-1', ...data })),
       findById: jest.fn(),
       findBySessionId: jest.fn(),
       markAsProcessed: jest.fn(),
@@ -51,7 +51,6 @@ describe('MessageService — LGPD', () => {
   });
 
   it('[C04-a] create() — retainUntil ~90 dias no futuro (default)', async () => {
-
     const before = Date.now();
 
     await service.create(baseData as any);
@@ -65,7 +64,6 @@ describe('MessageService — LGPD', () => {
   });
 
   it('[C04-b] create() — lgpdRetentionDaysMessages=30 → retainUntil ~30 dias', async () => {
-
     (config as any).lgpdRetentionDaysMessages = 30;
 
     const before = Date.now();
@@ -81,10 +79,11 @@ describe('MessageService — LGPD', () => {
   });
 
   it('[C04-c] create() com wamid duplicado — lança exceção sem chamar repository.create()', async () => {
-
     mockRepo.findByWamid.mockResolvedValue({ id: 'existing' });
 
-    await expect(service.create(baseData as any)).rejects.toThrow('Message with this wamid already exists.');
+    await expect(service.create(baseData as any)).rejects.toThrow(
+      'Message with this wamid already exists.',
+    );
 
     expect(mockRepo.create).not.toHaveBeenCalled();
   });

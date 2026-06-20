@@ -33,7 +33,15 @@ export interface MetaContact {
   wa_id: string;
 }
 
-export type MetaMessageType = 'text' | 'image' | 'audio' | 'document' | 'interactive' | 'button' | 'sticker' | 'reaction';
+export type MetaMessageType =
+  | 'text'
+  | 'image'
+  | 'audio'
+  | 'document'
+  | 'interactive'
+  | 'button'
+  | 'sticker'
+  | 'reaction';
 
 export interface MetaMessage {
   from: string;

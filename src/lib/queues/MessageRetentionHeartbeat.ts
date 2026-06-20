@@ -3,13 +3,14 @@ import logger from '../logger';
 
 export const RETENTION_HEARTBEAT_KEY = 'msg-retention:last-success';
 export const RETENTION_STALE_THRESHOLD_MS = 25 * 60 * 60 * 1000; // 25h (cron is daily)
-const HEARTBEAT_TTL_SECONDS = 7 * 24 * 60 * 60;                  // 7d, readable by external monitors
+const HEARTBEAT_TTL_SECONDS = 7 * 24 * 60 * 60; // 7d, readable by external monitors
 
 export async function recordPurgeSuccess(deletedCount: number, now = Date.now()): Promise<void> {
   await redisConnection.set(
     RETENTION_HEARTBEAT_KEY,
     JSON.stringify({ ts: now, deletedCount }),
-    'EX', HEARTBEAT_TTL_SECONDS,
+    'EX',
+    HEARTBEAT_TTL_SECONDS,
   );
 }
 

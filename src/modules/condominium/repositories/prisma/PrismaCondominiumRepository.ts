@@ -3,45 +3,40 @@ import { Condominium, CreateCondominiumDTO, UpdateCondominiumDTO } from '../../m
 import { ICondominiumRepository } from '../ICondominium';
 
 export class PrismaCondominiumRepository implements ICondominiumRepository {
-    constructor(private prisma: PrismaClient) { }
+  constructor(private prisma: PrismaClient) {}
 
-    async create(data: CreateCondominiumDTO): Promise<Condominium> {
+  async create(data: CreateCondominiumDTO): Promise<Condominium> {
+    return this.prisma.condominium.create({ data }) as unknown as Condominium;
+  }
 
-        return this.prisma.condominium.create({ data }) as unknown as Condominium;
-    }
+  async update(id: string, data: UpdateCondominiumDTO): Promise<Condominium> {
+    return this.prisma.condominium.update({
+      where: { id },
+      data: data as any,
+    }) as unknown as Condominium;
+  }
 
-    async update(id: string, data: UpdateCondominiumDTO): Promise<Condominium> {
+  async delete(id: string): Promise<void> {
+    await this.prisma.condominium.delete({ where: { id } });
+  }
 
-        return this.prisma.condominium.update({
-            where: { id },
-            data: data as any,
-        }) as unknown as Condominium;
-    }
+  async findById(id: string, tenantId: string): Promise<Condominium | null> {
+    return this.prisma.condominium.findFirst({
+      where: { id, tenantId },
+    }) as unknown as Condominium | null;
+  }
 
-    async delete(id: string): Promise<void> {
+  async findByTenantId(tenantId: string): Promise<Condominium[]> {
+    return this.prisma.condominium.findMany({ where: { tenantId } }) as unknown as Condominium[];
+  }
 
-        await this.prisma.condominium.delete({ where: { id } });
-    }
+  async findByName(tenantId: string, name: string): Promise<Condominium | null> {
+    return this.prisma.condominium.findFirst({
+      where: { tenantId, name },
+    }) as unknown as Condominium | null;
+  }
 
-    async findById(id: string, tenantId: string): Promise<Condominium | null> {
-
-        return this.prisma.condominium.findFirst({ where: { id, tenantId } }) as unknown as Condominium | null;
-    }
-
-    async findByTenantId(tenantId: string): Promise<Condominium[]> {
-
-        return this.prisma.condominium.findMany({ where: { tenantId } }) as unknown as Condominium[];
-    }
-
-    async findByName(tenantId: string, name: string): Promise<Condominium | null> {
-
-        return this.prisma.condominium.findFirst({
-            where: { tenantId, name },
-        }) as unknown as Condominium | null;
-    }
-
-    async findAll(tenantId: string): Promise<Condominium[]> {
-
-        return this.prisma.condominium.findMany({ where: { tenantId } }) as unknown as Condominium[];
-    }
+  async findAll(tenantId: string): Promise<Condominium[]> {
+    return this.prisma.condominium.findMany({ where: { tenantId } }) as unknown as Condominium[];
+  }
 }

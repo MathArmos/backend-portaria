@@ -2,62 +2,63 @@ import { Apartment, CreateApartmentDTO, UpdateApartmentDTO } from '../models/Apa
 import { IApartmentRepository } from '../repositories/IApartmentRepository';
 
 class ApartmentService {
+  constructor(private repository: IApartmentRepository) {}
 
-    constructor(private repository: IApartmentRepository) {}
+  async create(data: CreateApartmentDTO): Promise<Apartment> {
+    const existing = await this.repository.findByIdentifier(
+      data.condominiumId,
+      data.identifier,
+      data.tenantId,
+    );
 
-    async create(data: CreateApartmentDTO): Promise<Apartment> {
-
-        const existing = await this.repository.findByIdentifier(data.condominiumId, data.identifier, data.tenantId);
-
-        if (existing) {
-            throw new Error('Apartment with this identifier already exists in the condominium');
-        }
-
-        return this.repository.create(data);
+    if (existing) {
+      throw new Error('Apartment with this identifier already exists in the condominium');
     }
 
-    async findById(id: string, tenantId: string): Promise<Apartment> {
+    return this.repository.create(data);
+  }
 
-        const apartment = await this.repository.findById(id, tenantId);
+  async findById(id: string, tenantId: string): Promise<Apartment> {
+    const apartment = await this.repository.findById(id, tenantId);
 
-        if (!apartment) {
-            throw new Error('Apartment not found');
-        }
-
-        return apartment;
+    if (!apartment) {
+      throw new Error('Apartment not found');
     }
 
-    async findByCondominiumId(condominiumId: string, tenantId: string, opts?: { includeInactive?: boolean }): Promise<Apartment[]> {
+    return apartment;
+  }
 
-        return this.repository.findByCondominiumId(condominiumId, tenantId, opts);
+  async findByCondominiumId(
+    condominiumId: string,
+    tenantId: string,
+    opts?: { includeInactive?: boolean },
+  ): Promise<Apartment[]> {
+    return this.repository.findByCondominiumId(condominiumId, tenantId, opts);
+  }
+
+  async findAll(tenantId: string, opts?: { includeInactive?: boolean }): Promise<Apartment[]> {
+    return this.repository.findAll(tenantId, opts);
+  }
+
+  async update(id: string, tenantId: string, data: UpdateApartmentDTO): Promise<Apartment> {
+    const existing = await this.repository.findById(id, tenantId);
+
+    if (!existing) {
+      throw new Error('Apartment not found');
     }
 
-    async findAll(tenantId: string, opts?: { includeInactive?: boolean }): Promise<Apartment[]> {
+    return this.repository.update(id, tenantId, data);
+  }
 
-        return this.repository.findAll(tenantId, opts);
+  async softDelete(id: string, tenantId: string): Promise<Apartment> {
+    const existing = await this.repository.findById(id, tenantId);
+
+    if (!existing) {
+      throw new Error('Apartment not found');
     }
 
-    async update(id: string, tenantId: string, data: UpdateApartmentDTO): Promise<Apartment> {
-
-        const existing = await this.repository.findById(id, tenantId);
-
-        if (!existing) {
-            throw new Error('Apartment not found');
-        }
-
-        return this.repository.update(id, tenantId, data);
-    }
-
-    async softDelete(id: string, tenantId: string): Promise<Apartment> {
-
-        const existing = await this.repository.findById(id, tenantId);
-
-        if (!existing) {
-            throw new Error('Apartment not found');
-        }
-
-        return this.repository.update(id, tenantId, { active: false });
-    }
+    return this.repository.update(id, tenantId, { active: false });
+  }
 }
 
 export default ApartmentService;

@@ -29,4 +29,6 @@ async function test() {
   }
 }
 
-test().catch(console.error).finally(() => prisma.$disconnect());
+test()
+  .catch(console.error)
+  .finally(() => prisma.$disconnect());

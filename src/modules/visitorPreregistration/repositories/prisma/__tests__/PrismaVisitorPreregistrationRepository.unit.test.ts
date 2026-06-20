@@ -2,207 +2,199 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import PrismaVisitorPreregistrationRepository from '../PrismaVisitorPreregistrationRepository';
 
 const BASE_RECORD = {
-    id: 'uuid-1',
-    tenantId: 'tenant-a',
-    condominiumId: 'condo-1',
-    residentId: 'resident-1',
-    situatorPersonId: 42,
-    name: 'João Silva',
-    type: 'VISITOR',
-    document: null,
-    phone: null,
-    createdAt: new Date('2026-01-01'),
+  id: 'uuid-1',
+  tenantId: 'tenant-a',
+  condominiumId: 'condo-1',
+  residentId: 'resident-1',
+  situatorPersonId: 42,
+  name: 'João Silva',
+  type: 'VISITOR',
+  document: null,
+  phone: null,
+  createdAt: new Date('2026-01-01'),
 };
 
 const BASE_DTO = {
-    tenantId: 'tenant-a',
-    condominiumId: 'condo-1',
-    residentId: 'resident-1',
-    situatorPersonId: 42,
-    name: 'João Silva',
-    type: 'VISITOR' as const,
+  tenantId: 'tenant-a',
+  condominiumId: 'condo-1',
+  residentId: 'resident-1',
+  situatorPersonId: 42,
+  name: 'João Silva',
+  type: 'VISITOR' as const,
 };
 
 function makeRepo() {
+  const mockCreate = jest.fn();
+  const mockFindFirst = jest.fn();
+  const mockFindMany = jest.fn();
+  const mockFindUnique = jest.fn();
 
-    const mockCreate = jest.fn();
-    const mockFindFirst = jest.fn();
-    const mockFindMany = jest.fn();
-    const mockFindUnique = jest.fn();
+  const prisma = {
+    visitorPreregistration: {
+      create: mockCreate,
+      findFirst: mockFindFirst,
+      findMany: mockFindMany,
+      findUnique: mockFindUnique,
+    },
+  } as unknown as PrismaClient;
 
-    const prisma = {
-        visitorPreregistration: {
-            create: mockCreate,
-            findFirst: mockFindFirst,
-            findMany: mockFindMany,
-            findUnique: mockFindUnique,
-        },
-    } as unknown as PrismaClient;
+  const repo = new PrismaVisitorPreregistrationRepository(prisma);
 
-    const repo = new PrismaVisitorPreregistrationRepository(prisma);
-
-    return { repo, mockCreate, mockFindFirst, mockFindMany, mockFindUnique };
+  return { repo, mockCreate, mockFindFirst, mockFindMany, mockFindUnique };
 }
 
 describe('create', () => {
+  it('1. retorna entidade mapeada quando criação tem sucesso', async () => {
+    const { repo, mockCreate } = makeRepo();
 
-    it('1. retorna entidade mapeada quando criação tem sucesso', async () => {
+    mockCreate.mockResolvedValue(BASE_RECORD);
 
-        const { repo, mockCreate } = makeRepo();
+    const result = await repo.create(BASE_DTO);
 
-        mockCreate.mockResolvedValue(BASE_RECORD);
+    expect(result.id).toBe('uuid-1');
+    expect(result.name).toBe('João Silva');
+    expect(result.type).toBe('VISITOR');
+    expect(result.situatorPersonId).toBe(42);
+    expect(result.createdAt).toBeInstanceOf(Date);
+  });
 
-        const result = await repo.create(BASE_DTO);
+  it('2. mapeia null para undefined em document e phone', async () => {
+    const { repo, mockCreate } = makeRepo();
 
-        expect(result.id).toBe('uuid-1');
-        expect(result.name).toBe('João Silva');
-        expect(result.type).toBe('VISITOR');
-        expect(result.situatorPersonId).toBe(42);
-        expect(result.createdAt).toBeInstanceOf(Date);
+    mockCreate.mockResolvedValue({ ...BASE_RECORD, document: null, phone: null });
+
+    const result = await repo.create(BASE_DTO);
+
+    expect(result.document).toBeUndefined();
+    expect(result.phone).toBeUndefined();
+  });
+
+  it('3. preserva valores de document e phone quando presentes', async () => {
+    const { repo, mockCreate } = makeRepo();
+
+    mockCreate.mockResolvedValue({
+      ...BASE_RECORD,
+      document: '123.456.789-00',
+      phone: '11999990000',
     });
 
-    it('2. mapeia null para undefined em document e phone', async () => {
-
-        const { repo, mockCreate } = makeRepo();
-
-        mockCreate.mockResolvedValue({ ...BASE_RECORD, document: null, phone: null });
-
-        const result = await repo.create(BASE_DTO);
-
-        expect(result.document).toBeUndefined();
-        expect(result.phone).toBeUndefined();
+    const result = await repo.create({
+      ...BASE_DTO,
+      document: '123.456.789-00',
+      phone: '11999990000',
     });
 
-    it('3. preserva valores de document e phone quando presentes', async () => {
+    expect(result.document).toBe('123.456.789-00');
+    expect(result.phone).toBe('11999990000');
+  });
 
-        const { repo, mockCreate } = makeRepo();
+  it('4. converte P2002 em erro de domínio (situatorPersonId duplicado)', async () => {
+    const { repo, mockCreate } = makeRepo();
 
-        mockCreate.mockResolvedValue({ ...BASE_RECORD, document: '123.456.789-00', phone: '11999990000' });
+    const p2002 = new Prisma.PrismaClientKnownRequestError(
+      'Unique constraint failed on the fields: (`tenantId`,`situatorPersonId`)',
+      { code: 'P2002', clientVersion: '5.0.0', meta: {} },
+    );
 
-        const result = await repo.create({ ...BASE_DTO, document: '123.456.789-00', phone: '11999990000' });
+    mockCreate.mockRejectedValue(p2002);
 
-        expect(result.document).toBe('123.456.789-00');
-        expect(result.phone).toBe('11999990000');
+    await expect(repo.create(BASE_DTO)).rejects.toThrow(
+      'VisitorPreregistration with this situatorPersonId already exists for this tenant',
+    );
+  });
+
+  it('5. relança erros Prisma que não são P2002', async () => {
+    const { repo, mockCreate } = makeRepo();
+
+    const p2025 = new Prisma.PrismaClientKnownRequestError('Record not found', {
+      code: 'P2025',
+      clientVersion: '5.0.0',
+      meta: {},
     });
 
-    it('4. converte P2002 em erro de domínio (situatorPersonId duplicado)', async () => {
+    mockCreate.mockRejectedValue(p2025);
 
-        const { repo, mockCreate } = makeRepo();
+    await expect(repo.create(BASE_DTO)).rejects.toThrow('Record not found');
+  });
 
-        const p2002 = new Prisma.PrismaClientKnownRequestError(
-            'Unique constraint failed on the fields: (`tenantId`,`situatorPersonId`)',
-            { code: 'P2002', clientVersion: '5.0.0', meta: {} },
-        );
+  it('6. relança erros genéricos sem modificação', async () => {
+    const { repo, mockCreate } = makeRepo();
 
-        mockCreate.mockRejectedValue(p2002);
+    mockCreate.mockRejectedValue(new Error('connection refused'));
 
-        await expect(repo.create(BASE_DTO)).rejects.toThrow(
-            'VisitorPreregistration with this situatorPersonId already exists for this tenant',
-        );
-    });
-
-    it('5. relança erros Prisma que não são P2002', async () => {
-
-        const { repo, mockCreate } = makeRepo();
-
-        const p2025 = new Prisma.PrismaClientKnownRequestError(
-            'Record not found',
-            { code: 'P2025', clientVersion: '5.0.0', meta: {} },
-        );
-
-        mockCreate.mockRejectedValue(p2025);
-
-        await expect(repo.create(BASE_DTO)).rejects.toThrow('Record not found');
-    });
-
-    it('6. relança erros genéricos sem modificação', async () => {
-
-        const { repo, mockCreate } = makeRepo();
-
-        mockCreate.mockRejectedValue(new Error('connection refused'));
-
-        await expect(repo.create(BASE_DTO)).rejects.toThrow('connection refused');
-    });
+    await expect(repo.create(BASE_DTO)).rejects.toThrow('connection refused');
+  });
 });
 
 describe('findById', () => {
+  it('7. retorna entidade mapeada quando encontrada', async () => {
+    const { repo, mockFindFirst } = makeRepo();
 
-    it('7. retorna entidade mapeada quando encontrada', async () => {
+    mockFindFirst.mockResolvedValue(BASE_RECORD);
 
-        const { repo, mockFindFirst } = makeRepo();
+    const result = await repo.findById('tenant-a', 'uuid-1');
 
-        mockFindFirst.mockResolvedValue(BASE_RECORD);
+    expect(result?.id).toBe('uuid-1');
+    expect(result?.tenantId).toBe('tenant-a');
+  });
 
-        const result = await repo.findById('tenant-a', 'uuid-1');
+  it('8. retorna null quando não encontrado', async () => {
+    const { repo, mockFindFirst } = makeRepo();
 
-        expect(result?.id).toBe('uuid-1');
-        expect(result?.tenantId).toBe('tenant-a');
-    });
+    mockFindFirst.mockResolvedValue(null);
 
-    it('8. retorna null quando não encontrado', async () => {
+    const result = await repo.findById('tenant-a', 'non-existent');
 
-        const { repo, mockFindFirst } = makeRepo();
-
-        mockFindFirst.mockResolvedValue(null);
-
-        const result = await repo.findById('tenant-a', 'non-existent');
-
-        expect(result).toBeNull();
-    });
+    expect(result).toBeNull();
+  });
 });
 
 describe('findByResidentId', () => {
+  it('9. retorna lista mapeada com múltiplos registros', async () => {
+    const { repo, mockFindMany } = makeRepo();
 
-    it('9. retorna lista mapeada com múltiplos registros', async () => {
+    mockFindMany.mockResolvedValue([
+      BASE_RECORD,
+      { ...BASE_RECORD, id: 'uuid-2', situatorPersonId: 99 },
+    ]);
 
-        const { repo, mockFindMany } = makeRepo();
+    const results = await repo.findByResidentId('tenant-a', 'resident-1');
 
-        mockFindMany.mockResolvedValue([
-            BASE_RECORD,
-            { ...BASE_RECORD, id: 'uuid-2', situatorPersonId: 99 },
-        ]);
+    expect(results).toHaveLength(2);
+    expect(results[0].id).toBe('uuid-1');
+    expect(results[1].id).toBe('uuid-2');
+  });
 
-        const results = await repo.findByResidentId('tenant-a', 'resident-1');
+  it('10. retorna lista vazia quando não há registros', async () => {
+    const { repo, mockFindMany } = makeRepo();
 
-        expect(results).toHaveLength(2);
-        expect(results[0].id).toBe('uuid-1');
-        expect(results[1].id).toBe('uuid-2');
-    });
+    mockFindMany.mockResolvedValue([]);
 
-    it('10. retorna lista vazia quando não há registros', async () => {
+    const results = await repo.findByResidentId('tenant-a', 'resident-nenhum');
 
-        const { repo, mockFindMany } = makeRepo();
-
-        mockFindMany.mockResolvedValue([]);
-
-        const results = await repo.findByResidentId('tenant-a', 'resident-nenhum');
-
-        expect(results).toHaveLength(0);
-    });
+    expect(results).toHaveLength(0);
+  });
 });
 
 describe('findBySituatorPersonId', () => {
+  it('11. retorna entidade pelo situatorPersonId', async () => {
+    const { repo, mockFindUnique } = makeRepo();
 
-    it('11. retorna entidade pelo situatorPersonId', async () => {
+    mockFindUnique.mockResolvedValue(BASE_RECORD);
 
-        const { repo, mockFindUnique } = makeRepo();
+    const result = await repo.findBySituatorPersonId('tenant-a', 42);
 
-        mockFindUnique.mockResolvedValue(BASE_RECORD);
+    expect(result?.situatorPersonId).toBe(42);
+    expect(result?.tenantId).toBe('tenant-a');
+  });
 
-        const result = await repo.findBySituatorPersonId('tenant-a', 42);
+  it('12. retorna null quando situatorPersonId não existe no tenant', async () => {
+    const { repo, mockFindUnique } = makeRepo();
 
-        expect(result?.situatorPersonId).toBe(42);
-        expect(result?.tenantId).toBe('tenant-a');
-    });
+    mockFindUnique.mockResolvedValue(null);
 
-    it('12. retorna null quando situatorPersonId não existe no tenant', async () => {
+    const result = await repo.findBySituatorPersonId('tenant-a', 999);
 
-        const { repo, mockFindUnique } = makeRepo();
-
-        mockFindUnique.mockResolvedValue(null);
-
-        const result = await repo.findBySituatorPersonId('tenant-a', 999);
-
-        expect(result).toBeNull();
-    });
+    expect(result).toBeNull();
+  });
 });

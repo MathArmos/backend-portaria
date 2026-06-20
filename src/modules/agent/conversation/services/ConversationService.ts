@@ -1,7 +1,6 @@
 import { Redis } from 'ioredis';
 import { Queue } from 'bullmq';
 import { WhatsAppJobData } from '../../../../lib/queues/WhatsAppQueue';
-import reviewQueue from '../../../../lib/queues/ReviewQueue';
 import ResidentService from '../../../resident/services/ResidentService';
 import CondominiumService from '../../../condominium/services/CondomiumService';
 import CondominiumRulesService from '../../../condominium/services/CondominiumRulesService';
@@ -21,13 +20,19 @@ import {
   MessageSequence,
   MESSAGE_SEQUENCE_JSON_SCHEMA,
 } from '../../models/AgentDTOs';
-import { PersonalityProfile, DEFAULT_FORMAL } from '../../../../shared/contracts/PersonalityProfile';
+import {
+  PersonalityProfile,
+  DEFAULT_FORMAL,
+} from '../../../../shared/contracts/PersonalityProfile';
 import { SituatorCondominiumProcedures } from '../../../condominium/models/CondominiumProcedures';
 import logger from '../../../../lib/logger';
 import { Message } from '../../../message/models/Message';
 import { CondominiumRules } from '../../../condominium/models/CondominiumRules';
 import { Session } from '../../../session/models/Session';
-import ToolExecutorService, { ToolExecutionContext, sanitizeToolResult } from '../../tools/services/ToolExecutorService';
+import ToolExecutorService, {
+  ToolExecutionContext,
+  sanitizeToolResult,
+} from '../../tools/services/ToolExecutorService';
 import { AGENT_TOOLS } from '../../tools/ToolDefinitions';
 import { IEscalationGateway } from '../../../../shared/contracts/IEscalationGateway';
 import { EscalationReason } from '../../../escalation/models/Escalation';
@@ -35,7 +40,15 @@ import SyndicService from '../../../syndic/services/SyndicService';
 
 const MAX_TOOL_ROUNDS = 5;
 const MAX_HISTORY_MESSAGES = parseInt(process.env.LLM_MAX_HISTORY_MESSAGES ?? '10', 10);
-const FALLBACK_MESSAGE = 'Não consegui completar sua solicitação. Um atendente irá lhe ajudar em breve.';
+// GR-7.4: bound how many times a job may be re-enqueued waiting for the per-phone
+// lock before we give up and escalate, so a stuck lock can't loop forever.
+const MAX_REQUEUE_ATTEMPTS = parseInt(process.env.WHATSAPP_MAX_REQUEUE_ATTEMPTS ?? '10', 10);
+// RF-1: time bound for the AWAITING_FOLLOWUP review-capture window. Past this, the
+// session is considered stale and is closed instead of trapping the resident in the
+// "responda 1 a 5" flow indefinitely.
+const REVIEW_RESPONSE_WINDOW_HOURS = parseInt(process.env.REVIEW_RESPONSE_WINDOW_HOURS ?? '24', 10);
+const FALLBACK_MESSAGE =
+  'Não consegui completar sua solicitação. Um atendente irá lhe ajudar em breve.';
 const ESCALATION_PATTERNS = [
   /\batendente\b/i,
   /\bhumano\b/i,
@@ -45,7 +58,6 @@ const ESCALATION_PATTERNS = [
 ];
 
 class ConversationService {
-
   constructor(
     private residentService: ResidentService,
     private condominiumService: CondominiumService,
@@ -65,59 +77,81 @@ class ConversationService {
   ) {}
 
   async escalateFailedJob(job: WhatsAppJobData): Promise<void> {
-
-    logger.warn({ phone: `****${job.from.slice(-4)}`, wamid: job.wamid }, '[ConversationService] WHATSAPP_JOB_FAILED');
+    logger.warn(
+      { phone: `****${job.from.slice(-4)}`, wamid: job.wamid },
+      '[ConversationService] WHATSAPP_JOB_FAILED',
+    );
 
     const tenantId = job.tenantId || (process.env.TENANT_ID ?? '');
 
     try {
-
       const session = await this.sessionService.findOpenByPhone(tenantId, job.from);
 
       if (session) {
         await this.escalate(job.from, tenantId, session.id, '', 'worker_failure');
       }
-
     } catch (err: unknown) {
-
-      logger.error({ err }, '[ConversationService] escalateFailedJob — escalate step failed, suppressed');
+      logger.error(
+        { err },
+        '[ConversationService] escalateFailedJob — escalate step failed, suppressed',
+      );
     }
 
     try {
-
       await this.metaSenderService.sendTextOrFallback(
         job.from,
         'Tivemos um problema ao processar sua mensagem. Um atendente irá ajudá-lo em breve.',
         this.redis,
       );
-
     } catch (err: unknown) {
-
-      logger.error({ err }, '[ConversationService] escalateFailedJob — sendTextOrFallback failed, suppressed');
+      logger.error(
+        { err },
+        '[ConversationService] escalateFailedJob — sendTextOrFallback failed, suppressed',
+      );
     }
   }
 
   async processMessage(job: WhatsAppJobData): Promise<void> {
-
     const lockKey = `lock:phone:${job.from}`;
     const lockTTL = 120;
 
     const acquired = await this.redis.set(lockKey, job.wamid, 'EX', lockTTL, 'NX');
 
     if (!acquired) {
+      // Bound the requeue loop (GR-7.4): a wedged lock must not requeue forever.
+      const requeueKey = `requeue:${job.wamid}`;
+      const requeueAttempts = await this.redis.incr(requeueKey);
+      await this.redis.expire(requeueKey, 300);
+
+      if (requeueAttempts > MAX_REQUEUE_ATTEMPTS) {
+        logger.warn(
+          { wamid: job.wamid, requeueAttempts },
+          '[ConversationService] Lock-contention requeue limit reached — escalating',
+        );
+
+        await this.redis.del(requeueKey);
+        await this.escalateFailedJob(job);
+
+        return;
+      }
 
       await this.whatsAppQueue.add(`msg:${job.wamid}`, job, { delay: 1000 });
 
       return;
     }
 
-    // Guard: job já processado com sucesso anteriormente
-    const processedKey = `processed:${job.wamid}`;
-    const alreadyProcessed = await this.redis.exists(processedKey);
+    // Lock acquired — clear any requeue counter accrued while waiting.
+    await this.redis.del(`requeue:${job.wamid}`);
 
-    if (alreadyProcessed) {
+    // Idempotency guard (GR-6): a `replied:${wamid}` marker is set immediately
+    // after the user-facing dispatch succeeds. With attempts:2, a pre-send infra
+    // failure retries safely; a post-send failure short-circuits here so the
+    // resident never receives a duplicate message.
+    const repliedKey = `replied:${job.wamid}`;
+    const alreadyReplied = await this.redis.exists(repliedKey);
 
-      logger.info({ wamid: job.wamid }, '[ConversationService] Job already processed — skipping');
+    if (alreadyReplied) {
+      logger.info({ wamid: job.wamid }, '[ConversationService] Job already replied — skipping');
 
       await this.redis.del(lockKey);
 
@@ -125,16 +159,13 @@ class ConversationService {
     }
 
     try {
-
       await this.processMessageWithLock(job);
     } finally {
-
       await this.redis.del(lockKey);
     }
   }
 
   private async processMessageWithLock(job: WhatsAppJobData): Promise<void> {
-
     // TODO (multi-tenant): map phoneNumberId → tenantId via lookup table.
     // For now, TENANT_ID env var is used as a single-tenant simplification.
     const tenantId = process.env.TENANT_ID ?? '';
@@ -145,7 +176,10 @@ class ConversationService {
     }
 
     if (job.type !== 'text' || !job.text) {
-      logger.info({ type: job.type, wamid: job.wamid }, '[ConversationService] Ignoring non-text message');
+      logger.info(
+        { type: job.type, wamid: job.wamid },
+        '[ConversationService] Ignoring non-text message',
+      );
       return;
     }
 
@@ -175,53 +209,109 @@ class ConversationService {
     let session = await this.sessionService.findOpenByPhone(tenantId, job.from);
 
     if (!session) {
-      session = await this.sessionService.create({ tenantId, phone: job.from, residentId: resident?.id ?? '' });
+      session = await this.sessionService.create({
+        tenantId,
+        phone: job.from,
+        residentId: resident?.id ?? '',
+      });
     }
 
-    // Guard: session is under human operator control
+    // Guard: session is under human operator control.
+    // RF-3.1: a bare return drops the message silently. Emit a distinct, greppable
+    // log (reason/sessionId/masked phone) so these intentional drops are observable.
     if (session.status === 'ESCALATED') {
+      logger.info(
+        {
+          sessionId: session.id,
+          phone: `****${job.from.slice(-4)}`,
+          reason: 'session_escalated',
+        },
+        '[ConversationService] Message dropped — session under human operator control',
+      );
       return;
     }
 
-    // Guard: session is awaiting review response from resident
+    // Guard: session is awaiting review response from resident.
+    // RF-1: the review-capture window is time-bound. Within the window the message is
+    // treated as a rating reply; once the window elapses the session is stale and must
+    // not keep diverting every message to the review handler.
     if (session.status === 'AWAITING_FOLLOWUP') {
-      await this.handleReviewResponse(job, session, tenantId);
-      return;
+      const elapsedMs = Date.now() - session.updatedAt.getTime();
+      const windowMs = REVIEW_RESPONSE_WINDOW_HOURS * 3600 * 1000;
+
+      if (elapsedMs <= windowMs) {
+        await this.handleReviewResponse(job, session, tenantId);
+        return;
+      }
+
+      // RF-1.2: stale review — close it, drop the attempts counter, and open a fresh
+      // ACTIVE session so this message falls through and is handled as a new
+      // conversation (real greeting, not "responda 1 a 5").
+      logger.info(
+        {
+          sessionId: session.id,
+          phone: `****${job.from.slice(-4)}`,
+          elapsedMs,
+          windowHours: REVIEW_RESPONSE_WINDOW_HOURS,
+          reason: 'stale_review_followup',
+        },
+        '[ConversationService] AWAITING_FOLLOWUP expired — closing stale session and starting fresh',
+      );
+
+      await this.sessionService.updateStatus(session.id, tenantId, 'CLOSED');
+      await this.redis.del(`review:attempts:${session.id}`);
+
+      session = await this.sessionService.create({
+        tenantId,
+        phone: job.from,
+        residentId: resident?.id ?? '',
+      });
     }
 
     // Guard: cancellation of active collection flow
-    const CANCEL_KEYWORDS = ['cancela', 'cancelar', 'desiste', 'desistir', 'não quero mais', 'deixa pra lá'];
-    const isCancelIntent = CANCEL_KEYWORDS.some(kw => job.text!.toLowerCase().includes(kw));
+    const CANCEL_KEYWORDS = [
+      'cancela',
+      'cancelar',
+      'desiste',
+      'desistir',
+      'não quero mais',
+      'deixa pra lá',
+    ];
+    const isCancelIntent = CANCEL_KEYWORDS.some((kw) => job.text!.toLowerCase().includes(kw));
 
     if (isCancelIntent) {
-
       const ctrlKey = `collection:control:${session.id}`;
       const tagKey = `collection:tag:${session.id}`;
-      const [ctrlState, tagState] = await Promise.all([this.redis.get(ctrlKey), this.redis.get(tagKey)]);
+      const [ctrlState, tagState] = await Promise.all([
+        this.redis.get(ctrlKey),
+        this.redis.get(tagKey),
+      ]);
 
       if (ctrlState || tagState) {
-
         await Promise.all([this.redis.del(ctrlKey), this.redis.del(tagKey)]);
-        await this.metaSenderService.sendText(job.from, 'Tudo bem! Solicitação cancelada. Posso ajudar em mais alguma coisa?');
+        await this.metaSenderService.sendText(
+          job.from,
+          'Tudo bem! Solicitação cancelada. Posso ajudar em mais alguma coisa?',
+        );
 
         return;
       }
     }
 
     // Keyword escalation — intercept before LLM
-    const isKeywordEscalation = ESCALATION_PATTERNS.some(re =>
-      re.test(job.text!),
-    );
+    const isKeywordEscalation = ESCALATION_PATTERNS.some((re) => re.test(job.text!));
 
     if (isKeywordEscalation) {
-      await this.metaSenderService.sendText(job.from, 'Entendido! Um atendente irá atender você em breve.');
+      await this.metaSenderService.sendText(
+        job.from,
+        'Entendido! Um atendente irá atender você em breve.',
+      );
       await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'keyword');
       return;
     }
 
     // 4. Save incoming user message (dedup guard: MessageService.create throws on duplicate wamid)
     try {
-
       await this.messageService.create({
         tenantId,
         sessionId: session.id,
@@ -230,9 +320,7 @@ class ConversationService {
         content: job.text,
         timestamp: BigInt(job.timestamp) * 1000n,
       });
-
     } catch (err: unknown) {
-
       if (err instanceof Error && err.message === 'Message with this wamid already exists.') {
         logger.info({ wamid: job.wamid }, '[ConversationService] Duplicate message — skipping');
         return;
@@ -259,7 +347,10 @@ class ConversationService {
     let rules: CondominiumRules | null = null;
 
     try {
-      rules = await this.condominiumRulesService.findByCondominiumId(resolvedCondominiumId, tenantId);
+      rules = await this.condominiumRulesService.findByCondominiumId(
+        resolvedCondominiumId,
+        tenantId,
+      );
     } catch {
       // Rules not configured — proceed without them
     }
@@ -267,11 +358,15 @@ class ConversationService {
     let procedures: SituatorCondominiumProcedures;
 
     try {
-
-      procedures = await this.condominiumRulesService.buildProceduresForPrompt(tenantId, resolvedCondominiumId);
+      procedures = await this.condominiumRulesService.buildProceduresForPrompt(
+        tenantId,
+        resolvedCondominiumId,
+      );
     } catch (err: unknown) {
-
-      logger.warn({ err }, '[ConversationService] buildProceduresForPrompt failed — using defaults');
+      logger.warn(
+        { err },
+        '[ConversationService] buildProceduresForPrompt failed — using defaults',
+      );
 
       procedures = DEFAULT_PROCEDURES;
     }
@@ -287,7 +382,14 @@ class ConversationService {
       ? { ...resident, ...(apartment ? { apartment } : {}) }
       : null;
 
-    const systemPrompt = this.systemPromptBuilder.build(residentForPrompt, condominium, rules, procedures, personality, callerRole);
+    const systemPrompt = this.systemPromptBuilder.build(
+      residentForPrompt,
+      condominium,
+      rules,
+      procedures,
+      personality,
+      callerRole,
+    );
 
     // 7. Tool use loop
     const toolContext = {
@@ -299,7 +401,11 @@ class ConversationService {
       procedures,
       callerRole,
       apartment: apartment
-        ? { id: apartment.id, identifier: apartment.identifier, ...(apartment.block ? { block: apartment.block } : {}) }
+        ? {
+            id: apartment.id,
+            identifier: apartment.identifier,
+            ...(apartment.block ? { block: apartment.block } : {}),
+          }
         : null,
     };
 
@@ -318,23 +424,21 @@ class ConversationService {
     ]);
 
     if (hasPendingControl || hasPendingTag) {
-
-      const lastAssistantMsg = [...llmMessages].reverse().find(m => m.role === 'assistant');
+      const lastAssistantMsg = [...llmMessages].reverse().find((m) => m.role === 'assistant');
       const templateAlreadySent = lastAssistantMsg?.content?.includes('Preencha os campos abaixo');
 
       if (!templateAlreadySent) {
-
         const type = hasPendingControl ? 'controle remoto' : 'tag pedestre';
 
         currentMessages.push({
           role: 'user' as const,
           content: `[SYSTEM_HINT] Há uma solicitação de ${type} em andamento mas o formulário ainda não foi enviado. Cumprimente o morador e pergunte diretamente se deseja continuar a solicitação ou cancelar.`,
         });
-
       } else {
-
         const toolName = hasPendingControl ? 'openControlRequest' : 'openPedestrianTagRequest';
-        const initiatorName = hasPendingControl ? 'initiateControlRequest' : 'initiatePedestrianTagRequest';
+        const initiatorName = hasPendingControl
+          ? 'initiateControlRequest'
+          : 'initiatePedestrianTagRequest';
         const type = hasPendingControl ? 'controle veicular' : 'tag pedestre';
 
         currentMessages.push({
@@ -345,7 +449,6 @@ class ConversationService {
     }
 
     if (hasDoneControl || hasDoneTag) {
-
       const type = hasDoneControl ? 'controle veicular' : 'tag pedestre';
 
       currentMessages.push({
@@ -357,20 +460,19 @@ class ConversationService {
     let llmResponse: LLMResponse;
 
     try {
-
       llmResponse = await this.llmService.chat(systemPrompt, currentMessages, AGENT_TOOLS);
     } catch (err: unknown) {
-
       logger.error({ err }, '[ConversationService] LLM call failed');
 
       await this.metaSenderService.sendText(job.from, FALLBACK_MESSAGE);
 
       try {
-
         await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'llm_error');
       } catch (escalateErr: unknown) {
-
-        logger.error({ err: escalateErr }, '[ConversationService] escalate() also failed during LLM error');
+        logger.error(
+          { err: escalateErr },
+          '[ConversationService] escalate() also failed during LLM error',
+        );
       }
 
       return;
@@ -382,11 +484,9 @@ class ConversationService {
     let templateSent: 'control' | 'tag' | null = null;
 
     while (llmResponse.stopReason === 'tool_use') {
-
       toolRound++;
 
       if (toolRound > MAX_TOOL_ROUNDS) {
-
         await this.metaSenderService.sendText(job.from, FALLBACK_MESSAGE);
         await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'loop_limit');
 
@@ -402,11 +502,9 @@ class ConversationService {
       currentMessages.push(assistantToolMessage);
 
       for (const toolCall of llmResponse.toolCalls) {
-
         const result = await this.toolExecutorService.execute(toolCall, toolContext);
 
         if (!result.success) {
-
           toolFailed = true;
         }
 
@@ -427,20 +525,19 @@ class ConversationService {
       if (bypassLLM) break;
 
       try {
-
         llmResponse = await this.llmService.chat(systemPrompt, currentMessages, AGENT_TOOLS);
       } catch (err: unknown) {
-
         logger.error({ err }, '[ConversationService] LLM call failed');
 
         await this.metaSenderService.sendText(job.from, FALLBACK_MESSAGE);
 
         try {
-
           await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'llm_error');
         } catch (escalateErr: unknown) {
-
-          logger.error({ err: escalateErr }, '[ConversationService] escalate() also failed during LLM error');
+          logger.error(
+            { err: escalateErr },
+            '[ConversationService] escalate() also failed during LLM error',
+          );
         }
 
         return;
@@ -448,10 +545,10 @@ class ConversationService {
     }
 
     if (bypassLLM && templateSent) {
-
-      const templateText = templateSent === 'control'
-        ? this.buildControlTemplate(apartment?.identifier ?? '', resident?.name ?? '')
-        : this.buildTagTemplate(apartment?.identifier ?? '', resident?.name ?? '');
+      const templateText =
+        templateSent === 'control'
+          ? this.buildControlTemplate(apartment?.identifier ?? '', resident?.name ?? '')
+          : this.buildTagTemplate(apartment?.identifier ?? '', resident?.name ?? '');
 
       // Send LLM text first (greeting/context the model generated alongside the tool call)
       const llmPreamble = llmResponse.text?.trim();
@@ -472,7 +569,8 @@ class ConversationService {
         timestamp: BigInt(Date.now()),
       });
 
-      await this.redis.set(`processed:${job.wamid}`, '1', 'EX', 86400);
+      // Mark replied immediately after the user-facing dispatch (bypass path).
+      await this.redis.set(`replied:${job.wamid}`, '1', 'EX', 86400);
 
       return;
     }
@@ -481,12 +579,10 @@ class ConversationService {
     const assistantText = llmResponse.text;
 
     if (!assistantText) {
-
       return;
     }
 
     if (toolFailed) {
-
       await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'tool_error');
     }
 
@@ -495,25 +591,21 @@ class ConversationService {
     let finalResponse: LLMResponse;
 
     try {
-
-      finalResponse = await this.llmService.chat(
-        systemPrompt,
-        currentMessages,
-        undefined,
-        { responseFormat: MESSAGE_SEQUENCE_JSON_SCHEMA },
-      );
+      finalResponse = await this.llmService.chat(systemPrompt, currentMessages, undefined, {
+        responseFormat: MESSAGE_SEQUENCE_JSON_SCHEMA,
+      });
     } catch (err: unknown) {
-
       logger.error({ err }, '[ConversationService] LLM call failed');
 
       await this.metaSenderService.sendText(job.from, FALLBACK_MESSAGE);
 
       try {
-
         await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'llm_error');
       } catch (escalateErr: unknown) {
-
-        logger.error({ err: escalateErr }, '[ConversationService] escalate() also failed during LLM error');
+        logger.error(
+          { err: escalateErr },
+          '[ConversationService] escalate() also failed during LLM error',
+        );
       }
 
       return;
@@ -525,7 +617,6 @@ class ConversationService {
     let sequence: MessageSequence;
 
     try {
-
       const parsed = JSON.parse(finalText ?? '{}') as MessageSequence;
 
       if (!parsed.messages?.length) {
@@ -533,16 +624,14 @@ class ConversationService {
       }
 
       // Filter out empty/whitespace-only messages (LLM may emit padding entries)
-      parsed.messages = parsed.messages.filter(m => m.text.trim().length > 0);
+      parsed.messages = parsed.messages.filter((m) => m.text.trim().length > 0);
 
       if (!parsed.messages.length) {
         throw new Error('all messages empty after filtering');
       }
 
       sequence = parsed;
-
     } catch {
-
       sequence = { messages: [{ text: FALLBACK_MESSAGE }], awaitingConfirmation: false };
 
       await this.escalate(job.from, tenantId, session.id, resident?.id ?? '', 'parse_error');
@@ -569,11 +658,11 @@ class ConversationService {
       redis: this.redis,
     });
 
-    await this.redis.set(`processed:${job.wamid}`, '1', 'EX', 86400);
+    // Mark replied immediately after the user-facing dispatch (normal path).
+    await this.redis.set(`replied:${job.wamid}`, '1', 'EX', 86400);
   }
 
   private buildControlTemplate(unit: string, name: string): string {
-
     return [
       '*Dados identificados:*',
       `• Apartamento: ${unit}`,
@@ -591,7 +680,6 @@ class ConversationService {
   }
 
   private buildTagTemplate(unit: string, name: string): string {
-
     return [
       '*Dados identificados:*',
       `• Apartamento: ${unit}`,
@@ -605,7 +693,6 @@ class ConversationService {
   }
 
   private resolvePersonality(json: unknown): PersonalityProfile {
-
     if (
       json !== null &&
       typeof json === 'object' &&
@@ -616,7 +703,6 @@ class ConversationService {
       'askBeforeAnswering' in json &&
       'maxMessagesPerResponse' in json
     ) {
-
       return json as PersonalityProfile;
     }
 
@@ -630,7 +716,6 @@ class ConversationService {
     residentId: string,
     reason: string,
   ): Promise<void> {
-
     const reasonMap: Record<string, EscalationReason> = {
       loop_limit: 'OUT_OF_FLOW',
       tool_error: 'OUT_OF_FLOW',
@@ -648,13 +733,6 @@ class ConversationService {
     });
 
     await this.sessionService.updateStatus(sessionId, tenantId, 'ESCALATED');
-
-    await reviewQueue.add(`review:${escalation.id}`, {
-      phone,
-      tenantId,
-      sessionId,
-      escalationId: escalation.id,
-    }, { delay: 24 * 3600 * 1000 });
   }
 
   private async handleReviewResponse(
@@ -662,27 +740,30 @@ class ConversationService {
     session: Session,
     tenantId: string,
   ): Promise<void> {
-
     const text = job.text?.trim() ?? '';
     const rating = parseInt(text, 10);
 
     if (isNaN(rating) || rating < 1 || rating > 5) {
-
       const attemptsKey = `review:attempts:${session.id}`;
       const attempts = await this.redis.incr(attemptsKey);
 
       await this.redis.expire(attemptsKey, 86400);
 
       if (attempts >= 2) {
-
-        await this.metaSenderService.sendText(job.from, 'Tudo bem! Encerrando o atendimento. Obrigado!');
+        await this.metaSenderService.sendText(
+          job.from,
+          'Tudo bem! Encerrando o atendimento. Obrigado!',
+        );
         await this.sessionService.updateStatus(session.id, tenantId, 'CLOSED');
         await this.redis.del(attemptsKey);
 
         return;
       }
 
-      await this.metaSenderService.sendText(job.from, 'Por favor, responda com um número de 1 a 5.');
+      await this.metaSenderService.sendText(
+        job.from,
+        'Por favor, responda com um número de 1 a 5.',
+      );
 
       return;
     }
@@ -690,7 +771,7 @@ class ConversationService {
     const escalations = await this.escalationService.findBySessionId(session.id);
 
     const target = escalations
-      .filter(e => e.status !== 'EXPIRED')
+      .filter((e) => e.status !== 'EXPIRED')
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
 
     if (target) {

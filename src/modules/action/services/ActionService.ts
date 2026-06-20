@@ -2,58 +2,51 @@ import { Action, CreateActionDTO } from '../models/Action';
 import { IActionRepository } from '../repositories/IActionRepository';
 
 class ActionService {
+  constructor(private repository: IActionRepository) {}
 
-    constructor(private repository: IActionRepository) {}
+  async create(data: CreateActionDTO): Promise<Action> {
+    return this.repository.create(data);
+  }
 
-    async create(data: CreateActionDTO): Promise<Action> {
+  async findById(id: string): Promise<Action> {
+    const action = await this.repository.findById(id);
 
-        return this.repository.create(data);
+    if (!action) {
+      throw new Error('Action not found.');
     }
 
-    async findById(id: string): Promise<Action> {
+    return action;
+  }
 
-        const action = await this.repository.findById(id);
+  async findBySessionId(sessionId: string): Promise<Action[]> {
+    const actions = await this.repository.findBySessionId(sessionId);
 
-        if (!action) {
-            throw new Error('Action not found.');
-        }
+    return actions.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  }
 
-        return action;
+  async findAll(tenantId: string): Promise<Action[]> {
+    return this.repository.findAll(tenantId);
+  }
+
+  async markAsExecuted(id: string, result: Record<string, unknown>): Promise<Action> {
+    const existing = await this.repository.findById(id);
+
+    if (!existing) {
+      throw new Error('Action not found.');
     }
 
-    async findBySessionId(sessionId: string): Promise<Action[]> {
+    return this.repository.markAsExecuted(id, result);
+  }
 
-        const actions = await this.repository.findBySessionId(sessionId);
+  async markAsFailed(id: string, result?: Record<string, unknown>): Promise<Action> {
+    const existing = await this.repository.findById(id);
 
-        return actions.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    if (!existing) {
+      throw new Error('Action not found.');
     }
 
-    async findAll(tenantId: string): Promise<Action[]> {
-
-        return this.repository.findAll(tenantId);
-    }
-
-    async markAsExecuted(id: string, result: Record<string, unknown>): Promise<Action> {
-
-        const existing = await this.repository.findById(id);
-
-        if (!existing) {
-            throw new Error('Action not found.');
-        }
-
-        return this.repository.markAsExecuted(id, result);
-    }
-
-    async markAsFailed(id: string, result?: Record<string, unknown>): Promise<Action> {
-
-        const existing = await this.repository.findById(id);
-
-        if (!existing) {
-            throw new Error('Action not found.');
-        }
-
-        return this.repository.markAsFailed(id, result);
-    }
+    return this.repository.markAsFailed(id, result);
+  }
 }
 
 export default ActionService;

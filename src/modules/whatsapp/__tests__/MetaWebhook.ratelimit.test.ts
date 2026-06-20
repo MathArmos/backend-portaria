@@ -121,10 +121,8 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
-
   // PROD-RL-01: first 3 accepted, 4th blocked
   it('[PROD-RL-01] 3 messages within limit → enqueued; 4th → blocked and sendText called', async () => {
-
     const redis = new IORedisMock();
     const { service, whatsAppQueue, metaSenderService } = makeService(redis);
     const phone = '5511111111111';
@@ -150,7 +148,6 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
 
   // PROD-RL-02: after window passes, phone can send again
   it('[PROD-RL-02] after window expires, phone can send again', async () => {
-
     const redis = new IORedisMock();
     const { service, whatsAppQueue, metaSenderService } = makeService(redis);
     const phone = '5511222222222';
@@ -174,7 +171,6 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
 
   // PROD-RL-03: two different phones have independent counters
   it('[PROD-RL-03] two different phones have independent counters', async () => {
-
     const redis = new IORedisMock();
     const { service, whatsAppQueue, metaSenderService } = makeService(redis);
     const phoneA = '5511111111111';
@@ -192,7 +188,6 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
 
   // PROD-RL-04: after ZADD the key TTL is ≤ WINDOW + 1 seconds
   it('[PROD-RL-04] after enqueue, redis key TTL ≤ WINDOW + 1 seconds', async () => {
-
     const redis = new IORedisMock();
     const { service } = makeService(redis);
     const phone = '5511333333333';
@@ -207,7 +202,6 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
 
   // PROD-RL-05: key that expired (fresh redis) reinitializes window without error
   it('[PROD-RL-05] expired key reinitializes window cleanly', async () => {
-
     // Simulate "key already expired" by using a fresh redis for each message
     const redis = new IORedisMock();
     const { service, whatsAppQueue } = makeService(redis);
@@ -226,7 +220,6 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
 
   // PROD-RL-06: env vars govern the limit — no hardcoded numbers
   it('[PROD-RL-06] limit is driven by RATE_LIMIT_MAX_MESSAGES env var', async () => {
-
     const redis = new IORedisMock();
     const { service, whatsAppQueue, metaSenderService } = makeService(redis);
     const phone = '5511555555555';
@@ -236,9 +229,7 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
       await service.handleIncoming(makePayload(phone));
     }
 
-    expect(whatsAppQueue.add).toHaveBeenCalledTimes(
-      Number(process.env.RATE_LIMIT_MAX_MESSAGES),
-    );
+    expect(whatsAppQueue.add).toHaveBeenCalledTimes(Number(process.env.RATE_LIMIT_MAX_MESSAGES));
 
     // One more — must be blocked
     await service.handleIncoming(makePayload(phone));
@@ -250,15 +241,14 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
 
   // PROD-EDGE-01: redis.zcard throws → fail-open (no throw, message accepted)
   it('[PROD-EDGE-01] redis.zcard throws → fail-open: no throw and message enqueued', async () => {
-
     const redis = new IORedisMock();
     const { service, whatsAppQueue } = makeService(redis);
     const phone = '5511666666666';
 
     // Force zcard to throw
-    const zcardSpy = jest.spyOn(redis, 'zcard').mockRejectedValueOnce(
-      new Error('Redis connection lost'),
-    );
+    const zcardSpy = jest
+      .spyOn(redis, 'zcard')
+      .mockRejectedValueOnce(new Error('Redis connection lost'));
 
     await expect(service.handleIncoming(makePayload(phone))).resolves.not.toThrow();
 

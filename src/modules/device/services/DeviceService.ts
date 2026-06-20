@@ -3,163 +3,155 @@ import { IDeviceRepository } from '../repositories/IDeviceRepository';
 import { TenantReferenceValidator } from '../../../shared/validation/TenantReferenceValidator';
 
 class DeviceService {
+  constructor(
+    private repository: IDeviceRepository,
+    private referenceValidator: TenantReferenceValidator,
+  ) {}
 
-    constructor(
-        private repository: IDeviceRepository,
-        private referenceValidator: TenantReferenceValidator,
-    ) { }
+  async create(data: CreateDeviceDTO): Promise<Device> {
+    const existingSerial = await this.repository.findBySerial(data.serial, data.tenantId);
 
-    async create(data: CreateDeviceDTO): Promise<Device> {
-
-        const existingSerial = await this.repository.findBySerial(data.serial, data.tenantId);
-
-        if (existingSerial) {
-            throw new Error('Serial number already exists for this tenant.');
-        }
-
-        await this.referenceValidator.assertReferences(
-            { residentId: data.residentId, apartmentId: data.apartmentId, condominiumId: data.condominiumId },
-            data.tenantId,
-        );
-
-        const requestedAt = new Date();
-        const estimatedDeliveryAt = new Date(requestedAt);
-        estimatedDeliveryAt.setDate(estimatedDeliveryAt.getDate() + data.deliverySLADays);
-
-        return this.repository.create({
-            ...data,
-            status: 'REQUESTED',
-            requestedAt,
-            estimatedDeliveryAt,
-        });
+    if (existingSerial) {
+      throw new Error('Serial number already exists for this tenant.');
     }
 
-    async findById(id: string, tenantId: string): Promise<Device> {
+    await this.referenceValidator.assertReferences(
+      {
+        residentId: data.residentId,
+        apartmentId: data.apartmentId,
+        condominiumId: data.condominiumId,
+      },
+      data.tenantId,
+    );
 
-        const device = await this.repository.findById(id, tenantId);
+    const requestedAt = new Date();
+    const estimatedDeliveryAt = new Date(requestedAt);
+    estimatedDeliveryAt.setDate(estimatedDeliveryAt.getDate() + data.deliverySLADays);
 
-        if (!device) {
-            throw new Error('Device not found');
-        }
+    return this.repository.create({
+      ...data,
+      status: 'REQUESTED',
+      requestedAt,
+      estimatedDeliveryAt,
+    });
+  }
 
-        return device;
+  async findById(id: string, tenantId: string): Promise<Device> {
+    const device = await this.repository.findById(id, tenantId);
+
+    if (!device) {
+      throw new Error('Device not found');
     }
 
-    async findAll(tenantId: string): Promise<Device[]> {
+    return device;
+  }
 
-        return this.repository.findAll(tenantId);
+  async findAll(tenantId: string): Promise<Device[]> {
+    return this.repository.findAll(tenantId);
+  }
+
+  async findByResidentId(residentId: string, tenantId: string): Promise<Device[]> {
+    return this.repository.findByResidentId(residentId, tenantId);
+  }
+
+  async findByApartmentId(apartmentId: string, tenantId: string): Promise<Device[]> {
+    return this.repository.findByApartmentId(apartmentId, tenantId);
+  }
+
+  async update(id: string, tenantId: string, data: UpdateDeviceDTO): Promise<Device> {
+    const existing = await this.repository.findById(id, tenantId);
+
+    if (!existing) {
+      throw new Error('Device not found');
     }
 
-    async findByResidentId(residentId: string, tenantId: string): Promise<Device[]> {
+    await this.referenceValidator.assertReferences(
+      { residentId: data.residentId, apartmentId: data.apartmentId },
+      tenantId,
+    );
 
-        return this.repository.findByResidentId(residentId, tenantId);
+    return this.repository.update(id, tenantId, data);
+  }
+
+  async activate(id: string, tenantId: string): Promise<Device> {
+    const existing = await this.repository.findById(id, tenantId);
+
+    if (!existing) {
+      throw new Error('Device not found');
     }
 
-    async findByApartmentId(apartmentId: string, tenantId: string): Promise<Device[]> {
-
-        return this.repository.findByApartmentId(apartmentId, tenantId);
+    if (existing.status !== 'DELIVERED') {
+      throw new Error('Only DELIVERED devices can be activated');
     }
 
-    async update(id: string, tenantId: string, data: UpdateDeviceDTO): Promise<Device> {
+    return this.repository.update(id, tenantId, { status: 'ACTIVE' });
+  }
 
-        const existing = await this.repository.findById(id, tenantId);
+  async block(id: string, tenantId: string): Promise<Device> {
+    const existing = await this.repository.findById(id, tenantId);
 
-        if (!existing) {
-            throw new Error('Device not found');
-        }
-
-        await this.referenceValidator.assertReferences(
-            { residentId: data.residentId, apartmentId: data.apartmentId },
-            tenantId,
-        );
-
-        return this.repository.update(id, tenantId,data);
+    if (!existing) {
+      throw new Error('Device not found');
     }
 
-    async activate(id: string, tenantId: string): Promise<Device> {
-
-        const existing = await this.repository.findById(id, tenantId);
-
-        if (!existing) {
-            throw new Error('Device not found');
-        }
-
-        if (existing.status !== 'DELIVERED') {
-            throw new Error('Only DELIVERED devices can be activated');
-        }
-
-        return this.repository.update(id, tenantId,{ status: 'ACTIVE' });
+    if (existing.status !== 'ACTIVE') {
+      throw new Error('Only ACTIVE devices can be blocked');
     }
 
-    async block(id: string, tenantId: string): Promise<Device> {
+    return this.repository.update(id, tenantId, { status: 'BLOCKED' });
+  }
 
-        const existing = await this.repository.findById(id, tenantId);
+  async markLost(id: string, tenantId: string): Promise<Device> {
+    const existing = await this.repository.findById(id, tenantId);
 
-        if (!existing) {
-            throw new Error('Device not found');
-        }
-
-        if (existing.status !== 'ACTIVE') {
-            throw new Error('Only ACTIVE devices can be blocked');
-        }
-
-        return this.repository.update(id, tenantId,{ status: 'BLOCKED' });
+    if (!existing) {
+      throw new Error('Device not found');
     }
 
-    async markLost(id: string, tenantId: string): Promise<Device> {
-
-        const existing = await this.repository.findById(id, tenantId);
-
-        if (!existing) {
-            throw new Error('Device not found');
-        }
-
-        if (existing.status !== 'ACTIVE' && existing.status !== 'BLOCKED') {
-            throw new Error('Only ACTIVE or BLOCKED devices can be marked as lost');
-        }
-
-        return this.repository.update(id, tenantId,{ status: 'LOST' });
+    if (existing.status !== 'ACTIVE' && existing.status !== 'BLOCKED') {
+      throw new Error('Only ACTIVE or BLOCKED devices can be marked as lost');
     }
 
-    async markReturned(id: string, tenantId: string): Promise<Device> {
+    return this.repository.update(id, tenantId, { status: 'LOST' });
+  }
 
-        const existing = await this.repository.findById(id, tenantId);
+  async markReturned(id: string, tenantId: string): Promise<Device> {
+    const existing = await this.repository.findById(id, tenantId);
 
-        if (!existing) {
-            throw new Error('Device not found');
-        }
-
-        const allowedStatuses: DeviceStatus[] = ['ACTIVE', 'BLOCKED', 'LOST'];
-
-        if (!allowedStatuses.includes(existing.status)) {
-            throw new Error('Only ACTIVE, BLOCKED or LOST devices can be marked as returned');
-        }
-
-        return this.repository.update(id, tenantId,{ status: 'RETURNED' });
+    if (!existing) {
+      throw new Error('Device not found');
     }
 
-    async advanceStatus(id: string, tenantId: string): Promise<Device> {
+    const allowedStatuses: DeviceStatus[] = ['ACTIVE', 'BLOCKED', 'LOST'];
 
-        const existing = await this.repository.findById(id, tenantId);
-
-        if (!existing) {
-            throw new Error('Device not found');
-        }
-
-        const cycle: Record<string, DeviceStatus> = {
-            REQUESTED: 'SEPARATING',
-            SEPARATING: 'SHIPPED',
-            SHIPPED: 'DELIVERED',
-        };
-
-        const next = cycle[existing.status];
-
-        if (!next) {
-            throw new Error(`Cannot advance status from ${existing.status}`);
-        }
-
-        return this.repository.update(id, tenantId,{ status: next });
+    if (!allowedStatuses.includes(existing.status)) {
+      throw new Error('Only ACTIVE, BLOCKED or LOST devices can be marked as returned');
     }
+
+    return this.repository.update(id, tenantId, { status: 'RETURNED' });
+  }
+
+  async advanceStatus(id: string, tenantId: string): Promise<Device> {
+    const existing = await this.repository.findById(id, tenantId);
+
+    if (!existing) {
+      throw new Error('Device not found');
+    }
+
+    const cycle: Record<string, DeviceStatus> = {
+      REQUESTED: 'SEPARATING',
+      SEPARATING: 'SHIPPED',
+      SHIPPED: 'DELIVERED',
+    };
+
+    const next = cycle[existing.status];
+
+    if (!next) {
+      throw new Error(`Cannot advance status from ${existing.status}`);
+    }
+
+    return this.repository.update(id, tenantId, { status: next });
+  }
 }
 
 export default DeviceService;

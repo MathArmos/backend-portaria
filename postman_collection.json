@@ -1,496 +1,496 @@
 {
-    "info": {
-        "name": "Guardian Agent — Backend Portaria",
-        "_postman_id": "guardian-backend-portaria-collection",
-        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  "info": {
+    "name": "Guardian Agent — Backend Portaria",
+    "_postman_id": "guardian-backend-portaria-collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
     },
-    "variable": [
+    {
+      "key": "tenantId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "condominiumId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "residentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accessRequestId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Tenant",
+      "item": [
         {
-            "key": "baseUrl",
-            "value": "http://localhost:3000",
-            "type": "string"
+          "name": "Create Tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenants",
+              "host": ["{{baseUrl}}"],
+              "path": ["tenants"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Condomínio Exemplo\",\n    \"document\": \"12345678000199\",\n    \"email\": \"contato@exemplo.com\",\n    \"slug\": \"condominioexemplo\",\n    \"active\": true\n}"
+            }
+          }
         },
         {
-            "key": "tenantId",
-            "value": "",
-            "type": "string"
+          "name": "Get Tenant by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tenants/{{tenantId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["tenants", "{{tenantId}}"]
+            }
+          }
         },
         {
-            "key": "condominiumId",
-            "value": "",
-            "type": "string"
+          "name": "Update Tenant",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenants/{{tenantId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["tenants", "{{tenantId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Condomínio Atualizado\",\n    \"email\": \"novo@exemplo.com\",\n    \"slug\": \"condominioatualizado\",\n    \"active\": true\n}"
+            }
+          }
         },
         {
-            "key": "residentId",
-            "value": "",
-            "type": "string"
-        },
-        {
-            "key": "accessRequestId",
-            "value": "",
-            "type": "string"
+          "name": "Delete Tenant",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tenants/{{tenantId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["tenants", "{{tenantId}}"]
+            }
+          }
         }
-    ],
-    "item": [
+      ]
+    },
+    {
+      "name": "Condominium",
+      "item": [
         {
-            "name": "Tenant",
-            "item": [
-                {
-                    "name": "Create Tenant",
-                    "request": {
-                        "method": "POST",
-                        "header": [
-                            {
-                                "key": "Content-Type",
-                                "value": "application/json"
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{baseUrl}}/tenants",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["tenants"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"name\": \"Condomínio Exemplo\",\n    \"document\": \"12345678000199\",\n    \"email\": \"contato@exemplo.com\",\n    \"slug\": \"condominioexemplo\",\n    \"active\": true\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "Get Tenant by ID",
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/tenants/{{tenantId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["tenants", "{{tenantId}}"]
-                        }
-                    }
-                },
-                {
-                    "name": "Update Tenant",
-                    "request": {
-                        "method": "PUT",
-                        "header": [
-                            {
-                                "key": "Content-Type",
-                                "value": "application/json"
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{baseUrl}}/tenants/{{tenantId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["tenants", "{{tenantId}}"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"name\": \"Condomínio Atualizado\",\n    \"email\": \"novo@exemplo.com\",\n    \"slug\": \"condominioatualizado\",\n    \"active\": true\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "Delete Tenant",
-                    "request": {
-                        "method": "DELETE",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/tenants/{{tenantId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["tenants", "{{tenantId}}"]
-                        }
-                    }
-                }
-            ]
+          "name": "Create Condominium",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/condominiums",
+              "host": ["{{baseUrl}}"],
+              "path": ["condominiums"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Residencial das Flores\",\n    \"address\": \"Rua das Flores, 123, São Paulo - SP\",\n    \"active\": true\n}"
+            }
+          }
         },
         {
-            "name": "Condominium",
-            "item": [
-                {
-                    "name": "Create Condominium",
-                    "request": {
-                        "method": "POST",
-                        "header": [
-                            {
-                                "key": "Content-Type",
-                                "value": "application/json"
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{baseUrl}}/condominiums",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["condominiums"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"name\": \"Residencial das Flores\",\n    \"address\": \"Rua das Flores, 123, São Paulo - SP\",\n    \"active\": true\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "Get Condominium by ID",
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/condominiums/{{condominiumId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["condominiums", "{{condominiumId}}"]
-                        }
-                    }
-                },
-                {
-                    "name": "Update Condominium",
-                    "request": {
-                        "method": "PUT",
-                        "header": [
-                            {
-                                "key": "Content-Type",
-                                "value": "application/json"
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{baseUrl}}/condominiums/{{condominiumId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["condominiums", "{{condominiumId}}"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"name\": \"Residencial das Flores Atualizado\",\n    \"address\": \"Av. Paulista, 1000, São Paulo - SP\"\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "Delete Condominium",
-                    "request": {
-                        "method": "DELETE",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/condominiums/{{condominiumId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["condominiums", "{{condominiumId}}"]
-                        }
-                    }
-                }
-            ]
+          "name": "Get Condominium by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/condominiums/{{condominiumId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["condominiums", "{{condominiumId}}"]
+            }
+          }
         },
         {
-            "name": "Access Request",
-            "item": [
-                {
-                    "name": "[201] Create — VISITOR (1 guest)",
-                    "event": [
-                        {
-                            "listen": "test",
-                            "script": {
-                                "exec": [
-                                    "if (pm.response.code === 201) {",
-                                    "    pm.collectionVariables.set('accessRequestId', pm.response.json().id);",
-                                    "}"
-                                ],
-                                "type": "text/javascript"
-                            }
-                        }
-                    ],
-                    "request": {
-                        "method": "POST",
-                        "header": [{ "key": "Content-Type", "value": "application/json" }],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"VISITOR\",\n    \"scheduledAt\": \"2026-04-10T14:00:00Z\",\n    \"guests\": [\n        { \"name\": \"João Silva\", \"document\": \"123.456.789-00\" }\n    ]\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "[201] Create — SERVICE_PROVIDER (com scheduledEndAt)",
-                    "request": {
-                        "method": "POST",
-                        "header": [{ "key": "Content-Type", "value": "application/json" }],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"SERVICE_PROVIDER\",\n    \"scheduledAt\": \"2026-04-10T09:00:00Z\",\n    \"scheduledEndAt\": \"2026-04-10T12:00:00Z\",\n    \"allowReentry\": true,\n    \"guests\": [\n        { \"name\": \"Carlos Eletricista\", \"document\": \"987.654.321-00\" }\n    ]\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "[201] Create — GUEST_LIST (múltiplos convidados)",
-                    "request": {
-                        "method": "POST",
-                        "header": [{ "key": "Content-Type", "value": "application/json" }],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"GUEST_LIST\",\n    \"scheduledAt\": \"2026-04-15T18:00:00Z\",\n    \"guests\": [\n        { \"name\": \"Ana Costa\" },\n        { \"name\": \"Pedro Lima\" },\n        { \"name\": \"Maria Souza\", \"document\": \"111.222.333-44\" }\n    ]\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "[201] Create — REAL_ESTATE_AGENT",
-                    "request": {
-                        "method": "POST",
-                        "header": [{ "key": "Content-Type", "value": "application/json" }],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"REAL_ESTATE_AGENT\",\n    \"scheduledAt\": \"2026-04-12T10:00:00Z\",\n    \"guests\": [\n        { \"name\": \"Luiza Corretor\", \"document\": \"555.666.777-88\" },\n        { \"name\": \"Comprador Interessado\" }\n    ]\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "[400] Create — SERVICE_PROVIDER sem scheduledEndAt",
-                    "request": {
-                        "method": "POST",
-                        "header": [{ "key": "Content-Type", "value": "application/json" }],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"SERVICE_PROVIDER\",\n    \"scheduledAt\": \"2026-04-10T09:00:00Z\",\n    \"guests\": [\n        { \"name\": \"Carlos Eletricista\" }\n    ]\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "[400] Create — guests vazio",
-                    "request": {
-                        "method": "POST",
-                        "header": [{ "key": "Content-Type", "value": "application/json" }],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"VISITOR\",\n    \"scheduledAt\": \"2026-04-10T14:00:00Z\",\n    \"guests\": []\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "[400] Create — campo obrigatório faltando (sem tenantId)",
-                    "request": {
-                        "method": "POST",
-                        "header": [{ "key": "Content-Type", "value": "application/json" }],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"VISITOR\",\n    \"scheduledAt\": \"2026-04-10T14:00:00Z\",\n    \"guests\": [\n        { \"name\": \"João Silva\" }\n    ]\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "[200] Get by ID",
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests", "{{accessRequestId}}"]
-                        }
-                    }
-                },
-                {
-                    "name": "[404] Get by ID — não encontrado",
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests/00000000-0000-0000-0000-000000000000",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests", "00000000-0000-0000-0000-000000000000"]
-                        }
-                    }
-                },
-                {
-                    "name": "[200] List by residentId",
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests/resident/{{residentId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests", "resident", "{{residentId}}"]
-                        }
-                    }
-                },
-                {
-                    "name": "[200] List all by tenantId",
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests?tenantId={{tenantId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests"],
-                            "query": [{ "key": "tenantId", "value": "{{tenantId}}" }]
-                        }
-                    }
-                },
-                {
-                    "name": "[200] List by tenantId + status=PENDING",
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests?tenantId={{tenantId}}&status=PENDING",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests"],
-                            "query": [
-                                { "key": "tenantId", "value": "{{tenantId}}" },
-                                { "key": "status", "value": "PENDING" }
-                            ]
-                        }
-                    }
-                },
-                {
-                    "name": "[200] Update — atualizar scheduledAt",
-                    "request": {
-                        "method": "PATCH",
-                        "header": [{ "key": "Content-Type", "value": "application/json" }],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests", "{{accessRequestId}}"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"scheduledAt\": \"2026-04-11T16:00:00Z\"\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "[200] Cancel — status PENDING → CANCELLED",
-                    "request": {
-                        "method": "PATCH",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}/cancel",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests", "{{accessRequestId}}", "cancel"]
-                        }
-                    }
-                },
-                {
-                    "name": "[409] Cancel — status não PENDING (já CANCELLED)",
-                    "request": {
-                        "method": "PATCH",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}/cancel",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests", "{{accessRequestId}}", "cancel"]
-                        }
-                    }
-                },
-                {
-                    "name": "[404] Cancel — não encontrado",
-                    "request": {
-                        "method": "PATCH",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/access-requests/00000000-0000-0000-0000-000000000000/cancel",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["access-requests", "00000000-0000-0000-0000-000000000000", "cancel"]
-                        }
-                    }
-                }
-            ]
+          "name": "Update Condominium",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/condominiums/{{condominiumId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["condominiums", "{{condominiumId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Residencial das Flores Atualizado\",\n    \"address\": \"Av. Paulista, 1000, São Paulo - SP\"\n}"
+            }
+          }
         },
         {
-            "name": "Condominium Rules",
-            "item": [
-                {
-                    "name": "Create Condominium Rules",
-                    "request": {
-                        "method": "POST",
-                        "header": [
-                            {
-                                "key": "Content-Type",
-                                "value": "application/json"
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{baseUrl}}/condominium-rules",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["condominium-rules"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"tenantId\": \"{{tenantId}}\",\n    \"requiresVisitorDocument\": true,\n    \"allowsVisitorOnWeekend\": true,\n    \"visitorCheckInTime\": \"08:00\",\n    \"visitorCheckOutTime\": \"22:00\",\n    \"requiresProviderDocument\": true,\n    \"allowsProviderOnWeekend\": false,\n    \"providerCheckInTime\": \"08:00\",\n    \"providerCheckOutTime\": \"18:00\",\n    \"allowsRemoteAuthorization\": true,\n    \"maxSimultaneousVisitors\": 5,\n    \"customProcedures\": null\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "Get Condominium Rules by Condominium ID",
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/condominium-rules/{{condominiumId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["condominium-rules", "{{condominiumId}}"]
-                        }
-                    }
-                },
-                {
-                    "name": "Update Condominium Rules",
-                    "request": {
-                        "method": "PUT",
-                        "header": [
-                            {
-                                "key": "Content-Type",
-                                "value": "application/json"
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{baseUrl}}/condominium-rules/{{condominiumId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["condominium-rules", "{{condominiumId}}"]
-                        },
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"allowsVisitorOnWeekend\": false,\n    \"visitorCheckInTime\": \"09:00\",\n    \"visitorCheckOutTime\": \"21:00\",\n    \"allowsRemoteAuthorization\": false,\n    \"maxSimultaneousVisitors\": 3,\n    \"customProcedures\": \"Visitantes devem aguardar na portaria até autorização do morador.\"\n}"
-                        }
-                    }
-                },
-                {
-                    "name": "Delete Condominium Rules",
-                    "request": {
-                        "method": "DELETE",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/condominium-rules/{{condominiumId}}",
-                            "host": ["{{baseUrl}}"],
-                            "path": ["condominium-rules", "{{condominiumId}}"]
-                        }
-                    }
-                }
-            ]
+          "name": "Delete Condominium",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/condominiums/{{condominiumId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["condominiums", "{{condominiumId}}"]
+            }
+          }
         }
-    ]
+      ]
+    },
+    {
+      "name": "Access Request",
+      "item": [
+        {
+          "name": "[201] Create — VISITOR (1 guest)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('accessRequestId', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"VISITOR\",\n    \"scheduledAt\": \"2026-04-10T14:00:00Z\",\n    \"guests\": [\n        { \"name\": \"João Silva\", \"document\": \"123.456.789-00\" }\n    ]\n}"
+            }
+          }
+        },
+        {
+          "name": "[201] Create — SERVICE_PROVIDER (com scheduledEndAt)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"SERVICE_PROVIDER\",\n    \"scheduledAt\": \"2026-04-10T09:00:00Z\",\n    \"scheduledEndAt\": \"2026-04-10T12:00:00Z\",\n    \"allowReentry\": true,\n    \"guests\": [\n        { \"name\": \"Carlos Eletricista\", \"document\": \"987.654.321-00\" }\n    ]\n}"
+            }
+          }
+        },
+        {
+          "name": "[201] Create — GUEST_LIST (múltiplos convidados)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"GUEST_LIST\",\n    \"scheduledAt\": \"2026-04-15T18:00:00Z\",\n    \"guests\": [\n        { \"name\": \"Ana Costa\" },\n        { \"name\": \"Pedro Lima\" },\n        { \"name\": \"Maria Souza\", \"document\": \"111.222.333-44\" }\n    ]\n}"
+            }
+          }
+        },
+        {
+          "name": "[201] Create — REAL_ESTATE_AGENT",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"REAL_ESTATE_AGENT\",\n    \"scheduledAt\": \"2026-04-12T10:00:00Z\",\n    \"guests\": [\n        { \"name\": \"Luiza Corretor\", \"document\": \"555.666.777-88\" },\n        { \"name\": \"Comprador Interessado\" }\n    ]\n}"
+            }
+          }
+        },
+        {
+          "name": "[400] Create — SERVICE_PROVIDER sem scheduledEndAt",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"SERVICE_PROVIDER\",\n    \"scheduledAt\": \"2026-04-10T09:00:00Z\",\n    \"guests\": [\n        { \"name\": \"Carlos Eletricista\" }\n    ]\n}"
+            }
+          }
+        },
+        {
+          "name": "[400] Create — guests vazio",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"tenantId\": \"{{tenantId}}\",\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"VISITOR\",\n    \"scheduledAt\": \"2026-04-10T14:00:00Z\",\n    \"guests\": []\n}"
+            }
+          }
+        },
+        {
+          "name": "[400] Create — campo obrigatório faltando (sem tenantId)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"residentId\": \"{{residentId}}\",\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"type\": \"VISITOR\",\n    \"scheduledAt\": \"2026-04-10T14:00:00Z\",\n    \"guests\": [\n        { \"name\": \"João Silva\" }\n    ]\n}"
+            }
+          }
+        },
+        {
+          "name": "[200] Get by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests", "{{accessRequestId}}"]
+            }
+          }
+        },
+        {
+          "name": "[404] Get by ID — não encontrado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests/00000000-0000-0000-0000-000000000000",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests", "00000000-0000-0000-0000-000000000000"]
+            }
+          }
+        },
+        {
+          "name": "[200] List by residentId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests/resident/{{residentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests", "resident", "{{residentId}}"]
+            }
+          }
+        },
+        {
+          "name": "[200] List all by tenantId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests?tenantId={{tenantId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests"],
+              "query": [{ "key": "tenantId", "value": "{{tenantId}}" }]
+            }
+          }
+        },
+        {
+          "name": "[200] List by tenantId + status=PENDING",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests?tenantId={{tenantId}}&status=PENDING",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests"],
+              "query": [
+                { "key": "tenantId", "value": "{{tenantId}}" },
+                { "key": "status", "value": "PENDING" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[200] Update — atualizar scheduledAt",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests", "{{accessRequestId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"scheduledAt\": \"2026-04-11T16:00:00Z\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[200] Cancel — status PENDING → CANCELLED",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests", "{{accessRequestId}}", "cancel"]
+            }
+          }
+        },
+        {
+          "name": "[409] Cancel — status não PENDING (já CANCELLED)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests/{{accessRequestId}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests", "{{accessRequestId}}", "cancel"]
+            }
+          }
+        },
+        {
+          "name": "[404] Cancel — não encontrado",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/access-requests/00000000-0000-0000-0000-000000000000/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["access-requests", "00000000-0000-0000-0000-000000000000", "cancel"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Condominium Rules",
+      "item": [
+        {
+          "name": "Create Condominium Rules",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/condominium-rules",
+              "host": ["{{baseUrl}}"],
+              "path": ["condominium-rules"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"condominiumId\": \"{{condominiumId}}\",\n    \"tenantId\": \"{{tenantId}}\",\n    \"requiresVisitorDocument\": true,\n    \"allowsVisitorOnWeekend\": true,\n    \"visitorCheckInTime\": \"08:00\",\n    \"visitorCheckOutTime\": \"22:00\",\n    \"requiresProviderDocument\": true,\n    \"allowsProviderOnWeekend\": false,\n    \"providerCheckInTime\": \"08:00\",\n    \"providerCheckOutTime\": \"18:00\",\n    \"allowsRemoteAuthorization\": true,\n    \"maxSimultaneousVisitors\": 5,\n    \"customProcedures\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Condominium Rules by Condominium ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/condominium-rules/{{condominiumId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["condominium-rules", "{{condominiumId}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Condominium Rules",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/condominium-rules/{{condominiumId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["condominium-rules", "{{condominiumId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"allowsVisitorOnWeekend\": false,\n    \"visitorCheckInTime\": \"09:00\",\n    \"visitorCheckOutTime\": \"21:00\",\n    \"allowsRemoteAuthorization\": false,\n    \"maxSimultaneousVisitors\": 3,\n    \"customProcedures\": \"Visitantes devem aguardar na portaria até autorização do morador.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Condominium Rules",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/condominium-rules/{{condominiumId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["condominium-rules", "{{condominiumId}}"]
+            }
+          }
+        }
+      ]
+    }
+  ]
 }

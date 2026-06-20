@@ -80,7 +80,16 @@ export interface SituatorPersonEvent {
 }
 
 export interface SituatorOtherEvent {
-  type: 'scheduling' | 'visitorScheduling' | 'personUnit' | 'personCredencial' | 'unit' | 'zone' | 'vehicle' | 'personVehicle' | 'credential';
+  type:
+    | 'scheduling'
+    | 'visitorScheduling'
+    | 'personUnit'
+    | 'personCredencial'
+    | 'unit'
+    | 'zone'
+    | 'vehicle'
+    | 'personVehicle'
+    | 'credential';
   subtype: number;
   accountId: number;
 }

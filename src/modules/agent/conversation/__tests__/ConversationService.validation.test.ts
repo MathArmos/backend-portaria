@@ -17,10 +17,11 @@ jest.mock('../../../../lib/queues/ReviewQueue', () => ({
 }));
 
 function makeService(overrides: Record<string, any> = {}) {
-
   const mocks = {
     residentService: {
-      findByPhone: jest.fn().mockResolvedValue({ id: 'r1', name: 'Ana', apartmentId: 'apt-1', condominiumId: 'c1' }),
+      findByPhone: jest
+        .fn()
+        .mockResolvedValue({ id: 'r1', name: 'Ana', apartmentId: 'apt-1', condominiumId: 'c1' }),
     },
     condominiumService: {
       findById: jest.fn().mockResolvedValue({ id: 'c1', personalityJson: null }),
@@ -66,7 +67,18 @@ function makeService(overrides: Record<string, any> = {}) {
       findActiveByPhone: jest.fn().mockResolvedValue([]),
     },
     apartmentRepository: {
-      findById: jest.fn().mockResolvedValue({ id: 'apt-1', tenantId: 'tenant-test', condominiumId: 'c1', identifier: '101', block: null, floor: null, type: 'APARTMENT', active: true, createdAt: new Date(), updatedAt: new Date() }),
+      findById: jest.fn().mockResolvedValue({
+        id: 'apt-1',
+        tenantId: 'tenant-test',
+        condominiumId: 'c1',
+        identifier: '101',
+        block: null,
+        floor: null,
+        type: 'APARTMENT',
+        active: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }),
     },
     redis: {
       set: jest.fn().mockResolvedValue('OK'),
@@ -112,12 +124,14 @@ const baseJob = {
 };
 
 describe('resolvePersonality', () => {
-
-  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
-  afterAll(() => { delete process.env.TENANT_ID; });
+  beforeAll(() => {
+    process.env.TENANT_ID = 'tenant-test';
+  });
+  afterAll(() => {
+    delete process.env.TENANT_ID;
+  });
 
   it('[PERSONALITY-01] personalityJson válido com todos os 6 campos → usa objeto fornecido', async () => {
-
     const customPersonality = {
       agentName: 'Sofia',
       tone: 'friendly',
@@ -135,31 +149,35 @@ describe('resolvePersonality', () => {
 
     await service.processMessage(baseJob as any);
 
-    const [,,,, personalityArg] = mocks.systemPromptBuilder.build.mock.calls[0];
+    const [, , , , personalityArg] = mocks.systemPromptBuilder.build.mock.calls[0];
 
     expect(personalityArg).toEqual(customPersonality);
   });
 
   it('[PERSONALITY-02] personalityJson com campo obrigatório ausente → usa DEFAULT_FORMAL', async () => {
-
     const { service, mocks } = makeService({
       condominiumService: {
         findById: jest.fn().mockResolvedValue({
           id: 'c1',
-          personalityJson: { agentName: 'Sofia', useEmojis: true, typingSpeedCps: 30, askBeforeAnswering: true, maxMessagesPerResponse: 4 },
+          personalityJson: {
+            agentName: 'Sofia',
+            useEmojis: true,
+            typingSpeedCps: 30,
+            askBeforeAnswering: true,
+            maxMessagesPerResponse: 4,
+          },
         }),
       },
     });
 
     await service.processMessage(baseJob as any);
 
-    const [,,,, personalityArg] = mocks.systemPromptBuilder.build.mock.calls[0];
+    const [, , , , personalityArg] = mocks.systemPromptBuilder.build.mock.calls[0];
 
     expect(personalityArg).toEqual(DEFAULT_FORMAL);
   });
 
   it('[PERSONALITY-03] personalityJson é null → usa DEFAULT_FORMAL', async () => {
-
     const { service, mocks } = makeService({
       condominiumService: {
         findById: jest.fn().mockResolvedValue({ id: 'c1', personalityJson: null }),
@@ -168,13 +186,12 @@ describe('resolvePersonality', () => {
 
     await service.processMessage(baseJob as any);
 
-    const [,,,, personalityArg] = mocks.systemPromptBuilder.build.mock.calls[0];
+    const [, , , , personalityArg] = mocks.systemPromptBuilder.build.mock.calls[0];
 
     expect(personalityArg).toEqual(DEFAULT_FORMAL);
   });
 
   it('[PERSONALITY-04] personalityJson é uma string → usa DEFAULT_FORMAL', async () => {
-
     const { service, mocks } = makeService({
       condominiumService: {
         findById: jest.fn().mockResolvedValue({ id: 'c1', personalityJson: 'not-an-object' }),
@@ -183,19 +200,21 @@ describe('resolvePersonality', () => {
 
     await service.processMessage(baseJob as any);
 
-    const [,,,, personalityArg] = mocks.systemPromptBuilder.build.mock.calls[0];
+    const [, , , , personalityArg] = mocks.systemPromptBuilder.build.mock.calls[0];
 
     expect(personalityArg).toEqual(DEFAULT_FORMAL);
   });
 });
 
 describe('processMessage — mensagem não-text', () => {
-
-  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
-  afterAll(() => { delete process.env.TENANT_ID; });
+  beforeAll(() => {
+    process.env.TENANT_ID = 'tenant-test';
+  });
+  afterAll(() => {
+    delete process.env.TENANT_ID;
+  });
 
   it('[NON-TEXT-01] type=image → llmService.chat e messageDispatcherService.dispatch NÃO chamados', async () => {
-
     const { service, mocks } = makeService();
     const imageJob = { ...baseJob, type: 'image', text: undefined };
 
@@ -206,7 +225,6 @@ describe('processMessage — mensagem não-text', () => {
   });
 
   it('[NON-TEXT-02] type=text com text undefined → llmService.chat NÃO chamado', async () => {
-
     const { service, mocks } = makeService();
     const noTextJob = { ...baseJob, type: 'text', text: undefined };
 
@@ -216,7 +234,6 @@ describe('processMessage — mensagem não-text', () => {
   });
 
   it('[NON-TEXT-03] type=text com text="Oi" → llmService.chat chamado', async () => {
-
     const { service, mocks } = makeService();
 
     await service.processMessage(baseJob as any);
@@ -226,15 +243,18 @@ describe('processMessage — mensagem não-text', () => {
 });
 
 describe('handleReviewResponse', () => {
+  beforeAll(() => {
+    process.env.TENANT_ID = 'tenant-test';
+  });
+  afterAll(() => {
+    delete process.env.TENANT_ID;
+  });
 
-  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
-  afterAll(() => { delete process.env.TENANT_ID; });
-
-  const awaitingSession = { id: 's1', status: 'AWAITING_FOLLOWUP' };
+  // updatedAt now → within the RF-1 review window, so messages route to the review handler.
+  const awaitingSession = { id: 's1', status: 'AWAITING_FOLLOWUP', updatedAt: new Date() };
   const pendingEscalation = [{ id: 'esc-1', status: 'PENDING', createdAt: new Date() }];
 
   function makeReviewService(extra: Record<string, any> = {}) {
-
     return makeService({
       sessionService: {
         findOpenByPhone: jest.fn().mockResolvedValue(awaitingSession),
@@ -251,27 +271,30 @@ describe('handleReviewResponse', () => {
   }
 
   it('[REVIEW-01] rating=1 (mínimo) → addReview com rating 1 e sessão fechada', async () => {
-
     const { service, mocks } = makeReviewService();
 
     await service.processMessage({ ...baseJob, text: '1' } as any);
 
-    expect(mocks.escalationService.addReview).toHaveBeenCalledWith({ escalationId: 'esc-1', rating: 1 }, 'tenant-test');
+    expect(mocks.escalationService.addReview).toHaveBeenCalledWith(
+      { escalationId: 'esc-1', rating: 1 },
+      'tenant-test',
+    );
     expect(mocks.sessionService.updateStatus).toHaveBeenCalledWith('s1', 'tenant-test', 'CLOSED');
   });
 
   it('[REVIEW-02] rating=5 (máximo) → addReview com rating 5 e sessão fechada', async () => {
-
     const { service, mocks } = makeReviewService();
 
     await service.processMessage({ ...baseJob, text: '5' } as any);
 
-    expect(mocks.escalationService.addReview).toHaveBeenCalledWith({ escalationId: 'esc-1', rating: 5 }, 'tenant-test');
+    expect(mocks.escalationService.addReview).toHaveBeenCalledWith(
+      { escalationId: 'esc-1', rating: 5 },
+      'tenant-test',
+    );
     expect(mocks.sessionService.updateStatus).toHaveBeenCalledWith('s1', 'tenant-test', 'CLOSED');
   });
 
   it('[REVIEW-03] rating=3 → sendText contendo "Obrigado pela avaliação"', async () => {
-
     const { service, mocks } = makeReviewService();
 
     await service.processMessage({ ...baseJob, text: '3' } as any);
@@ -283,7 +306,6 @@ describe('handleReviewResponse', () => {
   });
 
   it('[REVIEW-04] rating inválido "abc" (1ª tentativa) → sendText com "1 a 5"; updateStatus NÃO chamado', async () => {
-
     const { service, mocks } = makeReviewService();
 
     await service.processMessage({ ...baseJob, text: 'abc' } as any);
@@ -296,7 +318,6 @@ describe('handleReviewResponse', () => {
   });
 
   it('[REVIEW-05] rating inválido "0" (1ª tentativa) → sendText com "1 a 5"; updateStatus NÃO chamado', async () => {
-
     const { service, mocks } = makeReviewService();
 
     await service.processMessage({ ...baseJob, text: '0' } as any);
@@ -309,7 +330,6 @@ describe('handleReviewResponse', () => {
   });
 
   it('[REVIEW-06] rating inválido "6" (1ª tentativa) → sendText com "1 a 5"; updateStatus NÃO chamado', async () => {
-
     const { service, mocks } = makeReviewService();
 
     await service.processMessage({ ...baseJob, text: '6' } as any);
@@ -322,7 +342,6 @@ describe('handleReviewResponse', () => {
   });
 
   it('[REVIEW-07] 2ª tentativa inválida "abc" → sessão CLOSED, sendText com "Encerrando", redis.del chamado', async () => {
-
     const { service, mocks } = makeReviewService({
       redis: {
         set: jest.fn().mockResolvedValue('OK'),
@@ -344,7 +363,6 @@ describe('handleReviewResponse', () => {
   });
 
   it('[REVIEW-08] 2ª tentativa inválida "0" → sessão CLOSED, sendText com "Encerrando", redis.del chamado', async () => {
-
     const { service, mocks } = makeReviewService({
       redis: {
         set: jest.fn().mockResolvedValue('OK'),
@@ -367,12 +385,14 @@ describe('handleReviewResponse', () => {
 });
 
 describe('keyword escalation — cobertura de keywords restantes', () => {
-
-  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
-  afterAll(() => { delete process.env.TENANT_ID; });
+  beforeAll(() => {
+    process.env.TENANT_ID = 'tenant-test';
+  });
+  afterAll(() => {
+    delete process.env.TENANT_ID;
+  });
 
   it('[KW-01] "preciso de um humano aqui" → escalationService.create chamado; llmService.chat NÃO chamado', async () => {
-
     const { service, mocks } = makeService();
 
     await service.processMessage({ ...baseJob, text: 'preciso de um humano aqui' } as any);
@@ -382,7 +402,6 @@ describe('keyword escalation — cobertura de keywords restantes', () => {
   });
 
   it('[KW-02] "quero falar com uma pessoa" → escalationService.create chamado', async () => {
-
     const { service, mocks } = makeService();
 
     await service.processMessage({ ...baseJob, text: 'quero falar com uma pessoa' } as any);
@@ -391,7 +410,6 @@ describe('keyword escalation — cobertura de keywords restantes', () => {
   });
 
   it('[KW-03] "pode falar com alguém para mim?" → escalationService.create chamado', async () => {
-
     const { service, mocks } = makeService();
 
     await service.processMessage({ ...baseJob, text: 'pode falar com alguém para mim?' } as any);
@@ -400,17 +418,18 @@ describe('keyword escalation — cobertura de keywords restantes', () => {
   });
 
   it('[KW-04] sem keyword → escalationService.create NÃO chamado; llmService.chat chamado', async () => {
-
     const { service, mocks } = makeService();
 
-    await service.processMessage({ ...baseJob, text: 'Olá, preciso de ajuda com minha encomenda' } as any);
+    await service.processMessage({
+      ...baseJob,
+      text: 'Olá, preciso de ajuda com minha encomenda',
+    } as any);
 
     expect(mocks.escalationService.create).not.toHaveBeenCalled();
     expect(mocks.llmService.chat).toHaveBeenCalled();
   });
 
   it('[KW-05] "HUMANO" (maiúscula) → escalationService.create chamado (case-insensitive)', async () => {
-
     const { service, mocks } = makeService();
 
     await service.processMessage({ ...baseJob, text: 'HUMANO' } as any);

@@ -22,15 +22,11 @@ export const createOccurrenceSchema = object({
     .required(),
   reason: string().min(5).optional().nullable(),
   metadata: object().optional().nullable(),
-  createdBy: mixed<ActorRole>()
-    .oneOf(['AGENT', 'OPERATOR', 'QUALITY'])
-    .required(),
+  createdBy: mixed<ActorRole>().oneOf(['AGENT', 'OPERATOR', 'QUALITY']).required(),
 }).noUnknown(true);
 
 export const updateOccurrenceSchema = object({
-  status: mixed<OccurrenceStatus>()
-    .oneOf(['OPEN', 'IN_PROGRESS', 'RESOLVED'])
-    .optional(),
+  status: mixed<OccurrenceStatus>().oneOf(['OPEN', 'IN_PROGRESS', 'RESOLVED']).optional(),
   reason: string().min(5).optional(),
   resolvedAt: string().optional(),
 }).noUnknown(true);

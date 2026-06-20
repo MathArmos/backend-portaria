@@ -2,76 +2,74 @@ import { Action, ActionStatus, ActionType, CreateActionDTO } from '../../models/
 import { IActionRepository } from '../IActionRepository';
 
 export class InMemoryActionRepository implements IActionRepository {
-    public storage: Action[] = [];
+  public storage: Action[] = [];
 
-    async create(data: CreateActionDTO): Promise<Action> {
+  async create(data: CreateActionDTO): Promise<Action> {
+    const action: Action = {
+      id: crypto.randomUUID(),
+      ...data,
+      status: 'PENDING',
+      result: null,
+      executedAt: null,
+      createdAt: new Date(),
+    };
 
-        const action: Action = {
-            id: crypto.randomUUID(),
-            ...data,
-            status: 'PENDING',
-            result: null,
-            executedAt: null,
-            createdAt: new Date(),
-        };
+    this.storage.push(action);
 
-        this.storage.push(action);
+    return action;
+  }
 
-        return action;
-    }
+  async findById(id: string): Promise<Action | null> {
+    return this.storage.find((item) => item.id === id) ?? null;
+  }
 
-    async findById(id: string): Promise<Action | null> {
+  async findBySessionId(sessionId: string): Promise<Action[]> {
+    return this.storage.filter((item) => item.sessionId === sessionId);
+  }
 
-        return this.storage.find((item) => item.id === id) ?? null;
-    }
+  async findAll(tenantId: string): Promise<Action[]> {
+    return this.storage.filter((item) => item.tenantId === tenantId);
+  }
 
-    async findBySessionId(sessionId: string): Promise<Action[]> {
+  async markAsExecuted(id: string, result: Record<string, unknown>): Promise<Action> {
+    const index = this.storage.findIndex((item) => item.id === id);
 
-        return this.storage.filter((item) => item.sessionId === sessionId);
-    }
+    this.storage[index] = {
+      ...this.storage[index],
+      status: 'EXECUTED',
+      result,
+      executedAt: new Date(),
+    };
 
-    async findAll(tenantId: string): Promise<Action[]> {
+    return this.storage[index];
+  }
 
-        return this.storage.filter((item) => item.tenantId === tenantId);
-    }
+  async markAsFailed(id: string, result?: Record<string, unknown>): Promise<Action> {
+    const index = this.storage.findIndex((item) => item.id === id);
 
-    async markAsExecuted(id: string, result: Record<string, unknown>): Promise<Action> {
+    this.storage[index] = {
+      ...this.storage[index],
+      status: 'FAILED',
+      result: result ?? null,
+      executedAt: new Date(),
+    };
 
-        const index = this.storage.findIndex((item) => item.id === id);
+    return this.storage[index];
+  }
 
-        this.storage[index] = {
-            ...this.storage[index],
-            status: 'EXECUTED',
-            result,
-            executedAt: new Date(),
-        };
-
-        return this.storage[index];
-    }
-
-    async markAsFailed(id: string, result?: Record<string, unknown>): Promise<Action> {
-
-        const index = this.storage.findIndex((item) => item.id === id);
-
-        this.storage[index] = {
-            ...this.storage[index],
-            status: 'FAILED',
-            result: result ?? null,
-            executedAt: new Date(),
-        };
-
-        return this.storage[index];
-    }
-
-    async countByTypeAndStatus(tenantId: string, type: ActionType, status: ActionStatus, since: Date): Promise<number> {
-
-        return this.storage.filter(
-            (item) =>
-                item.tenantId === tenantId &&
-                item.type === type &&
-                item.status === status &&
-                item.executedAt !== null &&
-                item.executedAt >= since,
-        ).length;
-    }
+  async countByTypeAndStatus(
+    tenantId: string,
+    type: ActionType,
+    status: ActionStatus,
+    since: Date,
+  ): Promise<number> {
+    return this.storage.filter(
+      (item) =>
+        item.tenantId === tenantId &&
+        item.type === type &&
+        item.status === status &&
+        item.executedAt !== null &&
+        item.executedAt >= since,
+    ).length;
+  }
 }

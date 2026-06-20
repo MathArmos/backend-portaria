@@ -1,7 +1,7 @@
 import { PrismaResidentRepository } from '../repositories/prisma/PrismaResidentRepository';
 import { prisma } from '../../../database/prisma';
-import ResidentService from "../services/ResidentService";
-import ResidentController from "../controllers/ResidentController";
+import ResidentService from '../services/ResidentService';
+import ResidentController from '../controllers/ResidentController';
 import { apartmentRepository } from '../../apartment/factories/ApartmentFactory';
 
 const residentRepository = new PrismaResidentRepository(prisma);

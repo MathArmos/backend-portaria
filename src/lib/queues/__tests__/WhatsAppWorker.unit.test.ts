@@ -29,15 +29,12 @@ const mockJobData = {
 };
 
 describe('WhatsAppWorker', () => {
-
   it('[WW-a] Worker instanciado com nome de fila "whatsapp-messages"', () => {
-
     expect(MockWorker).toHaveBeenCalledTimes(1);
     expect(MockWorker.mock.calls[0][0]).toBe('whatsapp-messages');
   });
 
   it('[WW-b] processador chama conversationService.processMessage com job.data correto', async () => {
-
     const { conversationService } = require('../../../modules/agent/factories/AgentFactory');
     const processorFn = MockWorker.mock.calls[0][1] as Function;
 
@@ -48,14 +45,12 @@ describe('WhatsAppWorker', () => {
   });
 
   it('[WW-c] processador não lança exceção com job.data undefined', async () => {
-
     const processorFn = MockWorker.mock.calls[0][1] as Function;
 
     await expect(processorFn({ data: undefined })).resolves.not.toThrow();
   });
 
   it('[WW-d] handler failed aciona escalateFailedJob quando job.data está presente', async () => {
-
     const { conversationService } = require('../../../modules/agent/factories/AgentFactory');
     const workerInstance = MockWorker.mock.instances[0];
     const onCalls = (workerInstance.on as jest.Mock).mock.calls;

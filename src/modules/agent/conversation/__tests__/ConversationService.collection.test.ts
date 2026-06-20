@@ -17,13 +17,19 @@ jest.mock('../../../../lib/queues/ReviewQueue', () => ({
 }));
 
 function makeService(overrides: Record<string, any> = {}) {
-
   const mocks = {
     residentService: {
-      findByPhone: jest.fn().mockResolvedValue({ id: 'r1', name: 'Ana', apartmentId: 'apt-1', condominiumId: 'c1' }),
+      findByPhone: jest
+        .fn()
+        .mockResolvedValue({ id: 'r1', name: 'Ana', apartmentId: 'apt-1', condominiumId: 'c1' }),
     },
     condominiumService: {
-      findById: jest.fn().mockResolvedValue({ id: 'c1', name: 'Cond. Teste', personalityJson: null, situatorAccountId: null }),
+      findById: jest.fn().mockResolvedValue({
+        id: 'c1',
+        name: 'Cond. Teste',
+        personalityJson: null,
+        situatorAccountId: null,
+      }),
     },
     condominiumRulesService: {
       findByCondominiumId: jest.fn().mockRejectedValue(new Error('not configured')),
@@ -66,7 +72,18 @@ function makeService(overrides: Record<string, any> = {}) {
       findActiveByPhone: jest.fn().mockResolvedValue([]),
     },
     apartmentRepository: {
-      findById: jest.fn().mockResolvedValue({ id: 'apt-1', tenantId: 'tenant-test', condominiumId: 'c1', identifier: '101', block: null, floor: null, type: 'APARTMENT', active: true, createdAt: new Date(), updatedAt: new Date() }),
+      findById: jest.fn().mockResolvedValue({
+        id: 'apt-1',
+        tenantId: 'tenant-test',
+        condominiumId: 'c1',
+        identifier: '101',
+        block: null,
+        floor: null,
+        type: 'APARTMENT',
+        active: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }),
     },
     redis: {
       set: jest.fn().mockResolvedValue('OK'),
@@ -113,12 +130,14 @@ const baseJob = {
 };
 
 describe('ConversationService — Collection Flow', () => {
-
-  beforeAll(() => { process.env.TENANT_ID = 'tenant-test'; });
-  afterAll(() => { delete process.env.TENANT_ID; });
+  beforeAll(() => {
+    process.env.TENANT_ID = 'tenant-test';
+  });
+  afterAll(() => {
+    delete process.env.TENANT_ID;
+  });
 
   it('[COL-T8] bypassLLM: sendText chamado com template; messageService persiste ASSISTANT; step 9 não executado', async () => {
-
     const { service, mocks } = makeService({
       llmService: {
         chat: jest.fn().mockResolvedValue({
@@ -155,7 +174,6 @@ describe('ConversationService — Collection Flow', () => {
   });
 
   it('[COL-T9] cancelamento com state ativo — redis.del chamado; sendText com msg de cancelamento; llmService não chamado', async () => {
-
     const cancelJob = { ...baseJob, text: 'cancela o controle' };
 
     const { service, mocks } = makeService({
@@ -182,7 +200,6 @@ describe('ConversationService — Collection Flow', () => {
   });
 
   it('[COL-T10] cancelamento sem state ativo — fluxo normal prossegue; llmService.chat chamado', async () => {
-
     const cancelJob = { ...baseJob, text: 'cancela' };
 
     const { service, mocks } = makeService();

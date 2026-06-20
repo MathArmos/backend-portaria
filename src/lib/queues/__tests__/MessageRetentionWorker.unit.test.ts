@@ -22,16 +22,13 @@ import { Worker } from 'bullmq';
 const MockWorker = Worker as jest.MockedClass<typeof Worker>;
 
 describe('MessageRetentionWorker', () => {
-
   it('[C05-a] Worker instanciado com nome de fila "message-retention" e concurrency 1', () => {
-
     expect(MockWorker).toHaveBeenCalledTimes(1);
     expect(MockWorker.mock.calls[0][0]).toBe('message-retention');
     expect(MockWorker.mock.calls[0][2]).toMatchObject({ concurrency: 1 });
   });
 
   it('[C05-b] processador do worker chama messageRepository.deleteExpired() uma vez', async () => {
-
     const { messageRepository } = require('../../../modules/message/factories/MessageFactory');
     const processorFn = MockWorker.mock.calls[0][1] as Function;
 
@@ -41,7 +38,6 @@ describe('MessageRetentionWorker', () => {
   });
 
   it('[C05-c] processador registra count de mensagens deletadas via logger.info', async () => {
-
     const logger = require('../../logger').default;
 
     expect(logger.info).toHaveBeenCalledWith(
@@ -51,7 +47,6 @@ describe('MessageRetentionWorker', () => {
   });
 
   it('[T8] processador grava o heartbeat via recordPurgeSuccess(deletedCount)', async () => {
-
     const { recordPurgeSuccess } = require('../MessageRetentionHeartbeat');
     const processorFn = MockWorker.mock.calls[0][1] as Function;
 
