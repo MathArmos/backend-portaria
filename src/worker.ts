@@ -26,8 +26,7 @@ if (isPubSubTransport()) {
   const {
     reviewDispatchService,
   } = require('./modules/agent/review/factories/ReviewDispatchFactory');
-  const { messageRepository } = require('./modules/message/factories/MessageFactory');
-  const { recordPurgeSuccess } = require('./lib/queues/MessageRetentionHeartbeat');
+  const { runRetentionPurge } = require('./lib/queues/MessageRetentionTask');
   const SituatorWebhookService =
     require('./modules/situator/services/SituatorWebhookService').default;
   /* eslint-enable @typescript-eslint/no-require-imports */
@@ -38,11 +37,9 @@ if (isPubSubTransport()) {
     processWhatsApp: (job) => conversationService.processMessage(job),
     processSituator: (job) => situatorWebhookService.processEvents(job.events),
     dispatchReview: (job) => reviewDispatchService.dispatch(job),
-    purgeRetention: async () => {
-      const count: number = await messageRepository.deleteExpired();
-
-      await recordPurgeSuccess(count);
-    },
+    // GCR-10 / T15 — Cloud Scheduler POSTs /push/retention; reuse the same purge
+    // unit the BullMQ repeat worker runs so LGPD purge + heartbeat are identical.
+    purgeRetention: () => runRetentionPurge().then(() => undefined),
   };
 
   app.use(createPushRouter(pushHandlers));
