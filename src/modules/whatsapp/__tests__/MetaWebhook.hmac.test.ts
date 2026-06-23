@@ -4,6 +4,7 @@ import express, { Express, Request, Response } from 'express';
 import Redis from 'ioredis-mock';
 import MetaWebhookController from '../controllers/MetaWebhookController';
 import MetaWebhookService from '../services/MetaWebhookService';
+import { BullMqPublisher } from '../../../lib/transport/BullMqPublisher';
 import { buildTestApp } from '../../../__tests__/helpers/buildTestApp';
 
 jest.mock('../../../lib/logger', () => ({
@@ -82,7 +83,13 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
 
     queueStub = { add: jest.fn().mockResolvedValue(undefined) };
 
-    service = new MetaWebhookService(redis, metaSenderStub, queueStub as any);
+    // T14: producers publish via IJobPublisher; the bullmq adapter still calls
+    // `queueStub.add`, so the HMAC enqueue/no-enqueue assertions are unchanged.
+    service = new MetaWebhookService(
+      redis,
+      metaSenderStub,
+      new BullMqPublisher(queueStub as any, queueStub as any),
+    );
     controller = new MetaWebhookController(service);
     app = buildTestApp({ controller });
   });

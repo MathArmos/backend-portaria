@@ -15,6 +15,7 @@ import IORedisMock from 'ioredis-mock';
 import MetaWebhookService from '../services/MetaWebhookService';
 import { MetaWebhookPayload } from '../models/MetaDTOs';
 import { WhatsAppJobData } from '../../../lib/queues/WhatsAppQueue';
+import { BullMqPublisher } from '../../../lib/transport/BullMqPublisher';
 import { seedTwoTenants } from '../../../__tests__/helpers/seedTwoTenants';
 import { InMemoryTenantRepository } from '../../tenant/repositories/in-memory/InMemoryTenantRepository';
 import InMemoryCondominiumRepository from '../../condominium/repositories/in-memory/InMemoryCondominiumRepository';
@@ -72,7 +73,13 @@ function makeService(redis: InstanceType<typeof IORedisMock>) {
   const metaSenderService = { sendText: jest.fn().mockResolvedValue(undefined) } as any;
 
   return {
-    service: new MetaWebhookService(redis as any, metaSenderService, whatsAppQueue),
+    // T14: wrap the queue stub in BullMqPublisher so `whatsAppQueue.add` still
+    // captures the (`msg:<wamid>`, jobData) enqueue under the bullmq path.
+    service: new MetaWebhookService(
+      redis as any,
+      metaSenderService,
+      new BullMqPublisher(whatsAppQueue, whatsAppQueue),
+    ),
     whatsAppQueue,
     metaSenderService,
   };

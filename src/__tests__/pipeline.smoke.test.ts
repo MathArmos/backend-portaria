@@ -53,6 +53,7 @@ import { seedTwoTenants } from './helpers/seedTwoTenants';
 
 import MetaWebhookController from '../modules/whatsapp/controllers/MetaWebhookController';
 import MetaWebhookService from '../modules/whatsapp/services/MetaWebhookService';
+import { BullMqPublisher } from '../lib/transport/BullMqPublisher';
 import ConversationService from '../modules/agent/conversation/services/ConversationService';
 import SystemPromptBuilder from '../modules/agent/prompt/services/SystemPromptBuilder';
 import ToolExecutorService from '../modules/agent/tools/services/ToolExecutorService';
@@ -280,7 +281,14 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     }
   });
 
-  const metaWebhookService = new MetaWebhookService(redis, metaSenderStub, queueStub);
+  // T14: MetaWebhookService publishes via IJobPublisher. Wrap the smoke queueStub
+  // in the real BullMqPublisher so `queueStub.add('msg:<wamid>', job)` still fires
+  // the wired mockImplementation that drives processMessage end-to-end.
+  const metaWebhookService = new MetaWebhookService(
+    redis,
+    metaSenderStub,
+    new BullMqPublisher(queueStub, queueStub),
+  );
   const controller = new MetaWebhookController(metaWebhookService);
 
   return {

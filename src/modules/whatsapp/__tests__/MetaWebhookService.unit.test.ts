@@ -1,4 +1,5 @@
 import MetaWebhookService from '../services/MetaWebhookService';
+import { BullMqPublisher } from '../../../lib/transport/BullMqPublisher';
 
 jest.mock('../../../lib/logger', () => ({
   info: jest.fn(),
@@ -36,10 +37,13 @@ describe('MetaWebhookService', () => {
       add: jest.fn().mockResolvedValue(undefined),
     };
 
+    // T14: producers depend on IJobPublisher. Wrap the queue stub in the real
+    // BullMqPublisher so the `whatsAppQueue.add` spy still receives the identical
+    // (`msg:<wamid>`, job) call — the bullmq path is byte-for-byte equivalent.
     const service = new MetaWebhookService(
       redis as any,
       metaSenderService as any,
-      whatsAppQueue as any,
+      new BullMqPublisher(whatsAppQueue as any, whatsAppQueue as any),
     );
 
     return { service, redis, metaSenderService, whatsAppQueue };

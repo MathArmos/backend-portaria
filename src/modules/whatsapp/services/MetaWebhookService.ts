@@ -1,8 +1,8 @@
 import crypto from 'crypto';
 import { Redis } from 'ioredis';
-import { Queue } from 'bullmq';
 import { MetaWebhookPayload } from '../models/MetaDTOs';
 import { WhatsAppJobData } from '../../../lib/queues/WhatsAppQueue';
+import { IJobPublisher } from '../../../lib/transport/IJobPublisher';
 import logger from '../../../lib/logger';
 import MetaSenderService from './MetaSenderService';
 
@@ -10,7 +10,7 @@ class MetaWebhookService {
   constructor(
     private redis: Redis,
     private metaSenderService: MetaSenderService,
-    private whatsAppQueue: Queue<WhatsAppJobData>,
+    private publisher: IJobPublisher,
   ) {}
 
   validateSignature(rawBody: Buffer, signature: string): boolean {
@@ -114,7 +114,7 @@ class MetaWebhookService {
             contactName,
           };
 
-          await this.whatsAppQueue.add(`msg:${message.id}`, jobData);
+          await this.publisher.publishWhatsApp(jobData);
 
           logger.info({ wamid: message.id, from: message.from }, '[MetaWebhook] Enqueued');
         }

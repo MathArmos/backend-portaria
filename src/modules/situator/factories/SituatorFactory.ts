@@ -3,7 +3,7 @@ import SituatorMockRepository from '../repositories/SituatorMockRepository';
 import SituatorHttpRepository from '../repositories/SituatorHttpRepository';
 import SituatorAuthService from '../services/SituatorAuthService';
 import SituatorWebhookController from '../controllers/SituatorWebhookController';
-import situatorEventsQueue from '../../../lib/queues/SituatorEventsQueue';
+import { makeJobPublisher } from '../../../lib/transport/JobPublisherFactory';
 
 export function makeSituatorRepository(): ISituatorRepository {
   // TM-005 hardening (Stream H2, 2026-05-26): SITUATOR_USE_MOCK must never win in production.
@@ -21,7 +21,7 @@ export function makeSituatorRepository(): ISituatorRepository {
 }
 
 export function makeSituatorWebhookController(): SituatorWebhookController {
-  return new SituatorWebhookController(situatorEventsQueue);
+  return new SituatorWebhookController(makeJobPublisher());
 }
 
 export const situatorWebhookController = makeSituatorWebhookController();

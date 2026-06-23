@@ -12,6 +12,7 @@
 import IORedisMock from 'ioredis-mock';
 import MetaWebhookService from '../services/MetaWebhookService';
 import { MetaWebhookPayload } from '../models/MetaDTOs';
+import { BullMqPublisher } from '../../../lib/transport/BullMqPublisher';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -84,7 +85,13 @@ function makeService(redis: InstanceType<typeof IORedisMock>) {
   const whatsAppQueue = { add: jest.fn().mockResolvedValue(undefined) } as any;
   const metaSenderService = { sendText: jest.fn().mockResolvedValue(undefined) } as any;
   return {
-    service: new MetaWebhookService(redis as any, metaSenderService, whatsAppQueue),
+    // T14: wrap the queue stub in BullMqPublisher; `whatsAppQueue.add` still
+    // records each accepted enqueue, so rate-limit assertions are unchanged.
+    service: new MetaWebhookService(
+      redis as any,
+      metaSenderService,
+      new BullMqPublisher(whatsAppQueue, whatsAppQueue),
+    ),
     whatsAppQueue,
     metaSenderService,
   };
