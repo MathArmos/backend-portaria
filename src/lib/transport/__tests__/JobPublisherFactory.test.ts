@@ -5,6 +5,10 @@
 // (the factory requires its adapters lazily — they must resolve to the modules
 // captured in the same isolate block for `instanceof` to hold).
 
+// Module marker: makes top-level declarations (e.g. PUBSUB_VARS) module-scoped
+// instead of global, so ts-jest does not collide them with transport.test.ts.
+export {};
+
 jest.mock('@google-cloud/pubsub', () => ({
   __esModule: true,
   PubSub: jest.fn().mockImplementation(() => ({ topic: jest.fn() })),
