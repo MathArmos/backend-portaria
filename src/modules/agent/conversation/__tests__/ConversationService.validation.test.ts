@@ -80,13 +80,6 @@ function makeService(overrides: Record<string, any> = {}) {
         updatedAt: new Date(),
       }),
     },
-    redis: {
-      set: jest.fn().mockResolvedValue('OK'),
-      del: jest.fn().mockResolvedValue(1),
-      exists: jest.fn().mockResolvedValue(0),
-      incr: jest.fn().mockResolvedValue(1),
-      expire: jest.fn().mockResolvedValue(1),
-    },
     whatsAppQueue: {
       add: jest.fn().mockResolvedValue(undefined),
     },
@@ -119,7 +112,6 @@ function makeService(overrides: Record<string, any> = {}) {
     mocks.messageDispatcherService as any,
     mocks.syndicService as any,
     mocks.apartmentRepository as any,
-    mocks.redis as any,
     mocks.whatsAppQueue as any,
     mocks.markerStore as any,
     mocks.stateStore as any,

@@ -265,10 +265,11 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
 
   const systemPromptBuilder = new SystemPromptBuilder();
 
-  // T18/T20: dedup/idempotency markers + rate limiting are Postgres-backed via
-  // IMarkerStore / IRateLimitStore. The per-phone lock (PROD-EDGE-06) still uses
-  // the real IORedisMock. Stub the stores permissively so the smoke flow runs:
-  // setIfAbsent→true (new wamid), incrWithTtl→1 (requeue under cap), exists→false.
+  // T18/T20/T23: dedup/idempotency markers, the per-phone lock, and rate limiting
+  // are Postgres-backed via IMarkerStore / IRateLimitStore. Stub the stores
+  // permissively so the smoke flow runs: setIfAbsent→true (new wamid / lock
+  // acquired), incrWithTtl→1 (requeue under cap), exists→false. PROD-EDGE-06
+  // overrides setIfAbsent→false to simulate a held lock.
   const markerStore = {
     setIfAbsent: jest.fn().mockResolvedValue(true),
     incrWithTtl: jest.fn().mockResolvedValue(1),
@@ -294,7 +295,6 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     messageDispatcherStub,
     syndicServiceStub,
     apartmentRepo,
-    redis,
     queueStub,
     markerStore,
     conversationStateStore,
@@ -323,6 +323,7 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     metaWebhookService,
     controller,
     redis,
+    markerStore,
     metaSenderStub,
     messageDispatcherStub,
     queueStub,
@@ -521,25 +522,14 @@ describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', (
   // ── PROD-EDGE-06 ────────────────────────────────────────────────────────────
 
   it('[PROD-EDGE-06] mutex lock already held → second job re-queued with delay, not double-processed', async () => {
-    const llm = new FakeLLMService(textThenStructured('Resposta sob lock'));
-    const { conversationService, repos, queueStub } = buildServiceTree(llm);
-
-    const seed = await seedTwoTenants(repos);
-    process.env.TENANT_ID = seed.tenantA.id;
-
-    // Simulate: lock is already held (e.g., first job is processing)
-    const lockKey = `lock:phone:${seed.residentA.phone}`;
-    const redis = new IORedisMock() as any;
-    await redis.set(lockKey, 'existing-wamid-job1', 'EX', 30);
-
-    // Override the redis on conversationService — rebuild with pre-locked redis
     const llm2 = new FakeLLMService(textThenStructured('Resposta sob lock'));
     const treeWithLock = buildServiceTree(llm2);
-    await seedTwoTenants(treeWithLock.repos);
+    const seed = await seedTwoTenants(treeWithLock.repos);
     process.env.TENANT_ID = seed.tenantA.id;
 
-    // Manually lock the key in the new tree's redis
-    await treeWithLock.redis.set(lockKey, 'held-by-job1', 'EX', 30);
+    // T23: the per-phone mutex is now the Postgres marker store. Simulate the lock
+    // being held by another worker → setIfAbsent reports the key already present.
+    treeWithLock.markerStore.setIfAbsent.mockResolvedValue(false);
 
     const jobData: WhatsAppJobData = {
       tenantId: seed.tenantA.id,

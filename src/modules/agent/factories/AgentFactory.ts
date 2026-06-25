@@ -13,7 +13,6 @@ import { occurrenceService } from '../../occurrence/factories/OccurrenceFactory'
 import { visitorPreregistrationService } from '../../visitorPreregistration/factories/VisitorPreregistrationFactory';
 import { syndicService } from '../../syndic/factories/SyndicFactory';
 import { apartmentRepository } from '../../apartment/factories/ApartmentFactory';
-import redisConnection from '../../../lib/redis';
 import whatsAppQueue from '../../../lib/queues/WhatsAppQueue';
 import { PrismaMarkerStore } from '../../../lib/markers/PrismaMarkerStore';
 import { PrismaConversationStateStore } from '../../../lib/conversation-state/PrismaConversationStateStore';
@@ -54,7 +53,6 @@ const conversationService = new ConversationService(
   messageDispatcherService,
   syndicService,
   apartmentRepository,
-  redisConnection,
   whatsAppQueue,
   new PrismaMarkerStore(prisma),
   conversationStateStore,

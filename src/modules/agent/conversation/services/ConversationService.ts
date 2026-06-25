@@ -1,4 +1,3 @@
-import { Redis } from 'ioredis';
 import { Queue } from 'bullmq';
 import { WhatsAppJobData } from '../../../../lib/queues/WhatsAppQueue';
 import ResidentService from '../../../resident/services/ResidentService';
@@ -74,7 +73,6 @@ class ConversationService {
     private messageDispatcherService: MessageDispatcherService,
     private syndicService: SyndicService,
     private apartmentRepository: IApartmentRepository,
-    private redis: Redis,
     private whatsAppQueue: Queue<WhatsAppJobData>,
     private markerStore: IMarkerStore,
     private stateStore: IConversationStateStore,
@@ -119,9 +117,12 @@ class ConversationService {
   async processMessage(job: WhatsAppJobData): Promise<void> {
     const lockKey = `lock:phone:${job.from}`;
     const lockTTL = 120;
-
-    const acquired = await this.redis.set(lockKey, job.wamid, 'EX', lockTTL, 'NX');
     const tenantId = process.env.TENANT_ID ?? '';
+
+    // Per-phone mutex now lives in Postgres (Marker) instead of Redis: setIfAbsent
+    // is the atomic INSERT ... ON CONFLICT acquire (true = acquired, false = held).
+    // Fail-open posture (DB error → acquired) matches the rest of the pipeline.
+    const acquired = await this.markerStore.setIfAbsent(tenantId, lockKey, lockTTL);
 
     if (!acquired) {
       // Bound the requeue loop (GR-7.4): a wedged lock must not requeue forever.
@@ -157,7 +158,7 @@ class ConversationService {
     if (alreadyReplied) {
       logger.info({ wamid: job.wamid }, '[ConversationService] Job already replied — skipping');
 
-      await this.redis.del(lockKey);
+      await this.markerStore.delete(tenantId, lockKey);
 
       return;
     }
@@ -165,7 +166,7 @@ class ConversationService {
     try {
       await this.processMessageWithLock(job);
     } finally {
-      await this.redis.del(lockKey);
+      await this.markerStore.delete(tenantId, lockKey);
     }
   }
 

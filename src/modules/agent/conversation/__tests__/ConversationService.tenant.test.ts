@@ -101,13 +101,6 @@ function buildConversationService(overrides: Record<string, any> = {}) {
     syndicService: {
       findActiveByPhone: jest.fn().mockResolvedValue([]),
     },
-    redis: {
-      set: jest.fn().mockResolvedValue('OK'),
-      del: jest.fn().mockResolvedValue(1),
-      exists: jest.fn().mockResolvedValue(0),
-      incr: jest.fn().mockResolvedValue(1),
-      expire: jest.fn().mockResolvedValue(1),
-    },
     whatsAppQueue: {
       add: jest.fn().mockResolvedValue(undefined),
     },
@@ -140,7 +133,6 @@ function buildConversationService(overrides: Record<string, any> = {}) {
     stubs.messageDispatcherService as any,
     stubs.syndicService as any,
     apartmentRepo as any,
-    stubs.redis as any,
     stubs.whatsAppQueue as any,
     stubs.markerStore as any,
     stubs.stateStore as any,
@@ -332,13 +324,6 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
       },
       messageDispatcherService: { dispatch: jest.fn().mockResolvedValue(undefined) },
       syndicService: { findActiveByPhone: jest.fn().mockResolvedValue([]) },
-      redis: {
-        set: jest.fn().mockResolvedValue('OK'),
-        del: jest.fn().mockResolvedValue(1),
-        exists: jest.fn().mockResolvedValue(0),
-        incr: jest.fn().mockResolvedValue(1),
-        expire: jest.fn().mockResolvedValue(1),
-      },
       whatsAppQueue: { add: jest.fn().mockResolvedValue(undefined) },
       markerStore: {
         setIfAbsent: jest.fn().mockResolvedValue(true),
@@ -368,7 +353,6 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
       stubs.messageDispatcherService as any,
       stubs.syndicService as any,
       new InMemoryApartmentRepository() as any,
-      stubs.redis as any,
       stubs.whatsAppQueue as any,
       stubs.markerStore as any,
       stubs.stateStore as any,

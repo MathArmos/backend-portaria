@@ -88,14 +88,6 @@ function makeService(overrides: Record<string, any> = {}) {
         updatedAt: new Date(),
       }),
     },
-    redis: {
-      set: jest.fn().mockResolvedValue('OK'),
-      get: jest.fn().mockResolvedValue(null),
-      del: jest.fn().mockResolvedValue(1),
-      exists: jest.fn().mockResolvedValue(0),
-      incr: jest.fn().mockResolvedValue(1),
-      expire: jest.fn().mockResolvedValue(1),
-    },
     whatsAppQueue: {
       add: jest.fn().mockResolvedValue(undefined),
     },
@@ -128,7 +120,6 @@ function makeService(overrides: Record<string, any> = {}) {
     mocks.messageDispatcherService as any,
     mocks.syndicService as any,
     mocks.apartmentRepository as any,
-    mocks.redis as any,
     mocks.whatsAppQueue as any,
     mocks.markerStore as any,
     mocks.stateStore as any,
@@ -216,19 +207,12 @@ describe('ConversationService — Guards', () => {
 
   it('[GUARD-IDEMPOTENT] replied:${wamid} já setado — não redespacha nem reenvia (GR-6)', async () => {
     const { service, mocks } = makeService({
-      redis: {
-        set: jest.fn().mockResolvedValue('OK'), // lock acquired
-        get: jest.fn().mockResolvedValue(null),
-        del: jest.fn().mockResolvedValue(1),
-        exists: jest.fn().mockResolvedValue(0),
-        incr: jest.fn().mockResolvedValue(1),
-        expire: jest.fn().mockResolvedValue(1),
-      },
-      // T18: the replied idempotency marker lives in markerStore, not redis.
+      // T18/T23: replied marker + per-phone lock both live in markerStore.
+      // setIfAbsent → true (lock acquired); exists → true (replied marker present).
       markerStore: {
         setIfAbsent: jest.fn().mockResolvedValue(true),
         incrWithTtl: jest.fn().mockResolvedValue(1),
-        exists: jest.fn().mockResolvedValue(true), // replied marker present
+        exists: jest.fn().mockResolvedValue(true),
         delete: jest.fn().mockResolvedValue(undefined),
       },
     });
@@ -239,18 +223,17 @@ describe('ConversationService — Guards', () => {
     expect(mocks.llmService.chat).not.toHaveBeenCalled();
     expect(mocks.messageDispatcherService.dispatch).not.toHaveBeenCalled();
     expect(mocks.metaSenderService.sendText).not.toHaveBeenCalled();
-    expect(mocks.redis.del).toHaveBeenCalledWith('lock:phone:5511999');
+    expect(mocks.markerStore.delete).toHaveBeenCalledWith('tenant-test', 'lock:phone:5511999');
   });
 
   it('[GUARD-REQUEUE] lock ocupado, abaixo do limite → reenfileira com delay (GR-7.4)', async () => {
     const { service, mocks } = makeService({
-      redis: {
-        set: jest.fn().mockResolvedValue(null), // lock NOT acquired
-        get: jest.fn().mockResolvedValue(null),
-        del: jest.fn().mockResolvedValue(1),
-        exists: jest.fn().mockResolvedValue(0),
-        incr: jest.fn().mockResolvedValue(1), // first requeue
-        expire: jest.fn().mockResolvedValue(1),
+      // T23: lock held (setIfAbsent → false); first requeue (incrWithTtl → 1).
+      markerStore: {
+        setIfAbsent: jest.fn().mockResolvedValue(false),
+        incrWithTtl: jest.fn().mockResolvedValue(1),
+        exists: jest.fn().mockResolvedValue(false),
+        delete: jest.fn().mockResolvedValue(undefined),
       },
     });
 
@@ -264,17 +247,9 @@ describe('ConversationService — Guards', () => {
 
   it('[GUARD-REQUEUE-CAP] lock ocupado, limite excedido → escala e não reenfileira (GR-7.4)', async () => {
     const { service, mocks } = makeService({
-      redis: {
-        set: jest.fn().mockResolvedValue(null), // lock NOT acquired
-        get: jest.fn().mockResolvedValue(null),
-        del: jest.fn().mockResolvedValue(1),
-        exists: jest.fn().mockResolvedValue(0),
-        incr: jest.fn().mockResolvedValue(1),
-        expire: jest.fn().mockResolvedValue(1),
-      },
-      // T18: the requeue counter lives in markerStore (incrWithTtl), not redis.
+      // T23: lock held (setIfAbsent → false). T18: requeue counter in markerStore.
       markerStore: {
-        setIfAbsent: jest.fn().mockResolvedValue(true),
+        setIfAbsent: jest.fn().mockResolvedValue(false),
         incrWithTtl: jest.fn().mockResolvedValue(11), // over MAX_REQUEUE_ATTEMPTS (10)
         exists: jest.fn().mockResolvedValue(false),
         delete: jest.fn().mockResolvedValue(undefined),
@@ -328,15 +303,19 @@ describe('ConversationService — Guards', () => {
     expect(reviewQueue.add).not.toHaveBeenCalled();
   });
 
-  it('[GUARD-04] redis.set chamado com lockKey, wamid, EX e NX antes do processamento', async () => {
+  it('[GUARD-04] markerStore.setIfAbsent chamado com lockKey e TTL antes do processamento', async () => {
     const { service, mocks } = makeService();
 
     await service.processMessage(baseJob as any);
 
-    expect(mocks.redis.set).toHaveBeenCalledWith('lock:phone:5511999', 'wamid-1', 'EX', 120, 'NX');
+    expect(mocks.markerStore.setIfAbsent).toHaveBeenCalledWith(
+      'tenant-test',
+      'lock:phone:5511999',
+      120,
+    );
   });
 
-  it('[GUARD-05] redis.del chamado no finally mesmo quando sessionService lança erro', async () => {
+  it('[GUARD-05] markerStore.delete do lock chamado no finally mesmo quando sessionService lança erro', async () => {
     const { service, mocks } = makeService({
       sessionService: {
         findOpenByPhone: jest.fn().mockRejectedValue(new Error('DB down')),
@@ -347,7 +326,27 @@ describe('ConversationService — Guards', () => {
 
     await expect(service.processMessage(baseJob as any)).rejects.toThrow('DB down');
 
-    expect(mocks.redis.del).toHaveBeenCalledWith('lock:phone:5511999');
+    expect(mocks.markerStore.delete).toHaveBeenCalledWith('tenant-test', 'lock:phone:5511999');
+  });
+
+  it('[GUARD-LOCK-CONTENTION] lock disputado (setIfAbsent false) → não processa, reenfileira com delay', async () => {
+    const { service, mocks } = makeService({
+      markerStore: {
+        setIfAbsent: jest.fn().mockResolvedValue(false), // another worker holds the lock
+        incrWithTtl: jest.fn().mockResolvedValue(1),
+        exists: jest.fn().mockResolvedValue(false),
+        delete: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    await service.processMessage(baseJob as any);
+
+    // Serialized: the contending job is requeued, not processed.
+    expect(mocks.llmService.chat).not.toHaveBeenCalled();
+    expect(mocks.messageDispatcherService.dispatch).not.toHaveBeenCalled();
+    expect(mocks.whatsAppQueue.add).toHaveBeenCalledWith('msg:wamid-1', expect.anything(), {
+      delay: 1000,
+    });
   });
 });
 
