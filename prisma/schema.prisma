@@ -564,3 +564,17 @@ model Marker {
   @@index([tenantId])
   @@index([expiresAt])
 }
+
+model RateLimitHit {
+  id        String   @id @default(uuid())
+  tenantId  String
+  bucket    String
+  hitAt     DateTime @default(now())
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, bucket, expiresAt])
+}
