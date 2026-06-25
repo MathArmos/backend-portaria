@@ -239,6 +239,15 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     findActiveByPhone: jest.fn().mockResolvedValue([]),
   } as any;
 
+  // T22: conversation state (collection flows, 24h window, review attempts) is
+  // Postgres-backed via IConversationStateStore. Stub it permissively for the smoke.
+  const conversationStateStore = {
+    get: jest.fn().mockResolvedValue(null),
+    set: jest.fn().mockResolvedValue(undefined),
+    delete: jest.fn().mockResolvedValue(undefined),
+    exists: jest.fn().mockResolvedValue(false),
+  } as any;
+
   // Real tool executor with situator mock
   const situatorMockRepo = new SituatorMockRepository();
   const toolExecutorService = new ToolExecutorService(
@@ -247,7 +256,7 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     situatorMockRepo,
     { findByResidentId: jest.fn().mockResolvedValue([]) } as any, // deviceService
     { create: jest.fn().mockResolvedValue({ id: 'occ-1' }) } as any, // occurrenceService
-    redis,
+    conversationStateStore,
   );
 
   // queue stub: calls conversationService.processMessage directly for non-delayed adds
@@ -288,6 +297,7 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     redis,
     queueStub,
     markerStore,
+    conversationStateStore,
   );
 
   // Wire queue stub to processor AFTER conversationService is constructed

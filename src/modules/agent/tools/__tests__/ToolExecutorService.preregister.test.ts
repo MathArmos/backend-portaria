@@ -44,7 +44,7 @@ describe('ToolExecutorService — preregisterVisitor', () => {
       situatorRepo,
       { findByResidentId: jest.fn().mockResolvedValue([]) } as any,
       { create: jest.fn() } as any,
-      { get: jest.fn(), set: jest.fn(), del: jest.fn() } as any,
+      { get: jest.fn(), set: jest.fn(), delete: jest.fn(), exists: jest.fn() } as any,
     );
   });
 

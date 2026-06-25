@@ -1,27 +1,45 @@
-import redisConnection from '../redis';
+import { prisma } from '../../database/prisma';
+import { PrismaConversationStateStore } from '../conversation-state/PrismaConversationStateStore';
+import { IConversationStateStore } from '../conversation-state/IConversationStateStore';
 import logger from '../logger';
 
 export const RETENTION_HEARTBEAT_KEY = 'msg-retention:last-success';
 export const RETENTION_STALE_THRESHOLD_MS = 25 * 60 * 60 * 1000; // 25h (cron is daily)
 const HEARTBEAT_TTL_SECONDS = 7 * 24 * 60 * 60; // 7d, readable by external monitors
 
-export async function recordPurgeSuccess(deletedCount: number, now = Date.now()): Promise<void> {
-  await redisConnection.set(
+// The heartbeat is global (not per-conversation); persist it under the deployment
+// tenant. Single-tenant today via TENANT_ID env (see ConversationService TODO).
+function heartbeatTenantId(): string {
+  return process.env.TENANT_ID ?? 'tenant-root';
+}
+
+// Default store backed by the Prisma singleton; overridable in tests.
+const defaultStore: IConversationStateStore = new PrismaConversationStateStore(prisma);
+
+export async function recordPurgeSuccess(
+  deletedCount: number,
+  now = Date.now(),
+  store: IConversationStateStore = defaultStore,
+): Promise<void> {
+  await store.set(
+    heartbeatTenantId(),
     RETENTION_HEARTBEAT_KEY,
     JSON.stringify({ ts: now, deletedCount }),
-    'EX',
     HEARTBEAT_TTL_SECONDS,
   );
 }
 
-export async function checkRetentionHeartbeatOnBoot(now = Date.now()): Promise<void> {
+export async function checkRetentionHeartbeatOnBoot(
+  now = Date.now(),
+  store: IConversationStateStore = defaultStore,
+): Promise<void> {
   try {
-    const raw = await redisConnection.get(RETENTION_HEARTBEAT_KEY);
+    const raw = await store.get(heartbeatTenantId(), RETENTION_HEARTBEAT_KEY);
 
     if (!raw) {
       logger.warn(
         { alert: 'LGPD_RETENTION_NO_HEARTBEAT' },
-        '[MessageRetention] No purge heartbeat (first boot, Redis flush, or expired)',
+        '[MessageRetention] No purge heartbeat (first boot, state purged, or expired)',
       );
       return;
     }

@@ -11,7 +11,7 @@ jest.mock('../../../../database/prisma', () => ({
 
 describe('ToolExecutorService — Collection Flow', () => {
   let service: ToolExecutorService;
-  let mockRedis: { get: jest.Mock; set: jest.Mock; del: jest.Mock };
+  let mockStateStore: { get: jest.Mock; set: jest.Mock; delete: jest.Mock; exists: jest.Mock };
   let mockOccurrence: { create: jest.Mock; findOpenByResident: jest.Mock };
 
   const ctx = {
@@ -25,10 +25,11 @@ describe('ToolExecutorService — Collection Flow', () => {
   };
 
   beforeEach(() => {
-    mockRedis = {
+    mockStateStore = {
       get: jest.fn().mockResolvedValue(null),
-      set: jest.fn().mockResolvedValue('OK'),
-      del: jest.fn().mockResolvedValue(1),
+      set: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn().mockResolvedValue(undefined),
+      exists: jest.fn().mockResolvedValue(false),
     };
 
     mockOccurrence = {
@@ -42,7 +43,7 @@ describe('ToolExecutorService — Collection Flow', () => {
       { registerAccess: jest.fn() } as any,
       { findByResidentId: jest.fn().mockResolvedValue([]) } as any,
       mockOccurrence as any,
-      mockRedis as any,
+      mockStateStore as any,
     );
   });
 
@@ -55,10 +56,10 @@ describe('ToolExecutorService — Collection Flow', () => {
     expect(result.success).toBe(true);
     expect(result.data?.bypassLLM).toBe(true);
     expect(result.data?.sent).toBe('control_template');
-    expect(mockRedis.set).toHaveBeenCalledWith(
+    expect(mockStateStore.set).toHaveBeenCalledWith(
+      't1',
       'collection:control:sess-123',
       JSON.stringify({}),
-      'EX',
       14400,
     );
   });
@@ -72,10 +73,10 @@ describe('ToolExecutorService — Collection Flow', () => {
     expect(result.success).toBe(true);
     expect(result.data?.bypassLLM).toBe(true);
     expect(result.data?.sent).toBe('tag_template');
-    expect(mockRedis.set).toHaveBeenCalledWith(
+    expect(mockStateStore.set).toHaveBeenCalledWith(
+      't1',
       'collection:tag:sess-123',
       JSON.stringify({}),
-      'EX',
       14400,
     );
   });
@@ -98,10 +99,10 @@ describe('ToolExecutorService — Collection Flow', () => {
     expect(result.data?.missing).toEqual(
       expect.arrayContaining(['vehicleBrand', 'vehiclePlate', 'vehicleColor']),
     );
-    expect(mockRedis.set).toHaveBeenCalledWith(
+    expect(mockStateStore.set).toHaveBeenCalledWith(
+      't1',
       'collection:control:sess-123',
       expect.stringContaining('"beneficiaryName":"Maria"'),
-      'EX',
       14400,
     );
   });
@@ -127,7 +128,7 @@ describe('ToolExecutorService — Collection Flow', () => {
     expect(mockOccurrence.create).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'SOLICITACAO_CONTROLE' }),
     );
-    expect(mockRedis.del).toHaveBeenCalledWith('collection:control:sess-123');
+    expect(mockStateStore.delete).toHaveBeenCalledWith('t1', 'collection:control:sess-123');
   });
 
   it('[COL-T5] openControlRequest — auto-resolve blockExisting: false quando hasExistingDevice: false', async () => {
@@ -147,14 +148,14 @@ describe('ToolExecutorService — Collection Flow', () => {
 
     expect(result.success).toBe(true);
     expect(result.data?.occurrenceId).toBe('occ-1');
-    expect(mockRedis.set).toHaveBeenCalledWith(
+    expect(mockStateStore.set).toHaveBeenCalledWith(
+      't1',
       'collection:control:sess-123',
       expect.stringContaining('"blockExisting":false'),
-      'EX',
       14400,
     );
     expect(mockOccurrence.create).toHaveBeenCalled();
-    expect(mockRedis.del).toHaveBeenCalledWith('collection:control:sess-123');
+    expect(mockStateStore.delete).toHaveBeenCalledWith('t1', 'collection:control:sess-123');
   });
 
   it('[COL-T6] openPedestrianTagRequest com 2 de 3 campos — retorna complete: false', async () => {
@@ -190,6 +191,6 @@ describe('ToolExecutorService — Collection Flow', () => {
     expect(mockOccurrence.create).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'SOLICITACAO_TAG_PEDESTRE' }),
     );
-    expect(mockRedis.del).toHaveBeenCalledWith('collection:tag:sess-123');
+    expect(mockStateStore.delete).toHaveBeenCalledWith('t1', 'collection:tag:sess-123');
   });
 });

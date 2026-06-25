@@ -57,7 +57,7 @@ describe('ToolExecutorService — Occurrence', () => {
       situatorRepo,
       mockDevice as any,
       mockOccurrence as any,
-      { get: jest.fn(), set: jest.fn(), del: jest.fn() } as any,
+      { get: jest.fn(), set: jest.fn(), delete: jest.fn(), exists: jest.fn() } as any,
     );
   });
 
@@ -300,10 +300,11 @@ describe('ToolExecutorService — Occurrence', () => {
     it('returns duplicate when open SOLICITACAO_CONTROLE exists for resident', async () => {
       mockOccurrence.findOpenByResident.mockResolvedValue({ id: 'occ-existing' });
 
-      const mockRedis = {
+      const mockStateStore = {
         get: jest.fn().mockResolvedValue(JSON.stringify(baseInput)),
         set: jest.fn(),
-        del: jest.fn(),
+        delete: jest.fn(),
+        exists: jest.fn(),
       } as any;
 
       service = new ToolExecutorService(
@@ -312,7 +313,7 @@ describe('ToolExecutorService — Occurrence', () => {
         new SituatorMockRepository(),
         { findByResidentId: jest.fn().mockResolvedValue([]) } as any,
         mockOccurrence as any,
-        mockRedis,
+        mockStateStore,
       );
 
       const result = await service.execute(
@@ -324,7 +325,7 @@ describe('ToolExecutorService — Occurrence', () => {
       expect((result.data as any).duplicate).toBe(true);
       expect((result.data as any).occurrenceId).toBe('occ-existing');
       expect(mockOccurrence.create).not.toHaveBeenCalled();
-      expect(mockRedis.del).toHaveBeenCalledWith(`collection:control:${ctx.sessionId}`);
+      expect(mockStateStore.delete).toHaveBeenCalledWith('t1', `collection:control:${ctx.sessionId}`);
     });
 
     it('creates new when no open SOLICITACAO_CONTROLE exists for resident', async () => {
@@ -349,10 +350,11 @@ describe('ToolExecutorService — Occurrence', () => {
     it('returns duplicate when open SOLICITACAO_TAG_PEDESTRE exists for resident', async () => {
       mockOccurrence.findOpenByResident.mockResolvedValue({ id: 'tag-existing' });
 
-      const mockRedis = {
+      const mockStateStore = {
         get: jest.fn().mockResolvedValue(JSON.stringify(baseTagInput)),
         set: jest.fn(),
-        del: jest.fn(),
+        delete: jest.fn(),
+        exists: jest.fn(),
       } as any;
 
       service = new ToolExecutorService(
@@ -361,7 +363,7 @@ describe('ToolExecutorService — Occurrence', () => {
         new SituatorMockRepository(),
         { findByResidentId: jest.fn().mockResolvedValue([]) } as any,
         mockOccurrence as any,
-        mockRedis,
+        mockStateStore,
       );
 
       const result = await service.execute(
@@ -373,7 +375,7 @@ describe('ToolExecutorService — Occurrence', () => {
       expect((result.data as any).duplicate).toBe(true);
       expect((result.data as any).occurrenceId).toBe('tag-existing');
       expect(mockOccurrence.create).not.toHaveBeenCalled();
-      expect(mockRedis.del).toHaveBeenCalledWith(`collection:tag:${ctx.sessionId}`);
+      expect(mockStateStore.delete).toHaveBeenCalledWith('t1', `collection:tag:${ctx.sessionId}`);
     });
 
     it('creates new when no open SOLICITACAO_TAG_PEDESTRE exists for resident', async () => {

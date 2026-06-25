@@ -105,6 +105,12 @@ function makeService(overrides: Record<string, any> = {}) {
       exists: jest.fn().mockResolvedValue(false),
       delete: jest.fn().mockResolvedValue(undefined),
     },
+    stateStore: {
+      get: jest.fn().mockResolvedValue(null),
+      set: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn().mockResolvedValue(undefined),
+      exists: jest.fn().mockResolvedValue(false),
+    },
     ...overrides,
   };
 
@@ -125,6 +131,7 @@ function makeService(overrides: Record<string, any> = {}) {
     mocks.redis as any,
     mocks.whatsAppQueue as any,
     mocks.markerStore as any,
+    mocks.stateStore as any,
   );
 
   return { service, mocks };
@@ -213,15 +220,22 @@ describe('ConversationService — Guards', () => {
         set: jest.fn().mockResolvedValue('OK'), // lock acquired
         get: jest.fn().mockResolvedValue(null),
         del: jest.fn().mockResolvedValue(1),
-        exists: jest.fn().mockResolvedValue(1), // replied marker present
+        exists: jest.fn().mockResolvedValue(0),
         incr: jest.fn().mockResolvedValue(1),
         expire: jest.fn().mockResolvedValue(1),
+      },
+      // T18: the replied idempotency marker lives in markerStore, not redis.
+      markerStore: {
+        setIfAbsent: jest.fn().mockResolvedValue(true),
+        incrWithTtl: jest.fn().mockResolvedValue(1),
+        exists: jest.fn().mockResolvedValue(true), // replied marker present
+        delete: jest.fn().mockResolvedValue(undefined),
       },
     });
 
     await service.processMessage(baseJob as any);
 
-    expect(mocks.redis.exists).toHaveBeenCalledWith('replied:wamid-1');
+    expect(mocks.markerStore.exists).toHaveBeenCalledWith('tenant-test', 'replied:wamid-1');
     expect(mocks.llmService.chat).not.toHaveBeenCalled();
     expect(mocks.messageDispatcherService.dispatch).not.toHaveBeenCalled();
     expect(mocks.metaSenderService.sendText).not.toHaveBeenCalled();
@@ -255,15 +269,22 @@ describe('ConversationService — Guards', () => {
         get: jest.fn().mockResolvedValue(null),
         del: jest.fn().mockResolvedValue(1),
         exists: jest.fn().mockResolvedValue(0),
-        incr: jest.fn().mockResolvedValue(11), // over MAX_REQUEUE_ATTEMPTS (10)
+        incr: jest.fn().mockResolvedValue(1),
         expire: jest.fn().mockResolvedValue(1),
+      },
+      // T18: the requeue counter lives in markerStore (incrWithTtl), not redis.
+      markerStore: {
+        setIfAbsent: jest.fn().mockResolvedValue(true),
+        incrWithTtl: jest.fn().mockResolvedValue(11), // over MAX_REQUEUE_ATTEMPTS (10)
+        exists: jest.fn().mockResolvedValue(false),
+        delete: jest.fn().mockResolvedValue(undefined),
       },
     });
 
     await service.processMessage(baseJob as any);
 
     expect(mocks.whatsAppQueue.add).not.toHaveBeenCalled();
-    expect(mocks.redis.del).toHaveBeenCalledWith('requeue:wamid-1');
+    expect(mocks.markerStore.delete).toHaveBeenCalledWith('tenant-test', 'requeue:wamid-1');
     expect(mocks.metaSenderService.sendTextOrFallback).toHaveBeenCalled(); // escalateFailedJob ran
   });
 
@@ -358,7 +379,7 @@ describe('ConversationService — AWAITING_FOLLOWUP expiry (RF-1)', () => {
 
     // Stale session closed + attempts counter dropped
     expect(mocks.sessionService.updateStatus).toHaveBeenCalledWith('s1', 'tenant-test', 'CLOSED');
-    expect(mocks.redis.del).toHaveBeenCalledWith('review:attempts:s1');
+    expect(mocks.stateStore.delete).toHaveBeenCalledWith('tenant-test', 'review:attempts:s1');
     // Fresh session created
     expect(mocks.sessionService.create).toHaveBeenCalledWith(
       expect.objectContaining({ tenantId: 'tenant-test', phone: baseJob.from }),
@@ -453,7 +474,8 @@ describe('ConversationService — escalateFailedJob', () => {
     expect(mocks.metaSenderService.sendTextOrFallback).toHaveBeenCalledWith(
       failedJob.from,
       expect.any(String),
-      mocks.redis,
+      mocks.stateStore,
+      'tenant-test',
     );
   });
 
@@ -472,7 +494,8 @@ describe('ConversationService — escalateFailedJob', () => {
     expect(mocks.metaSenderService.sendTextOrFallback).toHaveBeenCalledWith(
       failedJob.from,
       expect.any(String),
-      mocks.redis,
+      mocks.stateStore,
+      'tenant-test',
     );
   });
 
@@ -490,7 +513,8 @@ describe('ConversationService — escalateFailedJob', () => {
     expect(mocks.metaSenderService.sendTextOrFallback).toHaveBeenCalledWith(
       failedJob.from,
       expect.any(String),
-      mocks.redis,
+      mocks.stateStore,
+      'tenant-test',
     );
   });
 });

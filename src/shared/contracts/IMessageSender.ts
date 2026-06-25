@@ -1,4 +1,4 @@
-import type { Redis } from 'ioredis';
+import type { IConversationStateStore } from '../../lib/conversation-state/IConversationStateStore';
 
 export interface IMessageSender {
   sendText(to: string, text: string): Promise<void>;
@@ -10,5 +10,10 @@ export interface IMessageSender {
     components?: object[],
   ): Promise<boolean>;
   sendReadReceipt(wamid: string): Promise<void>;
-  sendTextOrFallback(to: string, text: string, redis: Redis): Promise<void>;
+  sendTextOrFallback(
+    to: string,
+    text: string,
+    stateStore: IConversationStateStore,
+    tenantId: string,
+  ): Promise<void>;
 }

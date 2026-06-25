@@ -1,12 +1,10 @@
-jest.mock('../../redis', () => ({
-  __esModule: true,
-  default: { get: jest.fn(), set: jest.fn() },
-}));
-
 jest.mock('../../logger', () => ({
   __esModule: true,
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
+
+// Avoid importing the real Prisma client (and its singleton) in unit tests.
+jest.mock('../../../database/prisma', () => ({ prisma: {} }));
 
 import {
   recordPurgeSuccess,
@@ -14,13 +12,22 @@ import {
   RETENTION_HEARTBEAT_KEY,
   RETENTION_STALE_THRESHOLD_MS,
 } from '../MessageRetentionHeartbeat';
+import { IConversationStateStore } from '../../conversation-state/IConversationStateStore';
 
-const redis = require('../../redis').default as { get: jest.Mock; set: jest.Mock };
 const logger = require('../../logger').default as {
   info: jest.Mock;
   warn: jest.Mock;
   error: jest.Mock;
 };
+
+function makeStateStore(): jest.Mocked<IConversationStateStore> {
+  return {
+    get: jest.fn().mockResolvedValue(null),
+    set: jest.fn().mockResolvedValue(undefined),
+    delete: jest.fn().mockResolvedValue(undefined),
+    exists: jest.fn().mockResolvedValue(false),
+  };
+}
 
 describe('MessageRetentionHeartbeat', () => {
   beforeEach(() => {
@@ -28,16 +35,17 @@ describe('MessageRetentionHeartbeat', () => {
   });
 
   describe('recordPurgeSuccess', () => {
-    it('[T7-a] grava heartbeat no Redis com a key, deletedCount no payload e TTL via EX', async () => {
+    it('[T7-a] grava heartbeat no stateStore com a key, deletedCount no payload e TTL', async () => {
       const now = 1_700_000_000_000;
+      const store = makeStateStore();
 
-      await recordPurgeSuccess(5, now);
+      await recordPurgeSuccess(5, now, store);
 
-      expect(redis.set).toHaveBeenCalledTimes(1);
-      const [key, payload, exFlag, ttl] = redis.set.mock.calls[0];
+      expect(store.set).toHaveBeenCalledTimes(1);
+      const [tenantId, key, payload, ttl] = store.set.mock.calls[0];
+      expect(typeof tenantId).toBe('string');
       expect(key).toBe(RETENTION_HEARTBEAT_KEY);
-      expect(JSON.parse(payload)).toEqual({ ts: now, deletedCount: 5 });
-      expect(exFlag).toBe('EX');
+      expect(JSON.parse(payload as string)).toEqual({ ts: now, deletedCount: 5 });
       expect(ttl).toBeGreaterThan(0);
     });
   });
@@ -46,9 +54,10 @@ describe('MessageRetentionHeartbeat', () => {
     it('[T7-b] heartbeat vencido (> threshold) → logger.error com LGPD_RETENTION_STALE', async () => {
       const now = 1_700_000_000_000;
       const staleTs = now - RETENTION_STALE_THRESHOLD_MS - 1;
-      redis.get.mockResolvedValue(JSON.stringify({ ts: staleTs, deletedCount: 3 }));
+      const store = makeStateStore();
+      store.get.mockResolvedValue(JSON.stringify({ ts: staleTs, deletedCount: 3 }));
 
-      await checkRetentionHeartbeatOnBoot(now);
+      await checkRetentionHeartbeatOnBoot(now, store);
 
       expect(logger.error).toHaveBeenCalledWith(
         expect.objectContaining({ alert: 'LGPD_RETENTION_STALE' }),
@@ -57,9 +66,10 @@ describe('MessageRetentionHeartbeat', () => {
     });
 
     it('[T7-c] heartbeat ausente → logger.warn com LGPD_RETENTION_NO_HEARTBEAT', async () => {
-      redis.get.mockResolvedValue(null);
+      const store = makeStateStore();
+      store.get.mockResolvedValue(null);
 
-      await checkRetentionHeartbeatOnBoot();
+      await checkRetentionHeartbeatOnBoot(undefined, store);
 
       expect(logger.warn).toHaveBeenCalledWith(
         expect.objectContaining({ alert: 'LGPD_RETENTION_NO_HEARTBEAT' }),
@@ -69,9 +79,10 @@ describe('MessageRetentionHeartbeat', () => {
 
     it('[T7-d] heartbeat fresco → logger.info (saudável), sem error/warn', async () => {
       const now = 1_700_000_000_000;
-      redis.get.mockResolvedValue(JSON.stringify({ ts: now - 1000, deletedCount: 7 }));
+      const store = makeStateStore();
+      store.get.mockResolvedValue(JSON.stringify({ ts: now - 1000, deletedCount: 7 }));
 
-      await checkRetentionHeartbeatOnBoot(now);
+      await checkRetentionHeartbeatOnBoot(now, store);
 
       expect(logger.info).toHaveBeenCalledWith(
         expect.objectContaining({ lastSuccessTs: expect.any(String) }),
@@ -81,10 +92,11 @@ describe('MessageRetentionHeartbeat', () => {
       expect(logger.warn).not.toHaveBeenCalled();
     });
 
-    it('[T7-e] erro do Redis é engolido — não lança e loga LGPD_RETENTION_HEARTBEAT_CHECK_FAILED', async () => {
-      redis.get.mockRejectedValue(new Error('redis down'));
+    it('[T7-e] erro do store é engolido — não lança e loga LGPD_RETENTION_HEARTBEAT_CHECK_FAILED', async () => {
+      const store = makeStateStore();
+      store.get.mockRejectedValue(new Error('db down'));
 
-      await expect(checkRetentionHeartbeatOnBoot()).resolves.toBeUndefined();
+      await expect(checkRetentionHeartbeatOnBoot(undefined, store)).resolves.toBeUndefined();
 
       expect(logger.error).toHaveBeenCalledWith(
         expect.objectContaining({ alert: 'LGPD_RETENTION_HEARTBEAT_CHECK_FAILED' }),

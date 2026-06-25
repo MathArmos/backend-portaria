@@ -117,6 +117,12 @@ function buildConversationService(overrides: Record<string, any> = {}) {
       exists: jest.fn().mockResolvedValue(false),
       delete: jest.fn().mockResolvedValue(undefined),
     },
+    stateStore: {
+      get: jest.fn().mockResolvedValue(null),
+      set: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn().mockResolvedValue(undefined),
+      exists: jest.fn().mockResolvedValue(false),
+    },
     ...overrides,
   };
 
@@ -137,6 +143,7 @@ function buildConversationService(overrides: Record<string, any> = {}) {
     stubs.redis as any,
     stubs.whatsAppQueue as any,
     stubs.markerStore as any,
+    stubs.stateStore as any,
   );
 
   return {
@@ -339,6 +346,12 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
         exists: jest.fn().mockResolvedValue(false),
         delete: jest.fn().mockResolvedValue(undefined),
       },
+      stateStore: {
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn().mockResolvedValue(undefined),
+        delete: jest.fn().mockResolvedValue(undefined),
+        exists: jest.fn().mockResolvedValue(false),
+      },
     };
 
     const leakyService = new ConversationService(
@@ -358,6 +371,7 @@ describe('ConversationService — PROD-TEN-04 (tenant isolation in system prompt
       stubs.redis as any,
       stubs.whatsAppQueue as any,
       stubs.markerStore as any,
+      stubs.stateStore as any,
     );
 
     // TENANT_ID is tenantA — but the leaky residentService returns residentB

@@ -38,6 +38,7 @@ import { IEscalationGateway } from '../../../../shared/contracts/IEscalationGate
 import { EscalationReason } from '../../../escalation/models/Escalation';
 import SyndicService from '../../../syndic/services/SyndicService';
 import { IMarkerStore } from '../../../../lib/markers/IMarkerStore';
+import { IConversationStateStore } from '../../../../lib/conversation-state/IConversationStateStore';
 
 const MAX_TOOL_ROUNDS = 5;
 const MAX_HISTORY_MESSAGES = parseInt(process.env.LLM_MAX_HISTORY_MESSAGES ?? '10', 10);
@@ -76,6 +77,7 @@ class ConversationService {
     private redis: Redis,
     private whatsAppQueue: Queue<WhatsAppJobData>,
     private markerStore: IMarkerStore,
+    private stateStore: IConversationStateStore,
   ) {}
 
   async escalateFailedJob(job: WhatsAppJobData): Promise<void> {
@@ -103,7 +105,8 @@ class ConversationService {
       await this.metaSenderService.sendTextOrFallback(
         job.from,
         'Tivemos um problema ao processar sua mensagem. Um atendente irá ajudá-lo em breve.',
-        this.redis,
+        this.stateStore,
+        tenantId,
       );
     } catch (err: unknown) {
       logger.error(
@@ -260,7 +263,7 @@ class ConversationService {
       );
 
       await this.sessionService.updateStatus(session.id, tenantId, 'CLOSED');
-      await this.redis.del(`review:attempts:${session.id}`);
+      await this.stateStore.delete(tenantId, `review:attempts:${session.id}`);
 
       session = await this.sessionService.create({
         tenantId,
@@ -284,12 +287,15 @@ class ConversationService {
       const ctrlKey = `collection:control:${session.id}`;
       const tagKey = `collection:tag:${session.id}`;
       const [ctrlState, tagState] = await Promise.all([
-        this.redis.get(ctrlKey),
-        this.redis.get(tagKey),
+        this.stateStore.get(tenantId, ctrlKey),
+        this.stateStore.get(tenantId, tagKey),
       ]);
 
       if (ctrlState || tagState) {
-        await Promise.all([this.redis.del(ctrlKey), this.redis.del(tagKey)]);
+        await Promise.all([
+          this.stateStore.delete(tenantId, ctrlKey),
+          this.stateStore.delete(tenantId, tagKey),
+        ]);
         await this.metaSenderService.sendText(
           job.from,
           'Tudo bem! Solicitação cancelada. Posso ajudar em mais alguma coisa?',
@@ -331,7 +337,12 @@ class ConversationService {
     }
 
     // Update 24h window for Meta messaging
-    await this.redis.set(`session:${job.from}:last_message`, Date.now().toString(), 'EX', 86400);
+    await this.stateStore.set(
+      tenantId,
+      `session:${job.from}:last_message`,
+      Date.now().toString(),
+      86400,
+    );
 
     // 5. Load conversation history ordered chronologically
     const history = await this.messageService.findBySessionId(session.id);
@@ -418,10 +429,10 @@ class ConversationService {
     const pendingControlKey = `collection:control:${session.id}`;
     const pendingTagKey = `collection:tag:${session.id}`;
     const [hasPendingControl, hasPendingTag, hasDoneControl, hasDoneTag] = await Promise.all([
-      this.redis.exists(pendingControlKey),
-      this.redis.exists(pendingTagKey),
-      this.redis.exists(`${pendingControlKey}:done`),
-      this.redis.exists(`${pendingTagKey}:done`),
+      this.stateStore.exists(tenantId, pendingControlKey),
+      this.stateStore.exists(tenantId, pendingTagKey),
+      this.stateStore.exists(tenantId, `${pendingControlKey}:done`),
+      this.stateStore.exists(tenantId, `${pendingTagKey}:done`),
     ]);
 
     if (hasPendingControl || hasPendingTag) {
@@ -656,7 +667,8 @@ class ConversationService {
       wamid: job.wamid,
       sequence,
       personality,
-      redis: this.redis,
+      stateStore: this.stateStore,
+      tenantId,
     });
 
     // Mark replied immediately after the user-facing dispatch (normal path).
@@ -746,9 +758,10 @@ class ConversationService {
 
     if (isNaN(rating) || rating < 1 || rating > 5) {
       const attemptsKey = `review:attempts:${session.id}`;
-      const attempts = await this.redis.incr(attemptsKey);
+      const prev = parseInt((await this.stateStore.get(tenantId, attemptsKey)) ?? '0', 10);
+      const attempts = (isNaN(prev) ? 0 : prev) + 1;
 
-      await this.redis.expire(attemptsKey, 86400);
+      await this.stateStore.set(tenantId, attemptsKey, String(attempts), 86400);
 
       if (attempts >= 2) {
         await this.metaSenderService.sendText(
@@ -756,7 +769,7 @@ class ConversationService {
           'Tudo bem! Encerrando o atendimento. Obrigado!',
         );
         await this.sessionService.updateStatus(session.id, tenantId, 'CLOSED');
-        await this.redis.del(attemptsKey);
+        await this.stateStore.delete(tenantId, attemptsKey);
 
         return;
       }
@@ -786,7 +799,7 @@ class ConversationService {
 
     await this.sessionService.updateStatus(session.id, tenantId, 'CLOSED');
 
-    await this.redis.del(`review:attempts:${session.id}`);
+    await this.stateStore.delete(tenantId, `review:attempts:${session.id}`);
   }
 }
 

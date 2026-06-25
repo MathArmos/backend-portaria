@@ -102,6 +102,12 @@ function makeService(overrides: Record<string, any> = {}) {
       exists: jest.fn().mockResolvedValue(false),
       delete: jest.fn().mockResolvedValue(undefined),
     },
+    stateStore: {
+      get: jest.fn().mockResolvedValue(null),
+      set: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn().mockResolvedValue(undefined),
+      exists: jest.fn().mockResolvedValue(false),
+    },
     ...overrides,
   };
 
@@ -122,6 +128,7 @@ function makeService(overrides: Record<string, any> = {}) {
     mocks.redis as any,
     mocks.whatsAppQueue as any,
     mocks.markerStore as any,
+    mocks.stateStore as any,
   );
 
   return { service, mocks };
@@ -180,23 +187,22 @@ describe('ConversationService — Collection Flow', () => {
     expect(mocks.llmService.chat).toHaveBeenCalledTimes(1);
   });
 
-  it('[COL-T9] cancelamento com state ativo — redis.del chamado; sendText com msg de cancelamento; llmService não chamado', async () => {
+  it('[COL-T9] cancelamento com state ativo — stateStore.delete chamado; sendText com msg de cancelamento; llmService não chamado', async () => {
     const cancelJob = { ...baseJob, text: 'cancela o controle' };
 
     const { service, mocks } = makeService({
-      redis: {
-        set: jest.fn().mockResolvedValue('OK'),
+      // T22: collection state lives in stateStore. Active control state present.
+      stateStore: {
         get: jest.fn().mockResolvedValue(JSON.stringify({ beneficiaryName: 'Ana' })),
-        del: jest.fn().mockResolvedValue(1),
-        exists: jest.fn().mockResolvedValue(0),
-        incr: jest.fn().mockResolvedValue(1),
-        expire: jest.fn().mockResolvedValue(1),
+        set: jest.fn().mockResolvedValue(undefined),
+        delete: jest.fn().mockResolvedValue(undefined),
+        exists: jest.fn().mockResolvedValue(true),
       },
     });
 
     await service.processMessage(cancelJob as any);
 
-    expect(mocks.redis.del).toHaveBeenCalledWith('collection:control:s1');
+    expect(mocks.stateStore.delete).toHaveBeenCalledWith('tenant-test', 'collection:control:s1');
 
     expect(mocks.metaSenderService.sendText).toHaveBeenCalledWith(
       cancelJob.from,
@@ -210,7 +216,7 @@ describe('ConversationService — Collection Flow', () => {
     const cancelJob = { ...baseJob, text: 'cancela' };
 
     const { service, mocks } = makeService();
-    // redis.get retorna null por padrão — nenhum state ativo de coleta
+    // stateStore.get retorna null por padrão — nenhum state ativo de coleta
 
     await service.processMessage(cancelJob as any);
 
