@@ -19,6 +19,13 @@ describe('MetaWebhookService', () => {
   });
 
   const makeService = () => {
+    const markerStore = {
+      setIfAbsent: jest.fn().mockResolvedValue(true), // true = new (not duplicate)
+      incrWithTtl: jest.fn().mockResolvedValue(1),
+      exists: jest.fn().mockResolvedValue(false),
+      delete: jest.fn().mockResolvedValue(undefined),
+    };
+
     const redis = {
       set: jest.fn().mockResolvedValue('OK'),
       zremrangebyscore: jest.fn(),
@@ -41,12 +48,13 @@ describe('MetaWebhookService', () => {
     // BullMqPublisher so the `whatsAppQueue.add` spy still receives the identical
     // (`msg:<wamid>`, job) call — the bullmq path is byte-for-byte equivalent.
     const service = new MetaWebhookService(
+      markerStore as any,
       redis as any,
       metaSenderService as any,
       new BullMqPublisher(whatsAppQueue as any, whatsAppQueue as any),
     );
 
-    return { service, redis, metaSenderService, whatsAppQueue };
+    return { service, markerStore, redis, metaSenderService, whatsAppQueue };
   };
 
   const makePayload = (overrides?: any) => {
@@ -165,10 +173,10 @@ describe('MetaWebhookService', () => {
       jest.clearAllMocks();
     });
 
-    it('should call whatsAppQueue.add 1x when redis.set returns OK', async () => {
-      const { service, redis, whatsAppQueue } = makeService();
+    it('should call whatsAppQueue.add 1x when markerStore.setIfAbsent returns true (new)', async () => {
+      const { service, markerStore, whatsAppQueue } = makeService();
 
-      redis.set.mockResolvedValue('OK');
+      markerStore.setIfAbsent.mockResolvedValue(true);
 
       const payload = makePayload();
 
@@ -177,10 +185,10 @@ describe('MetaWebhookService', () => {
       expect(whatsAppQueue.add).toHaveBeenCalledTimes(1);
     });
 
-    it('should NOT call whatsAppQueue.add when redis.set returns null', async () => {
-      const { service, redis, whatsAppQueue } = makeService();
+    it('should NOT call whatsAppQueue.add when markerStore.setIfAbsent returns false (duplicate)', async () => {
+      const { service, markerStore, whatsAppQueue } = makeService();
 
-      redis.set.mockResolvedValue(null);
+      markerStore.setIfAbsent.mockResolvedValue(false);
 
       const payload = makePayload();
 
@@ -189,10 +197,10 @@ describe('MetaWebhookService', () => {
       expect(whatsAppQueue.add).not.toHaveBeenCalled();
     });
 
-    it('should call whatsAppQueue.add exactly 1x for payload with 2 messages when redis.set returns OK then null', async () => {
-      const { service, redis, whatsAppQueue } = makeService();
+    it('should call whatsAppQueue.add exactly 1x for payload with 2 messages when setIfAbsent returns true then false', async () => {
+      const { service, markerStore, whatsAppQueue } = makeService();
 
-      redis.set.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
+      markerStore.setIfAbsent.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
       const payload = makePayload({
         entry: [

@@ -15,6 +15,8 @@ import { syndicService } from '../../syndic/factories/SyndicFactory';
 import { apartmentRepository } from '../../apartment/factories/ApartmentFactory';
 import redisConnection from '../../../lib/redis';
 import whatsAppQueue from '../../../lib/queues/WhatsAppQueue';
+import { PrismaMarkerStore } from '../../../lib/markers/PrismaMarkerStore';
+import { prisma } from '../../../database/prisma';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
 import SystemPromptBuilder from '../prompt/services/SystemPromptBuilder';
 import MessageDispatcherService from '../conversation/services/MessageDispatcherService';
@@ -52,6 +54,7 @@ const conversationService = new ConversationService(
   apartmentRepository,
   redisConnection,
   whatsAppQueue,
+  new PrismaMarkerStore(prisma),
 );
 
 export { conversationService };

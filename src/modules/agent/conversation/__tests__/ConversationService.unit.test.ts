@@ -99,6 +99,12 @@ function makeService(overrides: Record<string, any> = {}) {
     whatsAppQueue: {
       add: jest.fn().mockResolvedValue(undefined),
     },
+    markerStore: {
+      setIfAbsent: jest.fn().mockResolvedValue(true),
+      incrWithTtl: jest.fn().mockResolvedValue(1),
+      exists: jest.fn().mockResolvedValue(false),
+      delete: jest.fn().mockResolvedValue(undefined),
+    },
     ...overrides,
   };
 
@@ -118,6 +124,7 @@ function makeService(overrides: Record<string, any> = {}) {
     mocks.apartmentRepository as any,
     mocks.redis as any,
     mocks.whatsAppQueue as any,
+    mocks.markerStore as any,
   );
 
   return { service, mocks };

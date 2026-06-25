@@ -84,10 +84,14 @@ function makePayload(phone: string): MetaWebhookPayload {
 function makeService(redis: InstanceType<typeof IORedisMock>) {
   const whatsAppQueue = { add: jest.fn().mockResolvedValue(undefined) } as any;
   const metaSenderService = { sendText: jest.fn().mockResolvedValue(undefined) } as any;
+  // T18: markerStore handles wamid dedup; setIfAbsent always returns true (new)
+  // so dedup never fires in these rate-limit tests.
+  const markerStore = { setIfAbsent: jest.fn().mockResolvedValue(true) } as any;
   return {
     // T14: wrap the queue stub in BullMqPublisher; `whatsAppQueue.add` still
     // records each accepted enqueue, so rate-limit assertions are unchanged.
     service: new MetaWebhookService(
+      markerStore,
       redis as any,
       metaSenderService,
       new BullMqPublisher(whatsAppQueue, whatsAppQueue),

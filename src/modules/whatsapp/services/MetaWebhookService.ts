@@ -3,11 +3,13 @@ import { Redis } from 'ioredis';
 import { MetaWebhookPayload } from '../models/MetaDTOs';
 import { WhatsAppJobData } from '../../../lib/queues/WhatsAppQueue';
 import { IJobPublisher } from '../../../lib/transport/IJobPublisher';
+import { IMarkerStore } from '../../../lib/markers/IMarkerStore';
 import logger from '../../../lib/logger';
 import MetaSenderService from './MetaSenderService';
 
 class MetaWebhookService {
   constructor(
+    private markerStore: IMarkerStore,
     private redis: Redis,
     private metaSenderService: MetaSenderService,
     private publisher: IJobPublisher,
@@ -39,8 +41,8 @@ class MetaWebhookService {
 
         for (const message of messages) {
           // Anti-dedup: skip if wamid already processed (24h TTL)
-          const dedupKey = `wamid:${message.id}`;
-          const isNew = await this.redis.set(dedupKey, '1', 'EX', 86400, 'NX');
+          const tenantId = process.env.TENANT_ID ?? '';
+          const isNew = await this.markerStore.setIfAbsent(tenantId, `wamid:${message.id}`, 86400);
 
           if (!isNew) {
             logger.info({ wamid: message.id }, '[MetaWebhook] Duplicate wamid — skipping');

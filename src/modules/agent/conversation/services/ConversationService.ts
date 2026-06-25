@@ -37,6 +37,7 @@ import { AGENT_TOOLS } from '../../tools/ToolDefinitions';
 import { IEscalationGateway } from '../../../../shared/contracts/IEscalationGateway';
 import { EscalationReason } from '../../../escalation/models/Escalation';
 import SyndicService from '../../../syndic/services/SyndicService';
+import { IMarkerStore } from '../../../../lib/markers/IMarkerStore';
 
 const MAX_TOOL_ROUNDS = 5;
 const MAX_HISTORY_MESSAGES = parseInt(process.env.LLM_MAX_HISTORY_MESSAGES ?? '10', 10);
@@ -74,6 +75,7 @@ class ConversationService {
     private apartmentRepository: IApartmentRepository,
     private redis: Redis,
     private whatsAppQueue: Queue<WhatsAppJobData>,
+    private markerStore: IMarkerStore,
   ) {}
 
   async escalateFailedJob(job: WhatsAppJobData): Promise<void> {
@@ -116,12 +118,12 @@ class ConversationService {
     const lockTTL = 120;
 
     const acquired = await this.redis.set(lockKey, job.wamid, 'EX', lockTTL, 'NX');
+    const tenantId = process.env.TENANT_ID ?? '';
 
     if (!acquired) {
       // Bound the requeue loop (GR-7.4): a wedged lock must not requeue forever.
       const requeueKey = `requeue:${job.wamid}`;
-      const requeueAttempts = await this.redis.incr(requeueKey);
-      await this.redis.expire(requeueKey, 300);
+      const requeueAttempts = await this.markerStore.incrWithTtl(tenantId, requeueKey, 300);
 
       if (requeueAttempts > MAX_REQUEUE_ATTEMPTS) {
         logger.warn(
@@ -129,7 +131,7 @@ class ConversationService {
           '[ConversationService] Lock-contention requeue limit reached — escalating',
         );
 
-        await this.redis.del(requeueKey);
+        await this.markerStore.delete(tenantId, requeueKey);
         await this.escalateFailedJob(job);
 
         return;
@@ -141,14 +143,13 @@ class ConversationService {
     }
 
     // Lock acquired — clear any requeue counter accrued while waiting.
-    await this.redis.del(`requeue:${job.wamid}`);
+    await this.markerStore.delete(tenantId, `requeue:${job.wamid}`);
 
     // Idempotency guard (GR-6): a `replied:${wamid}` marker is set immediately
     // after the user-facing dispatch succeeds. With attempts:2, a pre-send infra
     // failure retries safely; a post-send failure short-circuits here so the
     // resident never receives a duplicate message.
-    const repliedKey = `replied:${job.wamid}`;
-    const alreadyReplied = await this.redis.exists(repliedKey);
+    const alreadyReplied = await this.markerStore.exists(tenantId, `replied:${job.wamid}`);
 
     if (alreadyReplied) {
       logger.info({ wamid: job.wamid }, '[ConversationService] Job already replied — skipping');
@@ -570,7 +571,7 @@ class ConversationService {
       });
 
       // Mark replied immediately after the user-facing dispatch (bypass path).
-      await this.redis.set(`replied:${job.wamid}`, '1', 'EX', 86400);
+      await this.markerStore.setIfAbsent(tenantId, `replied:${job.wamid}`, 86400);
 
       return;
     }
@@ -659,7 +660,7 @@ class ConversationService {
     });
 
     // Mark replied immediately after the user-facing dispatch (normal path).
-    await this.redis.set(`replied:${job.wamid}`, '1', 'EX', 86400);
+    await this.markerStore.setIfAbsent(tenantId, `replied:${job.wamid}`, 86400);
   }
 
   private buildControlTemplate(unit: string, name: string): string {
