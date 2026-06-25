@@ -83,10 +83,17 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
 
     queueStub = { add: jest.fn().mockResolvedValue(undefined) };
 
+    // T18/T20: dedup + rate limiting moved off Redis onto IMarkerStore /
+    // IRateLimitStore. Stub both as permissive (new wamid, under limit) so the
+    // HMAC enqueue/no-enqueue assertions are unchanged.
+    const markerStore = { setIfAbsent: jest.fn().mockResolvedValue(true) } as any;
+    const rateLimitStore = { isAllowed: jest.fn().mockResolvedValue(true) } as any;
+
     // T14: producers publish via IJobPublisher; the bullmq adapter still calls
     // `queueStub.add`, so the HMAC enqueue/no-enqueue assertions are unchanged.
     service = new MetaWebhookService(
-      redis,
+      markerStore,
+      rateLimitStore,
       metaSenderStub,
       new BullMqPublisher(queueStub as any, queueStub as any),
     );

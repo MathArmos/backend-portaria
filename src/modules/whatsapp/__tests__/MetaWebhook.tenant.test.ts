@@ -68,15 +68,20 @@ function makePayload(phoneNumberId: string, from: string): MetaWebhookPayload {
   };
 }
 
-function makeService(redis: InstanceType<typeof IORedisMock>) {
+function makeService() {
   const whatsAppQueue = { add: jest.fn().mockResolvedValue(undefined) } as any;
   const metaSenderService = { sendText: jest.fn().mockResolvedValue(undefined) } as any;
+  // T18/T20: dedup + rate limiting moved off Redis onto IMarkerStore /
+  // IRateLimitStore. Stub both permissive so enqueue assertions are unchanged.
+  const markerStore = { setIfAbsent: jest.fn().mockResolvedValue(true) } as any;
+  const rateLimitStore = { isAllowed: jest.fn().mockResolvedValue(true) } as any;
 
   return {
     // T14: wrap the queue stub in BullMqPublisher so `whatsAppQueue.add` still
     // captures the (`msg:<wamid>`, jobData) enqueue under the bullmq path.
     service: new MetaWebhookService(
-      redis as any,
+      markerStore,
+      rateLimitStore,
       metaSenderService,
       new BullMqPublisher(whatsAppQueue, whatsAppQueue),
     ),
@@ -104,8 +109,7 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
   // ── PROD-TEN-01 ─────────────────────────────────────────────────────────────
 
   it('[PROD-TEN-01] phoneNumberId of tenantA is passed intact to the queue job — does not receive tenantB phoneNumberId', async () => {
-    const redis = new IORedisMock();
-    const { service, whatsAppQueue } = makeService(redis);
+    const { service, whatsAppQueue } = makeService();
 
     await service.handleIncoming(makePayload(PHONE_NUMBER_ID_A, '5511900000001'));
 
@@ -120,8 +124,7 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
   // ── PROD-TEN-02 ─────────────────────────────────────────────────────────────
 
   it('[PROD-TEN-02] tenantB phoneNumberId produces job with tenantB id — does not contain tenantA data', async () => {
-    const redis = new IORedisMock();
-    const { service, whatsAppQueue } = makeService(redis);
+    const { service, whatsAppQueue } = makeService();
 
     await service.handleIncoming(makePayload(PHONE_NUMBER_ID_B, '5511900000002'));
 
@@ -140,8 +143,7 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
    * non-mixed queue entries. The service must never merge or confuse their metadata.
    */
   it('[PROD-TEN-03] two phoneNumberIds from distinct tenants enqueue separately with correct metadata each', async () => {
-    const redis = new IORedisMock();
-    const { service, whatsAppQueue } = makeService(redis);
+    const { service, whatsAppQueue } = makeService();
 
     await service.handleIncoming(makePayload(PHONE_NUMBER_ID_A, '5511900000001'));
     await service.handleIncoming(makePayload(PHONE_NUMBER_ID_B, '5511900000002'));
@@ -175,8 +177,7 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
    * The test below asserts CURRENT behavior so the deviation is visible in CI.
    */
   it('[SPEC_DEVIATION] tenantId in enqueued job is "" regardless of phoneNumberId (lookup not implemented)', async () => {
-    const redis = new IORedisMock();
-    const { service, whatsAppQueue } = makeService(redis);
+    const { service, whatsAppQueue } = makeService();
 
     await service.handleIncoming(makePayload(PHONE_NUMBER_ID_A, '5511900000001'));
 
@@ -192,8 +193,7 @@ describe('MetaWebhookService — Tenant Isolation (PROD-TEN-01..03)', () => {
   // ── Unknown phoneNumberId — no crash ────────────────────────────────────────
 
   it('[PROD-TEN-03-edge] unknown phoneNumberId does not crash the service — enqueues as-is', async () => {
-    const redis = new IORedisMock();
-    const { service, whatsAppQueue } = makeService(redis);
+    const { service, whatsAppQueue } = makeService();
 
     await expect(
       service.handleIncoming(makePayload(PHONE_NUMBER_ID_UNKNOWN, '5599999999999')),

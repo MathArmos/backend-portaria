@@ -1,16 +1,16 @@
 import crypto from 'crypto';
-import { Redis } from 'ioredis';
 import { MetaWebhookPayload } from '../models/MetaDTOs';
 import { WhatsAppJobData } from '../../../lib/queues/WhatsAppQueue';
 import { IJobPublisher } from '../../../lib/transport/IJobPublisher';
 import { IMarkerStore } from '../../../lib/markers/IMarkerStore';
+import { IRateLimitStore } from '../../../lib/ratelimit/IRateLimitStore';
 import logger from '../../../lib/logger';
 import MetaSenderService from './MetaSenderService';
 
 class MetaWebhookService {
   constructor(
     private markerStore: IMarkerStore,
-    private redis: Redis,
+    private rateLimitStore: IRateLimitStore,
     private metaSenderService: MetaSenderService,
     private publisher: IJobPublisher,
   ) {}
@@ -51,52 +51,46 @@ class MetaWebhookService {
 
           // Rate limiting: sliding window per phone — read env lazily so tests can override
           const RATE_LIMIT_MAX = parseInt(process.env.RATE_LIMIT_MAX_MESSAGES ?? '20', 10);
-          const RATE_LIMIT_WINDOW_MS =
-            parseInt(process.env.RATE_LIMIT_WINDOW_SECONDS ?? '60', 10) * 1000;
+          const RATE_LIMIT_WINDOW_SEC = parseInt(process.env.RATE_LIMIT_WINDOW_SECONDS ?? '60', 10);
 
-          let rateLimited = false;
+          let allowed = true;
 
           try {
-            const rateLimitKey = `rate:phone:${message.from}`;
-            const now = Date.now();
-            const windowStart = now - RATE_LIMIT_WINDOW_MS;
-
-            await this.redis.zremrangebyscore(rateLimitKey, 0, windowStart);
-            const count = await this.redis.zcard(rateLimitKey);
-
-            if (count >= RATE_LIMIT_MAX) {
-              logger.warn(
-                { phone: message.from },
-                '[MetaWebhook] Rate limit exceeded — notifying user',
-              );
-
-              // Fire-and-forget: the notify is a Meta API call and must not couple
-              // webhook (200) latency to Meta send latency (GR-2.2).
-              this.metaSenderService
-                .sendText(
-                  message.from,
-                  'Você enviou muitas mensagens em pouco tempo. Aguarde um momento antes de continuar.',
-                )
-                .catch((err: unknown) => {
-                  logger.warn(
-                    { err, phone: message.from },
-                    '[MetaWebhook] Rate-limit notify failed',
-                  );
-                });
-
-              rateLimited = true;
-            } else {
-              await this.redis.zadd(rateLimitKey, now, message.id);
-              await this.redis.expire(rateLimitKey, Math.ceil(RATE_LIMIT_WINDOW_MS / 1000) + 1);
-            }
+            allowed = await this.rateLimitStore.isAllowed(
+              tenantId,
+              `rate:phone:${message.from}`,
+              RATE_LIMIT_MAX,
+              RATE_LIMIT_WINDOW_SEC,
+            );
           } catch (err) {
+            // Defense-in-depth: the store fails open internally, but never let a
+            // store fault wedge the webhook (GR-2.2 fail-open posture).
             logger.warn(
               { err, phone: message.from },
-              '[MetaWebhook] Rate-limit Redis error — failing open',
+              '[MetaWebhook] Rate-limit store error — failing open',
             );
+            allowed = true;
           }
 
-          if (rateLimited) continue;
+          if (!allowed) {
+            logger.warn(
+              { phone: message.from },
+              '[MetaWebhook] Rate limit exceeded — notifying user',
+            );
+
+            // Fire-and-forget: the notify is a Meta API call and must not couple
+            // webhook (200) latency to Meta send latency (GR-2.2).
+            this.metaSenderService
+              .sendText(
+                message.from,
+                'Você enviou muitas mensagens em pouco tempo. Aguarde um momento antes de continuar.',
+              )
+              .catch((err: unknown) => {
+                logger.warn({ err, phone: message.from }, '[MetaWebhook] Rate-limit notify failed');
+              });
+
+            continue;
+          }
 
           // Extract text content
           const text = message.type === 'text' ? message.text?.body : undefined;

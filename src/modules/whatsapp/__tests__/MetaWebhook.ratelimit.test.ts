@@ -2,17 +2,17 @@
  * MetaWebhook Rate-Limit Tests
  * PROD-RL-01..06 + PROD-EDGE-01
  *
- * Sliding-window implemented via Redis Sorted Set:
- *   - ZREMRANGEBYSCORE removes entries older than (now - windowMs)
- *   - ZCARD counts remaining entries in the current window
- *   - ZADD adds current timestamp as both score and member
- *   - EXPIRE keeps the key alive for at most (windowSec + 1) seconds
+ * T20: the sliding window now lives in an IRateLimitStore (Postgres-backed in
+ * prod). These tests exercise the SERVICE → store contract with a faithful
+ * in-memory fake that reproduces the sliding-window semantics (count of
+ * non-expired hits < maxHits → admit + record). The Prisma SQL itself is unit
+ * tested separately in src/lib/ratelimit/__tests__/PrismaRateLimitStore.unit.test.ts.
  */
 
-import IORedisMock from 'ioredis-mock';
 import MetaWebhookService from '../services/MetaWebhookService';
 import { MetaWebhookPayload } from '../models/MetaDTOs';
 import { BullMqPublisher } from '../../../lib/transport/BullMqPublisher';
+import { IRateLimitStore } from '../../../lib/ratelimit/IRateLimitStore';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -28,9 +28,47 @@ jest.mock('../../../lib/logger', () => ({
 }));
 
 // ---------------------------------------------------------------------------
+// In-memory IRateLimitStore fake — real sliding-window semantics, respects fake timers.
+// ---------------------------------------------------------------------------
+
+class FakeRateLimitStore implements IRateLimitStore {
+  private hits = new Map<string, number[]>(); // `${tenantId}:${key}` -> expiry timestamps (ms)
+
+  private live(k: string, now: number): number[] {
+    const arr = (this.hits.get(k) ?? []).filter((exp) => exp > now);
+    this.hits.set(k, arr);
+    return arr;
+  }
+
+  async isAllowed(
+    tenantId: string,
+    key: string,
+    maxHits: number,
+    windowSeconds: number,
+  ): Promise<boolean> {
+    const now = Date.now();
+    const k = `${tenantId}:${key}`;
+    const arr = this.live(k, now);
+
+    if (arr.length >= maxHits) return false;
+
+    arr.push(now + windowSeconds * 1000);
+    this.hits.set(k, arr);
+    return true;
+  }
+
+  async increment(tenantId: string, key: string, windowSeconds: number): Promise<number> {
+    const now = Date.now();
+    const k = `${tenantId}:${key}`;
+    const arr = this.live(k, now);
+    arr.push(now + windowSeconds * 1000);
+    this.hits.set(k, arr);
+    return arr.length;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Env setup — MUST be done before the module-level parseInt in the service.
-// We re-require the service inside makeService() after the env is set so the
-// module-level constants pick up the test values.
 // ---------------------------------------------------------------------------
 
 const RATE_MAX = 3;
@@ -81,7 +119,7 @@ function makePayload(phone: string): MetaWebhookPayload {
   };
 }
 
-function makeService(redis: InstanceType<typeof IORedisMock>) {
+function makeService(rateLimitStore: IRateLimitStore) {
   const whatsAppQueue = { add: jest.fn().mockResolvedValue(undefined) } as any;
   const metaSenderService = { sendText: jest.fn().mockResolvedValue(undefined) } as any;
   // T18: markerStore handles wamid dedup; setIfAbsent always returns true (new)
@@ -92,7 +130,7 @@ function makeService(redis: InstanceType<typeof IORedisMock>) {
     // records each accepted enqueue, so rate-limit assertions are unchanged.
     service: new MetaWebhookService(
       markerStore,
-      redis as any,
+      rateLimitStore,
       metaSenderService,
       new BullMqPublisher(whatsAppQueue, whatsAppQueue),
     ),
@@ -107,20 +145,9 @@ function makeService(redis: InstanceType<typeof IORedisMock>) {
 
 const FAKE_NOW = 1_700_000_000_000;
 
-let sharedRedis: InstanceType<typeof IORedisMock>;
-
-beforeAll(async () => {
-  sharedRedis = new IORedisMock();
-});
-
-afterAll(async () => {
-  sharedRedis.disconnect();
-});
-
-beforeEach(async () => {
+beforeEach(() => {
   jest.useFakeTimers({ now: FAKE_NOW });
   msgCounter = 0;
-  await sharedRedis.flushall();
 });
 
 afterEach(() => {
@@ -134,11 +161,9 @@ afterEach(() => {
 describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
   // PROD-RL-01: first 3 accepted, 4th blocked
   it('[PROD-RL-01] 3 messages within limit → enqueued; 4th → blocked and sendText called', async () => {
-    const redis = new IORedisMock();
-    const { service, whatsAppQueue, metaSenderService } = makeService(redis);
+    const { service, whatsAppQueue, metaSenderService } = makeService(new FakeRateLimitStore());
     const phone = '5511111111111';
 
-    // Send 3 messages — all should be accepted
     for (let i = 0; i < RATE_MAX; i++) {
       await service.handleIncoming(makePayload(phone));
     }
@@ -159,11 +184,9 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
 
   // PROD-RL-02: after window passes, phone can send again
   it('[PROD-RL-02] after window expires, phone can send again', async () => {
-    const redis = new IORedisMock();
-    const { service, whatsAppQueue, metaSenderService } = makeService(redis);
+    const { service, whatsAppQueue, metaSenderService } = makeService(new FakeRateLimitStore());
     const phone = '5511222222222';
 
-    // Fill the window
     for (let i = 0; i < RATE_MAX; i++) {
       await service.handleIncoming(makePayload(phone));
     }
@@ -172,8 +195,7 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
     // Advance time past the full window (61 s > 60 s window)
     jest.advanceTimersByTime(61_000);
 
-    // Now the sliding window should clear old entries via zremrangebyscore
-    // and accept new messages
+    // Sliding window cleared old hits → new message accepted
     await service.handleIncoming(makePayload(phone));
 
     expect(whatsAppQueue.add).toHaveBeenCalledTimes(RATE_MAX + 1);
@@ -182,12 +204,10 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
 
   // PROD-RL-03: two different phones have independent counters
   it('[PROD-RL-03] two different phones have independent counters', async () => {
-    const redis = new IORedisMock();
-    const { service, whatsAppQueue, metaSenderService } = makeService(redis);
+    const { service, whatsAppQueue, metaSenderService } = makeService(new FakeRateLimitStore());
     const phoneA = '5511111111111';
     const phoneB = '5522222222222';
 
-    // Each phone sends RATE_MAX messages
     for (let i = 0; i < RATE_MAX; i++) {
       await service.handleIncoming(makePayload(phoneA));
       await service.handleIncoming(makePayload(phoneB));
@@ -197,45 +217,39 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
     expect(metaSenderService.sendText).not.toHaveBeenCalled();
   });
 
-  // PROD-RL-04: after ZADD the key TTL is ≤ WINDOW + 1 seconds
-  it('[PROD-RL-04] after enqueue, redis key TTL ≤ WINDOW + 1 seconds', async () => {
-    const redis = new IORedisMock();
-    const { service } = makeService(redis);
+  // PROD-RL-04: the service consults the store with the env-driven window seconds + key
+  it('[PROD-RL-04] service calls store.isAllowed with the per-phone key and env window', async () => {
+    const store = new FakeRateLimitStore();
+    const isAllowedSpy = jest.spyOn(store, 'isAllowed');
+    const { service } = makeService(store);
     const phone = '5511333333333';
 
     await service.handleIncoming(makePayload(phone));
 
-    const ttl = await redis.ttl(`rate:phone:${phone}`);
-    // TTL must be positive and within windowSec + 1
-    expect(ttl).toBeGreaterThan(0);
-    expect(ttl).toBeLessThanOrEqual(RATE_WINDOW_SEC + 1);
+    expect(isAllowedSpy).toHaveBeenCalledTimes(1);
+    const [, key, maxHits, windowSeconds] = isAllowedSpy.mock.calls[0];
+    expect(key).toBe(`rate:phone:${phone}`);
+    expect(maxHits).toBe(RATE_MAX);
+    expect(windowSeconds).toBe(RATE_WINDOW_SEC);
   });
 
-  // PROD-RL-05: key that expired (fresh redis) reinitializes window without error
-  it('[PROD-RL-05] expired key reinitializes window cleanly', async () => {
-    // Simulate "key already expired" by using a fresh redis for each message
-    const redis = new IORedisMock();
-    const { service, whatsAppQueue } = makeService(redis);
+  // PROD-RL-05: empty store reinitializes window without error
+  it('[PROD-RL-05] empty store admits the first message cleanly', async () => {
+    const { service, whatsAppQueue } = makeService(new FakeRateLimitStore());
     const phone = '5511444444444';
 
-    // If the key doesn't exist at all (as if it had expired), the first send
-    // should succeed without throwing
     await expect(service.handleIncoming(makePayload(phone))).resolves.not.toThrow();
     expect(whatsAppQueue.add).toHaveBeenCalledTimes(1);
 
-    // Manually delete the key to simulate expiry, then send again
-    await redis.del(`rate:phone:${phone}`);
     await expect(service.handleIncoming(makePayload(phone))).resolves.not.toThrow();
     expect(whatsAppQueue.add).toHaveBeenCalledTimes(2);
   });
 
   // PROD-RL-06: env vars govern the limit — no hardcoded numbers
   it('[PROD-RL-06] limit is driven by RATE_LIMIT_MAX_MESSAGES env var', async () => {
-    const redis = new IORedisMock();
-    const { service, whatsAppQueue, metaSenderService } = makeService(redis);
+    const { service, whatsAppQueue, metaSenderService } = makeService(new FakeRateLimitStore());
     const phone = '5511555555555';
 
-    // Send exactly env-configured max messages — all should pass
     for (let i = 0; i < Number(process.env.RATE_LIMIT_MAX_MESSAGES); i++) {
       await service.handleIncoming(makePayload(phone));
     }
@@ -246,26 +260,19 @@ describe('MetaWebhookService — Rate Limiting (sliding window)', () => {
     await service.handleIncoming(makePayload(phone));
     expect(metaSenderService.sendText).toHaveBeenCalledTimes(1);
 
-    // The count came from env, not a literal
     expect(Number(process.env.RATE_LIMIT_MAX_MESSAGES)).toBe(RATE_MAX);
   });
 
-  // PROD-EDGE-01: redis.zcard throws → fail-open (no throw, message accepted)
-  it('[PROD-EDGE-01] redis.zcard throws → fail-open: no throw and message enqueued', async () => {
-    const redis = new IORedisMock();
-    const { service, whatsAppQueue } = makeService(redis);
+  // PROD-EDGE-01: store.isAllowed rejects → service fails open (no throw, message enqueued)
+  it('[PROD-EDGE-01] store.isAllowed throws → fail-open: no throw and message enqueued', async () => {
+    const store = new FakeRateLimitStore();
+    jest.spyOn(store, 'isAllowed').mockRejectedValueOnce(new Error('DB connection lost'));
+    const { service, whatsAppQueue } = makeService(store);
     const phone = '5511666666666';
-
-    // Force zcard to throw
-    const zcardSpy = jest
-      .spyOn(redis, 'zcard')
-      .mockRejectedValueOnce(new Error('Redis connection lost'));
 
     await expect(service.handleIncoming(makePayload(phone))).resolves.not.toThrow();
 
     // Fail-open: message should be accepted (enqueued)
     expect(whatsAppQueue.add).toHaveBeenCalledTimes(1);
-
-    zcardSpy.mockRestore();
   });
 });

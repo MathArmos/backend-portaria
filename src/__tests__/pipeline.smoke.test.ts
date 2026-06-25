@@ -256,6 +256,21 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
 
   const systemPromptBuilder = new SystemPromptBuilder();
 
+  // T18/T20: dedup/idempotency markers + rate limiting are Postgres-backed via
+  // IMarkerStore / IRateLimitStore. The per-phone lock (PROD-EDGE-06) still uses
+  // the real IORedisMock. Stub the stores permissively so the smoke flow runs:
+  // setIfAbsent→true (new wamid), incrWithTtl→1 (requeue under cap), exists→false.
+  const markerStore = {
+    setIfAbsent: jest.fn().mockResolvedValue(true),
+    incrWithTtl: jest.fn().mockResolvedValue(1),
+    exists: jest.fn().mockResolvedValue(false),
+    delete: jest.fn().mockResolvedValue(undefined),
+  } as any;
+  const rateLimitStore = {
+    isAllowed: jest.fn().mockResolvedValue(true),
+    increment: jest.fn().mockResolvedValue(1),
+  } as any;
+
   const conversationService = new ConversationService(
     residentService,
     condominiumService,
@@ -272,6 +287,7 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     apartmentRepo,
     redis,
     queueStub,
+    markerStore,
   );
 
   // Wire queue stub to processor AFTER conversationService is constructed
@@ -285,7 +301,8 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
   // in the real BullMqPublisher so `queueStub.add('msg:<wamid>', job)` still fires
   // the wired mockImplementation that drives processMessage end-to-end.
   const metaWebhookService = new MetaWebhookService(
-    redis,
+    markerStore,
+    rateLimitStore,
     metaSenderStub,
     new BullMqPublisher(queueStub, queueStub),
   );

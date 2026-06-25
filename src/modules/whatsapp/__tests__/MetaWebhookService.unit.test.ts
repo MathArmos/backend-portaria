@@ -26,14 +26,11 @@ describe('MetaWebhookService', () => {
       delete: jest.fn().mockResolvedValue(undefined),
     };
 
-    const redis = {
-      set: jest.fn().mockResolvedValue('OK'),
-      zremrangebyscore: jest.fn(),
-      zcard: jest.fn().mockResolvedValue(0),
-      zadd: jest.fn(),
-      expire: jest.fn(),
-      incr: jest.fn(),
-      del: jest.fn(),
+    // T20: rate limiting moved to IRateLimitStore. Default isAllowed → true
+    // (under limit) so these dedup/enqueue tests are unaffected by rate limiting.
+    const rateLimitStore = {
+      isAllowed: jest.fn().mockResolvedValue(true),
+      increment: jest.fn().mockResolvedValue(1),
     };
 
     const metaSenderService = {
@@ -49,12 +46,12 @@ describe('MetaWebhookService', () => {
     // (`msg:<wamid>`, job) call — the bullmq path is byte-for-byte equivalent.
     const service = new MetaWebhookService(
       markerStore as any,
-      redis as any,
+      rateLimitStore as any,
       metaSenderService as any,
       new BullMqPublisher(whatsAppQueue as any, whatsAppQueue as any),
     );
 
-    return { service, markerStore, redis, metaSenderService, whatsAppQueue };
+    return { service, markerStore, rateLimitStore, metaSenderService, whatsAppQueue };
   };
 
   const makePayload = (overrides?: any) => {
