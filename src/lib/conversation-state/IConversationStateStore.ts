@@ -10,4 +10,11 @@ export interface IConversationStateStore {
   delete(tenantId: string, key: string): Promise<void>;
   /** Returns true if the entry exists and has not expired. Fail-open: false on DB error. */
   exists(tenantId: string, key: string): Promise<boolean>;
+  /**
+   * GCR-17 / T24 — global TTL sweep: deletes every row whose `expiresAt` is in the
+   * past (rows with a null `expiresAt` never expire and are kept). Cross-tenant
+   * maintenance, like `messageRepository.deleteExpired`. Returns the row count.
+   * Fail-open: returns 0 on DB error.
+   */
+  purgeExpired(now?: Date): Promise<number>;
 }

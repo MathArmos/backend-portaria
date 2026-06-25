@@ -19,4 +19,11 @@ export interface IRateLimitStore {
    * Fail-open: returns 0 on DB error (caller sees "under limit").
    */
   increment(tenantId: string, key: string, windowSeconds: number): Promise<number>;
+
+  /**
+   * GCR-17 / T24 — global TTL sweep: deletes every hit whose `expiresAt` is in the
+   * past. Cross-tenant maintenance, like `messageRepository.deleteExpired`.
+   * Returns the row count. Fail-open: returns 0 on DB error.
+   */
+  purgeExpired(now?: Date): Promise<number>;
 }

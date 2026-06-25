@@ -1,5 +1,6 @@
 import { messageRepository } from '../../modules/message/factories/MessageFactory';
 import { recordPurgeSuccess } from './MessageRetentionHeartbeat';
+import { runStatePurge } from './StateCleanupTask';
 import logger from '../logger';
 
 // GCR-10 / T15 — single LGPD retention purge unit shared by both transports:
@@ -14,6 +15,11 @@ export async function runRetentionPurge(): Promise<number> {
   await recordPurgeSuccess(count);
 
   logger.info({ deletedCount: count }, '[MessageRetention] Purged expired messages');
+
+  // GCR-17 / T24 — piggyback the ephemeral-state TTL sweep on the same cycle. It is
+  // best-effort (fail-open per store) and runs AFTER the LGPD message purge +
+  // heartbeat so it can never delay or mask the message-retention guarantee.
+  await runStatePurge();
 
   return count;
 }

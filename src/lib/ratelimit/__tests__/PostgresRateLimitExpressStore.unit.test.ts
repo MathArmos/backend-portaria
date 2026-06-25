@@ -7,6 +7,7 @@ function makeStore(tenantId = 't1') {
   const inner: jest.Mocked<IRateLimitStore> = {
     isAllowed: jest.fn(),
     increment: jest.fn(),
+    purgeExpired: jest.fn(),
   };
   const store = new PostgresRateLimitExpressStore(inner, () => tenantId, 'loginrl:');
   return { store, inner };
@@ -43,6 +44,7 @@ describe('PostgresRateLimitExpressStore', () => {
     const inner: jest.Mocked<IRateLimitStore> = {
       isAllowed: jest.fn(),
       increment: jest.fn().mockResolvedValue(1),
+      purgeExpired: jest.fn(),
     };
     const store = new PostgresRateLimitExpressStore(inner, () => tenant, 'loginrl:');
     store.init({ windowMs: 1000 } as any);
@@ -59,6 +61,7 @@ describe('PostgresRateLimitExpressStore', () => {
     const inner: jest.Mocked<IRateLimitStore> = {
       isAllowed: jest.fn(),
       increment: jest.fn().mockResolvedValue(1),
+      purgeExpired: jest.fn(),
     };
     const store = new PostgresRateLimitExpressStore(inner, () => '', 'loginrl:');
     store.init({ windowMs: 1000 } as any);

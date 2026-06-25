@@ -65,4 +65,16 @@ export class PrismaRateLimitStore implements IRateLimitStore {
       return 0;
     }
   }
+
+  async purgeExpired(now: Date = new Date()): Promise<number> {
+    try {
+      const result = await this.prisma.rateLimitHit.deleteMany({
+        where: { expiresAt: { lt: now } },
+      });
+      return result.count;
+    } catch (err) {
+      logger.warn({ err }, '[RateLimitStore] purgeExpired DB error — fail open (0)');
+      return 0;
+    }
+  }
 }

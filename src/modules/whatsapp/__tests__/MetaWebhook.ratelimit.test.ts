@@ -65,6 +65,17 @@ class FakeRateLimitStore implements IRateLimitStore {
     this.hits.set(k, arr);
     return arr.length;
   }
+
+  async purgeExpired(now: Date = new Date()): Promise<number> {
+    const cutoff = now.getTime();
+    let removed = 0;
+    for (const [k, arr] of this.hits) {
+      const live = arr.filter((exp) => exp > cutoff);
+      removed += arr.length - live.length;
+      this.hits.set(k, live);
+    }
+    return removed;
+  }
 }
 
 // ---------------------------------------------------------------------------

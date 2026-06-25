@@ -6,6 +6,15 @@ jest.mock('../MessageRetentionHeartbeat', () => ({
   recordPurgeSuccess: jest.fn().mockResolvedValue(undefined),
 }));
 
+jest.mock('../StateCleanupTask', () => ({
+  runStatePurge: jest.fn().mockResolvedValue({
+    markers: 0,
+    rateLimitHits: 0,
+    conversationStates: 0,
+    total: 0,
+  }),
+}));
+
 jest.mock('../../logger', () => ({
   __esModule: true,
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
@@ -16,6 +25,7 @@ import { runRetentionPurge } from '../MessageRetentionTask';
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { messageRepository } = require('../../../modules/message/factories/MessageFactory');
 const { recordPurgeSuccess } = require('../MessageRetentionHeartbeat');
+const { runStatePurge } = require('../StateCleanupTask');
 const logger = require('../../logger').default;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -70,5 +80,25 @@ describe('runRetentionPurge (GCR-10 / T15)', () => {
 
     await expect(runRetentionPurge()).rejects.toThrow('db down');
     expect(recordPurgeSuccess).not.toHaveBeenCalled();
+  });
+
+  // GCR-17 / T24 — the ephemeral-state TTL sweep piggybacks on the same cycle but
+  // must run AFTER the LGPD message purge + heartbeat so it can never delay or
+  // mask the message-retention guarantee.
+  it('runs the state TTL sweep AFTER the LGPD heartbeat', async () => {
+    const order: string[] = [];
+
+    (messageRepository.deleteExpired as jest.Mock).mockResolvedValue(1);
+    (recordPurgeSuccess as jest.Mock).mockImplementation(async () => {
+      order.push('heartbeat');
+    });
+    (runStatePurge as jest.Mock).mockImplementation(async () => {
+      order.push('state-purge');
+      return { markers: 0, rateLimitHits: 0, conversationStates: 0, total: 0 };
+    });
+
+    await runRetentionPurge();
+
+    expect(order).toEqual(['heartbeat', 'state-purge']);
   });
 });

@@ -26,6 +26,7 @@ function makeStateStore(): jest.Mocked<IConversationStateStore> {
     set: jest.fn().mockResolvedValue(undefined),
     delete: jest.fn().mockResolvedValue(undefined),
     exists: jest.fn().mockResolvedValue(false),
+    purgeExpired: jest.fn().mockResolvedValue(0),
   };
 }
 

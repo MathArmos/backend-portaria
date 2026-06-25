@@ -49,7 +49,10 @@ export class PrismaMarkerStore implements IMarkerStore {
       `;
       return Number(rows[0]?.count ?? 1);
     } catch (err) {
-      logger.warn({ err, tenantId, key }, '[MarkerStore] incrWithTtl DB error — fail open (returning 0)');
+      logger.warn(
+        { err, tenantId, key },
+        '[MarkerStore] incrWithTtl DB error — fail open (returning 0)',
+      );
       return 0;
     }
   }
@@ -67,7 +70,10 @@ export class PrismaMarkerStore implements IMarkerStore {
       if (marker.expiresAt !== null && marker.expiresAt < now) return false;
       return true;
     } catch (err) {
-      logger.warn({ err, tenantId, key }, '[MarkerStore] exists DB error — fail open (returning false)');
+      logger.warn(
+        { err, tenantId, key },
+        '[MarkerStore] exists DB error — fail open (returning false)',
+      );
       return false;
     }
   }
@@ -77,6 +83,19 @@ export class PrismaMarkerStore implements IMarkerStore {
       await this.prisma.marker.deleteMany({ where: { tenantId, key } });
     } catch (err) {
       logger.warn({ err, tenantId, key }, '[MarkerStore] delete DB error — suppressed');
+    }
+  }
+
+  async purgeExpired(now: Date = new Date()): Promise<number> {
+    try {
+      // `expiresAt < now` excludes null (non-expiring) rows; index @@index([expiresAt]).
+      const result = await this.prisma.marker.deleteMany({
+        where: { expiresAt: { lt: now } },
+      });
+      return result.count;
+    } catch (err) {
+      logger.warn({ err }, '[MarkerStore] purgeExpired DB error — fail open (0)');
+      return 0;
     }
   }
 }

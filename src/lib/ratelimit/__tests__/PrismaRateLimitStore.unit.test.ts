@@ -13,6 +13,7 @@ function makeStore() {
     rateLimitHit: {
       create: jest.fn(),
       count: jest.fn(),
+      deleteMany: jest.fn(),
     },
   };
 
@@ -102,6 +103,30 @@ describe('PrismaRateLimitStore', () => {
       const result = await store.increment('t1', 'loginrl:user@x:tn', 900);
 
       expect(result).toBe(0);
+    });
+  });
+
+  // ── purgeExpired (GCR-17 / T24) ────────────────────────────────────────────────
+
+  describe('purgeExpired', () => {
+    it('[RL-08] deletes hits with expiresAt < now and returns the count', async () => {
+      const { store, prisma } = makeStore();
+      prisma.rateLimitHit.deleteMany.mockResolvedValue({ count: 9 });
+      const now = new Date('2026-06-25T00:00:00.000Z');
+
+      const count = await store.purgeExpired(now);
+
+      expect(count).toBe(9);
+      expect(prisma.rateLimitHit.deleteMany).toHaveBeenCalledWith({
+        where: { expiresAt: { lt: now } },
+      });
+    });
+
+    it('[RL-09] fail-open: returns 0 on DB error', async () => {
+      const { store, prisma } = makeStore();
+      prisma.rateLimitHit.deleteMany.mockRejectedValue(new Error('DB down'));
+
+      await expect(store.purgeExpired()).resolves.toBe(0);
     });
   });
 });

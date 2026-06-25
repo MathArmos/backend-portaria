@@ -7,4 +7,11 @@ export interface IMarkerStore {
   exists(tenantId: string, key: string): Promise<boolean>;
   /** Deletes the marker. No-op if absent. Errors are suppressed. */
   delete(tenantId: string, key: string): Promise<void>;
+  /**
+   * GCR-17 / T24 — global TTL sweep: deletes every row whose `expiresAt` is in the
+   * past (rows with a null `expiresAt` never expire and are kept). Cross-tenant
+   * maintenance, like `messageRepository.deleteExpired`. Returns the row count.
+   * Fail-open: returns 0 on DB error.
+   */
+  purgeExpired(now?: Date): Promise<number>;
 }

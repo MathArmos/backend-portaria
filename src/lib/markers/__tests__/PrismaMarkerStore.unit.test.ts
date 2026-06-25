@@ -162,4 +162,28 @@ describe('PrismaMarkerStore', () => {
       await expect(store.delete('t1', 'replied:wamid')).resolves.toBeUndefined();
     });
   });
+
+  // ── purgeExpired (GCR-17 / T24) ────────────────────────────────────────────────
+
+  describe('purgeExpired', () => {
+    it('[MRK-14] deletes rows with expiresAt < now and returns the count', async () => {
+      const { store, prisma } = makeStore();
+      prisma.marker.deleteMany.mockResolvedValue({ count: 4 });
+      const now = new Date('2026-06-25T00:00:00.000Z');
+
+      const count = await store.purgeExpired(now);
+
+      expect(count).toBe(4);
+      expect(prisma.marker.deleteMany).toHaveBeenCalledWith({
+        where: { expiresAt: { lt: now } },
+      });
+    });
+
+    it('[MRK-15] fail-open: returns 0 on DB error', async () => {
+      const { store, prisma } = makeStore();
+      prisma.marker.deleteMany.mockRejectedValue(new Error('DB down'));
+
+      await expect(store.purgeExpired()).resolves.toBe(0);
+    });
+  });
 });

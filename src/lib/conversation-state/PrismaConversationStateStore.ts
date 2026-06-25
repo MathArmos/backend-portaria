@@ -46,8 +46,7 @@ export class PrismaConversationStateStore implements IConversationStateStore {
   async set(tenantId: string, flatKey: string, value: string, ttlSeconds?: number): Promise<void> {
     const { scope, key } = this.split(flatKey);
     const now = new Date();
-    const expiresAt =
-      ttlSeconds !== undefined ? new Date(now.getTime() + ttlSeconds * 1000) : null;
+    const expiresAt = ttlSeconds !== undefined ? new Date(now.getTime() + ttlSeconds * 1000) : null;
 
     try {
       await this.prisma.conversationState.upsert({
@@ -56,10 +55,7 @@ export class PrismaConversationStateStore implements IConversationStateStore {
         update: { value, expiresAt },
       });
     } catch (err) {
-      logger.warn(
-        { err, tenantId, flatKey },
-        '[ConversationStateStore] set DB error — suppressed',
-      );
+      logger.warn({ err, tenantId, flatKey }, '[ConversationStateStore] set DB error — suppressed');
     }
   }
 
@@ -78,5 +74,18 @@ export class PrismaConversationStateStore implements IConversationStateStore {
 
   async exists(tenantId: string, flatKey: string): Promise<boolean> {
     return (await this.get(tenantId, flatKey)) !== null;
+  }
+
+  async purgeExpired(now: Date = new Date()): Promise<number> {
+    try {
+      // `expiresAt < now` excludes null (non-expiring) rows; index @@index([expiresAt]).
+      const result = await this.prisma.conversationState.deleteMany({
+        where: { expiresAt: { lt: now } },
+      });
+      return result.count;
+    } catch (err) {
+      logger.warn({ err }, '[ConversationStateStore] purgeExpired DB error — fail open (0)');
+      return 0;
+    }
   }
 }
