@@ -174,6 +174,12 @@ interface ServiceTree {
   metaSenderStub: { sendText: jest.Mock; sendTemplate: jest.Mock };
   messageDispatcherStub: { dispatch: jest.Mock };
   queueStub: { add: jest.Mock };
+  markerStore: {
+    setIfAbsent: jest.Mock;
+    incrWithTtl: jest.Mock;
+    exists: jest.Mock;
+    delete: jest.Mock;
+  };
   repos: {
     residentRepo: InMemoryResidentRepository;
     condominiumRepo: InMemoryCondominiumRepository;
