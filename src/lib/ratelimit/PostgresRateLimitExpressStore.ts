@@ -19,7 +19,7 @@ export class PostgresRateLimitExpressStore implements Store {
   constructor(
     private store: IRateLimitStore,
     private resolveTenantId: () => string,
-    private prefix = 'loginrl:',
+    public prefix = 'loginrl:',
   ) {}
 
   init(options: Options): void {
