@@ -1,4 +1,5 @@
 import IORedis, { RedisOptions } from 'ioredis';
+import { isPubSubTransport } from './transport';
 
 /**
  * Builds the IORedis connection options from the environment.
@@ -18,6 +19,10 @@ export function buildRedisOptions(): RedisOptions {
     port: Number(process.env.REDIS_PORT ?? 6379),
     password: process.env.REDIS_PASSWORD || undefined,
     maxRetriesPerRequest: null, // Required by BullMQ
+    // GCR-18 / T25 — under pubsub Redis is off the hot path and may be
+    // decommissioned; don't eagerly connect (and spew reconnect errors) at import.
+    // BullMQ (bullmq transport) keeps connecting eagerly as before.
+    ...(isPubSubTransport() ? { lazyConnect: true } : {}),
     ...(useTls ? { tls: { rejectUnauthorized: false } } : {}), // Memorystore transit encryption (M4-R7)
   };
 }
