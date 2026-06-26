@@ -1,14 +1,13 @@
 import { timingSafeEqual } from 'crypto';
 import { Request, Response } from 'express';
-import { Queue } from 'bullmq';
 import { situatorWebhookSchema } from './schemas/SituatorWebhookSchema';
 import { SituatorWebhookPayload } from '../models/SituatorDTOs';
-import { SituatorEventsJobData } from '../../../lib/queues/SituatorEventsQueue';
+import { IJobPublisher } from '../../../lib/transport/IJobPublisher';
 import { config } from '../../../lib/config';
 import { ErrorHandler } from '../../../lib/errors/ErrorHandler';
 
 class SituatorWebhookController {
-  constructor(private queue: Queue<SituatorEventsJobData>) {}
+  constructor(private publisher: IJobPublisher) {}
 
   receiveEvents = async (req: Request, res: Response): Promise<Response> => {
     try {
@@ -25,7 +24,7 @@ class SituatorWebhookController {
         return res.status(401).json({ error: 'Invalid webhook token' });
       }
 
-      await this.queue.add('process-events', { events: data.events });
+      await this.publisher.publishSituator({ events: data.events });
 
       return res.status(200).json({ received: true });
     } catch (err: unknown) {

@@ -11,17 +11,24 @@ jest.mock('../../redis', () => ({
   },
 }));
 
+jest.mock('../../transport', () => ({
+  isBullMqTransport: jest.fn(() => true),
+}));
+
 import { checkReadiness } from '../healthCheck';
 import { prisma } from '../../../database/prisma';
 import { redisClient } from '../../redis';
+import { isBullMqTransport } from '../../transport';
 
 const mockQueryRaw = prisma.$queryRaw as jest.Mock;
 const mockQueryRawUnsafe = prisma.$queryRawUnsafe as jest.Mock;
 const mockPing = redisClient.ping as jest.Mock;
+const mockIsBullMq = isBullMqTransport as jest.Mock;
 
 describe('checkReadiness', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockIsBullMq.mockReturnValue(true); // default to bullmq (Redis required)
   });
 
   afterEach(() => {
@@ -71,4 +78,28 @@ describe('checkReadiness', () => {
     expect(result.checks.postgres).toBe(false);
     expect(result.checks.redis).toBe(true);
   }, 5000);
+
+  // GCR-18 / T25 — under pubsub Redis is off the hot path and may be decommissioned,
+  // so it must not gate readiness and must not even be pinged.
+  it('[HC-05] pubsub + Redis unreachable → ready:true (Redis non-fatal, not pinged)', async () => {
+    mockIsBullMq.mockReturnValue(false);
+    mockQueryRaw.mockResolvedValue([{ '?column?': 1 }]);
+    mockPing.mockRejectedValue(new Error('Connection refused'));
+
+    const result = await checkReadiness();
+
+    expect(result).toEqual({ ready: true, checks: { postgres: true, redis: true } });
+    expect(mockPing).not.toHaveBeenCalled();
+  });
+
+  it('[HC-06] pubsub + postgres down → ready:false (postgres still gates)', async () => {
+    mockIsBullMq.mockReturnValue(false);
+    mockQueryRaw.mockRejectedValue(new Error('DB down'));
+    mockQueryRawUnsafe.mockRejectedValue(new Error('DB down'));
+
+    const result = await checkReadiness();
+
+    expect(result.ready).toBe(false);
+    expect(result.checks.postgres).toBe(false);
+  });
 });

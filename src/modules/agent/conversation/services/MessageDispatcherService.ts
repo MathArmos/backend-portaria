@@ -1,5 +1,5 @@
-import { Redis } from 'ioredis';
 import { IMessageSender } from '../../../../shared/contracts/IMessageSender';
+import { IConversationStateStore } from '../../../../lib/conversation-state/IConversationStateStore';
 import { MessageSequence } from '../../models/AgentDTOs';
 import { PersonalityProfile } from '../../../../shared/contracts/PersonalityProfile';
 
@@ -8,7 +8,8 @@ export interface DispatchOptions {
   wamid: string;
   sequence: MessageSequence;
   personality: PersonalityProfile;
-  redis: Redis;
+  stateStore: IConversationStateStore;
+  tenantId: string;
 }
 
 const MIN_PAUSE_MS = 800;
@@ -19,7 +20,7 @@ class MessageDispatcherService {
   constructor(private metaSenderService: IMessageSender) {}
 
   async dispatch(opts: DispatchOptions): Promise<void> {
-    const { to, wamid, sequence, personality, redis } = opts;
+    const { to, wamid, sequence, personality, stateStore, tenantId } = opts;
 
     // Fire-and-forget: read receipt (blue checkmarks)
     void this.metaSenderService.sendReadReceipt(wamid).catch((err: unknown) => {
@@ -51,7 +52,7 @@ class MessageDispatcherService {
       const isFirst = i === 0;
 
       if (isFirst) {
-        await this.metaSenderService.sendTextOrFallback(to, msg.text, redis);
+        await this.metaSenderService.sendTextOrFallback(to, msg.text, stateStore, tenantId);
       } else {
         await this.metaSenderService.sendText(to, msg.text);
       }

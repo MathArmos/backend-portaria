@@ -1,7 +1,7 @@
 import rateLimit from 'express-rate-limit';
-import { RedisStore } from 'rate-limit-redis';
-import { redisClient } from '../lib/redis';
-import logger from '../lib/logger';
+import { PostgresRateLimitExpressStore } from '../lib/ratelimit/PostgresRateLimitExpressStore';
+import { PrismaRateLimitStore } from '../lib/ratelimit/PrismaRateLimitStore';
+import { prisma } from '../database/prisma';
 
 const ipKeyedLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -14,17 +14,11 @@ const ipKeyedLimiter = rateLimit({
 });
 
 const emailKeyedLimiter = rateLimit({
-  store: new RedisStore({
-    prefix: 'loginrl:',
-    sendCommand: async (...args: string[]) => {
-      try {
-        return await (redisClient as any).call(...args);
-      } catch (_err) {
-        logger.warn({ event: 'rate_limit_store_unavailable', store: 'redis' });
-        return 0;
-      }
-    },
-  }),
+  store: new PostgresRateLimitExpressStore(
+    new PrismaRateLimitStore(prisma),
+    () => process.env.TENANT_ID ?? 'tenant-root',
+    'loginrl:',
+  ),
   keyGenerator: (req) => {
     const email = req.body?.email ?? '';
     const tenantId = req.body?.tenantId ?? 'tenant-root';

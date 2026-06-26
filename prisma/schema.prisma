@@ -32,6 +32,9 @@ model Tenant {
   apartments              Apartment[]
   devices                 Device[]
   visitorPreregistrations VisitorPreregistration[]
+  markers                 Marker[]
+  rateLimitHits           RateLimitHit[]
+  conversationStates      ConversationState[]
 }
 
 model Condominium {
@@ -542,4 +545,53 @@ model VisitorPreregistration {
   @@unique([tenantId, situatorPersonId])
   @@index([tenantId])
   @@index([residentId])
+}
+
+// F4 — Memorystore elimination
+
+model Marker {
+  id        String    @id @default(uuid())
+  tenantId  String
+  key       String
+  count     Int       @default(0)
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, key])
+  @@index([tenantId])
+  @@index([expiresAt])
+}
+
+model RateLimitHit {
+  id        String   @id @default(uuid())
+  tenantId  String
+  bucket    String
+  hitAt     DateTime @default(now())
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, bucket, expiresAt])
+}
+
+model ConversationState {
+  id        String    @id @default(uuid())
+  tenantId  String
+  scope     String
+  key       String
+  value     String
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, scope, key])
+  @@index([tenantId])
+  @@index([expiresAt])
 }

@@ -1,4 +1,4 @@
-import { Redis } from 'ioredis';
+import { IConversationStateStore } from '../../../lib/conversation-state/IConversationStateStore';
 import logger from '../../../lib/logger';
 import { CircuitBreaker } from '../../../lib/CircuitBreaker';
 import { CircuitOpenError } from '../../../lib/errors/CircuitOpenError';
@@ -223,9 +223,14 @@ class MetaSenderService implements IMessageSender {
     }
   }
 
-  async sendTextOrFallback(to: string, text: string, redis: Redis): Promise<void> {
+  async sendTextOrFallback(
+    to: string,
+    text: string,
+    stateStore: IConversationStateStore,
+    tenantId: string,
+  ): Promise<void> {
     const windowKey = `session:${to}:last_message`;
-    const withinWindow = (await redis.get(windowKey)) !== null;
+    const withinWindow = await stateStore.exists(tenantId, windowKey);
 
     if (withinWindow) {
       await this.sendText(to, text);

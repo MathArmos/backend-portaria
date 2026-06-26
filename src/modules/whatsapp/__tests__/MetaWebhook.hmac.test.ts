@@ -4,6 +4,7 @@ import express, { Express, Request, Response } from 'express';
 import Redis from 'ioredis-mock';
 import MetaWebhookController from '../controllers/MetaWebhookController';
 import MetaWebhookService from '../services/MetaWebhookService';
+import { BullMqPublisher } from '../../../lib/transport/BullMqPublisher';
 import { buildTestApp } from '../../../__tests__/helpers/buildTestApp';
 
 jest.mock('../../../lib/logger', () => ({
@@ -68,6 +69,10 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
   let service: MetaWebhookService;
   let controller: MetaWebhookController;
   let redis: InstanceType<typeof Redis>;
+  // Backs the markerStore.setIfAbsent dedup stub so the same wamid key resolves
+  // true once (new) then false (duplicate), mirroring the real atomic store.
+  // Cleared per-test so each case starts with a clean dedup window.
+  const seenMarkerKeys = new Set<string>();
 
   beforeAll(() => {
     process.env.META_APP_SECRET = SECRET;
@@ -82,7 +87,28 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
 
     queueStub = { add: jest.fn().mockResolvedValue(undefined) };
 
-    service = new MetaWebhookService(redis, metaSenderStub, queueStub as any);
+    // T18/T20: dedup + rate limiting moved off Redis onto IMarkerStore /
+    // IRateLimitStore. setIfAbsent simulates the atomic insert-if-absent: a
+    // wamid key returns true the first time (new) and false on repeat
+    // (duplicate), so the PROD-HMAC-06 dedup assertion holds. rateLimitStore
+    // stays permissive (under limit).
+    const markerStore = {
+      setIfAbsent: jest.fn(async (_tenantId: string, key: string) => {
+        if (seenMarkerKeys.has(key)) return false;
+        seenMarkerKeys.add(key);
+        return true;
+      }),
+    } as any;
+    const rateLimitStore = { isAllowed: jest.fn().mockResolvedValue(true) } as any;
+
+    // T14: producers publish via IJobPublisher; the bullmq adapter still calls
+    // `queueStub.add`, so the HMAC enqueue/no-enqueue assertions are unchanged.
+    service = new MetaWebhookService(
+      markerStore,
+      rateLimitStore,
+      metaSenderStub,
+      new BullMqPublisher(queueStub as any, queueStub as any),
+    );
     controller = new MetaWebhookController(service);
     app = buildTestApp({ controller });
   });
@@ -93,6 +119,7 @@ describe('MetaWebhookController — HMAC integration (PROD-HMAC-01..07 + PROD-ED
 
   beforeEach(() => {
     queueStub.add.mockClear();
+    seenMarkerKeys.clear();
   });
 
   // -------------------------------------------------------------------------

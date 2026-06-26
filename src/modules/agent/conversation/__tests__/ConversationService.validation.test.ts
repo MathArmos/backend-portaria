@@ -80,15 +80,20 @@ function makeService(overrides: Record<string, any> = {}) {
         updatedAt: new Date(),
       }),
     },
-    redis: {
-      set: jest.fn().mockResolvedValue('OK'),
-      del: jest.fn().mockResolvedValue(1),
-      exists: jest.fn().mockResolvedValue(0),
-      incr: jest.fn().mockResolvedValue(1),
-      expire: jest.fn().mockResolvedValue(1),
-    },
     whatsAppQueue: {
       add: jest.fn().mockResolvedValue(undefined),
+    },
+    markerStore: {
+      setIfAbsent: jest.fn().mockResolvedValue(true),
+      incrWithTtl: jest.fn().mockResolvedValue(1),
+      exists: jest.fn().mockResolvedValue(false),
+      delete: jest.fn().mockResolvedValue(undefined),
+    },
+    stateStore: {
+      get: jest.fn().mockResolvedValue(null),
+      set: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn().mockResolvedValue(undefined),
+      exists: jest.fn().mockResolvedValue(false),
     },
     ...overrides,
   };
@@ -107,8 +112,9 @@ function makeService(overrides: Record<string, any> = {}) {
     mocks.messageDispatcherService as any,
     mocks.syndicService as any,
     mocks.apartmentRepository as any,
-    mocks.redis as any,
     mocks.whatsAppQueue as any,
+    mocks.markerStore as any,
+    mocks.stateStore as any,
   );
 
   return { service, mocks };
@@ -341,14 +347,15 @@ describe('handleReviewResponse', () => {
     expect(mocks.sessionService.updateStatus).not.toHaveBeenCalled();
   });
 
-  it('[REVIEW-07] 2ª tentativa inválida "abc" → sessão CLOSED, sendText com "Encerrando", redis.del chamado', async () => {
+  it('[REVIEW-07] 2ª tentativa inválida "abc" → sessão CLOSED, sendText com "Encerrando", stateStore.delete chamado', async () => {
     const { service, mocks } = makeReviewService({
-      redis: {
-        set: jest.fn().mockResolvedValue('OK'),
-        del: jest.fn().mockResolvedValue(1),
-        exists: jest.fn().mockResolvedValue(0),
-        incr: jest.fn().mockResolvedValue(2),
-        expire: jest.fn().mockResolvedValue(1),
+      // T22: review attempts counter is in stateStore. Prior value '1' → this
+      // invalid attempt makes it 2 → triggers the close-out path.
+      stateStore: {
+        get: jest.fn().mockResolvedValue('1'),
+        set: jest.fn().mockResolvedValue(undefined),
+        delete: jest.fn().mockResolvedValue(undefined),
+        exists: jest.fn().mockResolvedValue(false),
       },
     });
 
@@ -359,17 +366,18 @@ describe('handleReviewResponse', () => {
       baseJob.from,
       expect.stringContaining('Encerrando o atendimento'),
     );
-    expect(mocks.redis.del).toHaveBeenCalledWith('review:attempts:s1');
+    expect(mocks.stateStore.delete).toHaveBeenCalledWith('tenant-test', 'review:attempts:s1');
   });
 
-  it('[REVIEW-08] 2ª tentativa inválida "0" → sessão CLOSED, sendText com "Encerrando", redis.del chamado', async () => {
+  it('[REVIEW-08] 2ª tentativa inválida "0" → sessão CLOSED, sendText com "Encerrando", stateStore.delete chamado', async () => {
     const { service, mocks } = makeReviewService({
-      redis: {
-        set: jest.fn().mockResolvedValue('OK'),
-        del: jest.fn().mockResolvedValue(1),
-        exists: jest.fn().mockResolvedValue(0),
-        incr: jest.fn().mockResolvedValue(2),
-        expire: jest.fn().mockResolvedValue(1),
+      // T22: review attempts counter is in stateStore. Prior value '1' → this
+      // invalid attempt makes it 2 → triggers the close-out path.
+      stateStore: {
+        get: jest.fn().mockResolvedValue('1'),
+        set: jest.fn().mockResolvedValue(undefined),
+        delete: jest.fn().mockResolvedValue(undefined),
+        exists: jest.fn().mockResolvedValue(false),
       },
     });
 
@@ -380,7 +388,7 @@ describe('handleReviewResponse', () => {
       baseJob.from,
       expect.stringContaining('Encerrando o atendimento'),
     );
-    expect(mocks.redis.del).toHaveBeenCalledWith('review:attempts:s1');
+    expect(mocks.stateStore.delete).toHaveBeenCalledWith('tenant-test', 'review:attempts:s1');
   });
 });
 

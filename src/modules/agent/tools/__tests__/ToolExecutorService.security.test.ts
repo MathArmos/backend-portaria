@@ -50,7 +50,7 @@ describe('ToolExecutorService — Security', () => {
       situatorRepo,
       mockDevice as any,
       mockOccurrence as any,
-      { get: jest.fn(), set: jest.fn(), del: jest.fn() } as any,
+      { get: jest.fn(), set: jest.fn(), delete: jest.fn(), exists: jest.fn() } as any,
     );
   });
 

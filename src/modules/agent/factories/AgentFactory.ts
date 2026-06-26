@@ -13,8 +13,10 @@ import { occurrenceService } from '../../occurrence/factories/OccurrenceFactory'
 import { visitorPreregistrationService } from '../../visitorPreregistration/factories/VisitorPreregistrationFactory';
 import { syndicService } from '../../syndic/factories/SyndicFactory';
 import { apartmentRepository } from '../../apartment/factories/ApartmentFactory';
-import redisConnection from '../../../lib/redis';
 import whatsAppQueue from '../../../lib/queues/WhatsAppQueue';
+import { PrismaMarkerStore } from '../../../lib/markers/PrismaMarkerStore';
+import { PrismaConversationStateStore } from '../../../lib/conversation-state/PrismaConversationStateStore';
+import { prisma } from '../../../database/prisma';
 import MetaSenderService from '../../whatsapp/services/MetaSenderService';
 import SystemPromptBuilder from '../prompt/services/SystemPromptBuilder';
 import MessageDispatcherService from '../conversation/services/MessageDispatcherService';
@@ -27,13 +29,14 @@ const metaSenderService = new MetaSenderService();
 const systemPromptBuilder = new SystemPromptBuilder();
 const llmService = new GeminiService();
 const messageDispatcherService = new MessageDispatcherService(metaSenderService);
+const conversationStateStore = new PrismaConversationStateStore(prisma);
 const toolExecutorService = new ToolExecutorService(
   frequentVisitorService,
   visitorPreregistrationService,
   situatorRepository,
   deviceService,
   occurrenceService,
-  redisConnection,
+  conversationStateStore,
 );
 
 const conversationService = new ConversationService(
@@ -50,8 +53,9 @@ const conversationService = new ConversationService(
   messageDispatcherService,
   syndicService,
   apartmentRepository,
-  redisConnection,
   whatsAppQueue,
+  new PrismaMarkerStore(prisma),
+  conversationStateStore,
 );
 
 export { conversationService };

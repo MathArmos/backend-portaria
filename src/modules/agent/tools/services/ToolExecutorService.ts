@@ -1,4 +1,4 @@
-import { Redis } from 'ioredis';
+import { IConversationStateStore } from '../../../../lib/conversation-state/IConversationStateStore';
 import { LLMToolCall } from '../../models/AgentDTOs';
 import FrequentVisitorService from '../../../frequent-visitor/services/FrequentVisitorService';
 import { IVisitorPreregistrationGateway } from '../../../../shared/contracts/IVisitorPreregistrationGateway';
@@ -71,7 +71,7 @@ class ToolExecutorService {
     private situatorRepository: ISituatorRepository,
     private deviceService: DeviceService,
     private occurrenceService: IOccurrenceGateway,
-    private redis: Redis,
+    private stateStore: IConversationStateStore,
   ) {}
 
   async execute(toolCall: LLMToolCall, context: ToolExecutionContext): Promise<ToolResult> {
@@ -271,7 +271,7 @@ class ToolExecutorService {
 
     const key = `collection:control:${context.sessionId}`;
     const ttl = parseInt(process.env.COLLECTION_TTL_SECONDS ?? '14400', 10);
-    const raw = await this.redis.get(key);
+    const raw = await this.stateStore.get(context.tenantId, key);
     const existing: Record<string, unknown> = raw ? JSON.parse(raw) : {};
 
     const merged: Record<string, unknown> = { ...existing };
@@ -286,7 +286,7 @@ class ToolExecutorService {
       merged.blockExisting = false;
     }
 
-    await this.redis.set(key, JSON.stringify(merged), 'EX', ttl);
+    await this.stateStore.set(context.tenantId, key, JSON.stringify(merged), ttl);
 
     const missing = REQUIRED.filter((f) => merged[f] === undefined);
 
@@ -388,7 +388,7 @@ class ToolExecutorService {
     );
 
     if (existingControl) {
-      await this.redis.del(key);
+      await this.stateStore.delete(context.tenantId, key);
       return {
         success: true,
         data: {
@@ -416,8 +416,8 @@ class ToolExecutorService {
       createdBy: 'AGENT',
     });
 
-    await this.redis.del(key);
-    await this.redis.set(`${key}:done`, '1', 'EX', 1800);
+    await this.stateStore.delete(context.tenantId, key);
+    await this.stateStore.set(context.tenantId, `${key}:done`, '1', 1800);
 
     return {
       success: true,
@@ -436,7 +436,7 @@ class ToolExecutorService {
 
     const key = `collection:tag:${context.sessionId}`;
     const ttl = parseInt(process.env.COLLECTION_TTL_SECONDS ?? '14400', 10);
-    const raw = await this.redis.get(key);
+    const raw = await this.stateStore.get(context.tenantId, key);
     const existing: Record<string, unknown> = raw ? JSON.parse(raw) : {};
 
     const merged: Record<string, unknown> = { ...existing };
@@ -451,7 +451,7 @@ class ToolExecutorService {
       merged.blockExisting = false;
     }
 
-    await this.redis.set(key, JSON.stringify(merged), 'EX', ttl);
+    await this.stateStore.set(context.tenantId, key, JSON.stringify(merged), ttl);
 
     const missing = REQUIRED.filter((f) => merged[f] === undefined);
 
@@ -495,7 +495,7 @@ class ToolExecutorService {
     );
 
     if (existingTag) {
-      await this.redis.del(key);
+      await this.stateStore.delete(context.tenantId, key);
       return {
         success: true,
         data: {
@@ -515,8 +515,8 @@ class ToolExecutorService {
       createdBy: 'AGENT',
     });
 
-    await this.redis.del(key);
-    await this.redis.set(`${key}:done`, '1', 'EX', 1800);
+    await this.stateStore.delete(context.tenantId, key);
+    await this.stateStore.set(context.tenantId, `${key}:done`, '1', 1800);
 
     return {
       success: true,
@@ -557,7 +557,7 @@ class ToolExecutorService {
     const key = `collection:control:${context.sessionId}`;
     const ttl = parseInt(process.env.COLLECTION_TTL_SECONDS ?? '14400', 10);
 
-    await this.redis.set(key, JSON.stringify({}), 'EX', ttl);
+    await this.stateStore.set(context.tenantId, key, JSON.stringify({}), ttl);
 
     return { success: true, data: { sent: 'control_template', bypassLLM: true } };
   }
@@ -566,7 +566,7 @@ class ToolExecutorService {
     const key = `collection:tag:${context.sessionId}`;
     const ttl = parseInt(process.env.COLLECTION_TTL_SECONDS ?? '14400', 10);
 
-    await this.redis.set(key, JSON.stringify({}), 'EX', ttl);
+    await this.stateStore.set(context.tenantId, key, JSON.stringify({}), ttl);
 
     return { success: true, data: { sent: 'tag_template', bypassLLM: true } };
   }

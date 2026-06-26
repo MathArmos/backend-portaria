@@ -27,6 +27,40 @@ const requiredIntMin = (name: string, defaultValue: number, min: number, max?: n
   return value;
 };
 
+// F3 — queue transport (GCR-08). `bullmq` (default) keeps today's pull-based
+// behavior; `pubsub` routes producers/consumers through GCP push (Pub/Sub +
+// Cloud Tasks + Cloud Scheduler) so the worker can scale to zero.
+export type QueueTransport = 'bullmq' | 'pubsub';
+
+const VALID_QUEUE_TRANSPORTS: readonly QueueTransport[] = ['bullmq', 'pubsub'];
+
+const resolveQueueTransport = (name: string): QueueTransport => {
+  const raw = process.env[name] ?? 'bullmq';
+
+  if (!VALID_QUEUE_TRANSPORTS.includes(raw as QueueTransport)) {
+    throw new Error(
+      `Environment variable ${name} must be one of: ${VALID_QUEUE_TRANSPORTS.join(', ')}`,
+    );
+  }
+
+  return raw as QueueTransport;
+};
+
+// Required only when QUEUE_TRANSPORT=pubsub. Under bullmq (default) these GCP
+// push identifiers are unused, so a bullmq deployment must not be forced to set
+// them; under pubsub they are operationally critical → fail fast at boot.
+const requiredForPubSub = (name: string, transport: QueueTransport): string => {
+  const value = process.env[name];
+
+  if (transport === 'pubsub' && !value) {
+    throw new Error(`Missing required environment variable for QUEUE_TRANSPORT=pubsub: ${name}`);
+  }
+
+  return value ?? '';
+};
+
+const queueTransport = resolveQueueTransport('QUEUE_TRANSPORT');
+
 export const config = {
   jwtSecret: required('JWT_SECRET', 32),
   adminSecret: required('ADMIN_SECRET'),
@@ -43,4 +77,20 @@ export const config = {
   gcpProjectId: required('GCP_PROJECT_ID'),
   gcsBucket: required('GCS_BUCKET'),
   geminiModel: required('GEMINI_MODEL'),
+  // F3 — push transport config (GCR-08). All pubsub-only fields are validated
+  // lazily: empty under bullmq, required under pubsub (see requiredForPubSub).
+  queueTransport,
+  pubsub: {
+    whatsappTopic: requiredForPubSub('PUBSUB_WHATSAPP_TOPIC', queueTransport),
+    situatorTopic: requiredForPubSub('PUBSUB_SITUATOR_TOPIC', queueTransport),
+  },
+  cloudTasks: {
+    queue: requiredForPubSub('CLOUD_TASKS_QUEUE', queueTransport),
+    location: process.env.CLOUD_TASKS_LOCATION ?? 'southamerica-east1',
+    workerPushBaseUrl: requiredForPubSub('WORKER_PUSH_BASE_URL', queueTransport),
+  },
+  pushOidc: {
+    audience: requiredForPubSub('PUSH_OIDC_AUDIENCE', queueTransport),
+    serviceAccount: requiredForPubSub('PUSH_OIDC_SERVICE_ACCOUNT', queueTransport),
+  },
 };

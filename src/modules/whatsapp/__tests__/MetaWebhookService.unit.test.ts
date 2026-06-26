@@ -1,4 +1,5 @@
 import MetaWebhookService from '../services/MetaWebhookService';
+import { BullMqPublisher } from '../../../lib/transport/BullMqPublisher';
 
 jest.mock('../../../lib/logger', () => ({
   info: jest.fn(),
@@ -18,14 +19,18 @@ describe('MetaWebhookService', () => {
   });
 
   const makeService = () => {
-    const redis = {
-      set: jest.fn().mockResolvedValue('OK'),
-      zremrangebyscore: jest.fn(),
-      zcard: jest.fn().mockResolvedValue(0),
-      zadd: jest.fn(),
-      expire: jest.fn(),
-      incr: jest.fn(),
-      del: jest.fn(),
+    const markerStore = {
+      setIfAbsent: jest.fn().mockResolvedValue(true), // true = new (not duplicate)
+      incrWithTtl: jest.fn().mockResolvedValue(1),
+      exists: jest.fn().mockResolvedValue(false),
+      delete: jest.fn().mockResolvedValue(undefined),
+    };
+
+    // T20: rate limiting moved to IRateLimitStore. Default isAllowed → true
+    // (under limit) so these dedup/enqueue tests are unaffected by rate limiting.
+    const rateLimitStore = {
+      isAllowed: jest.fn().mockResolvedValue(true),
+      increment: jest.fn().mockResolvedValue(1),
     };
 
     const metaSenderService = {
@@ -36,13 +41,17 @@ describe('MetaWebhookService', () => {
       add: jest.fn().mockResolvedValue(undefined),
     };
 
+    // T14: producers depend on IJobPublisher. Wrap the queue stub in the real
+    // BullMqPublisher so the `whatsAppQueue.add` spy still receives the identical
+    // (`msg:<wamid>`, job) call — the bullmq path is byte-for-byte equivalent.
     const service = new MetaWebhookService(
-      redis as any,
+      markerStore as any,
+      rateLimitStore as any,
       metaSenderService as any,
-      whatsAppQueue as any,
+      new BullMqPublisher(whatsAppQueue as any, whatsAppQueue as any),
     );
 
-    return { service, redis, metaSenderService, whatsAppQueue };
+    return { service, markerStore, rateLimitStore, metaSenderService, whatsAppQueue };
   };
 
   const makePayload = (overrides?: any) => {
@@ -161,10 +170,10 @@ describe('MetaWebhookService', () => {
       jest.clearAllMocks();
     });
 
-    it('should call whatsAppQueue.add 1x when redis.set returns OK', async () => {
-      const { service, redis, whatsAppQueue } = makeService();
+    it('should call whatsAppQueue.add 1x when markerStore.setIfAbsent returns true (new)', async () => {
+      const { service, markerStore, whatsAppQueue } = makeService();
 
-      redis.set.mockResolvedValue('OK');
+      markerStore.setIfAbsent.mockResolvedValue(true);
 
       const payload = makePayload();
 
@@ -173,10 +182,10 @@ describe('MetaWebhookService', () => {
       expect(whatsAppQueue.add).toHaveBeenCalledTimes(1);
     });
 
-    it('should NOT call whatsAppQueue.add when redis.set returns null', async () => {
-      const { service, redis, whatsAppQueue } = makeService();
+    it('should NOT call whatsAppQueue.add when markerStore.setIfAbsent returns false (duplicate)', async () => {
+      const { service, markerStore, whatsAppQueue } = makeService();
 
-      redis.set.mockResolvedValue(null);
+      markerStore.setIfAbsent.mockResolvedValue(false);
 
       const payload = makePayload();
 
@@ -185,10 +194,10 @@ describe('MetaWebhookService', () => {
       expect(whatsAppQueue.add).not.toHaveBeenCalled();
     });
 
-    it('should call whatsAppQueue.add exactly 1x for payload with 2 messages when redis.set returns OK then null', async () => {
-      const { service, redis, whatsAppQueue } = makeService();
+    it('should call whatsAppQueue.add exactly 1x for payload with 2 messages when setIfAbsent returns true then false', async () => {
+      const { service, markerStore, whatsAppQueue } = makeService();
 
-      redis.set.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
+      markerStore.setIfAbsent.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
       const payload = makePayload({
         entry: [

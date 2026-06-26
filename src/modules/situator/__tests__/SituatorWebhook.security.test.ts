@@ -1,5 +1,6 @@
 import { Queue } from 'bullmq';
 import SituatorWebhookController from '../controllers/SituatorWebhookController';
+import { BullMqPublisher } from '../../../lib/transport/BullMqPublisher';
 
 jest.mock('../../../lib/logger', () => ({
   __esModule: true,
@@ -43,7 +44,11 @@ describe('SituatorWebhookController — Security', () => {
 
   beforeEach(() => {
     mockQueue = { add: jest.fn().mockResolvedValue(undefined) };
-    controller = new SituatorWebhookController(mockQueue as unknown as Queue);
+    // T14: controller publishes via IJobPublisher; the bullmq adapter forwards to
+    // `mockQueue.add('process-events', ...)`, so token/validation paths are unchanged.
+    controller = new SituatorWebhookController(
+      new BullMqPublisher(mockQueue as unknown as Queue, mockQueue as unknown as Queue),
+    );
   });
 
   it('POST sem campo token no body → 400', async () => {

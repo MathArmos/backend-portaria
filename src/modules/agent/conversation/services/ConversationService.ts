@@ -1,6 +1,6 @@
-import { Redis } from 'ioredis';
 import { Queue } from 'bullmq';
 import { WhatsAppJobData } from '../../../../lib/queues/WhatsAppQueue';
+import { LockContentionError } from '../../../../lib/errors/LockContentionError';
 import ResidentService from '../../../resident/services/ResidentService';
 import CondominiumService from '../../../condominium/services/CondomiumService';
 import CondominiumRulesService from '../../../condominium/services/CondominiumRulesService';
@@ -37,6 +37,8 @@ import { AGENT_TOOLS } from '../../tools/ToolDefinitions';
 import { IEscalationGateway } from '../../../../shared/contracts/IEscalationGateway';
 import { EscalationReason } from '../../../escalation/models/Escalation';
 import SyndicService from '../../../syndic/services/SyndicService';
+import { IMarkerStore } from '../../../../lib/markers/IMarkerStore';
+import { IConversationStateStore } from '../../../../lib/conversation-state/IConversationStateStore';
 
 const MAX_TOOL_ROUNDS = 5;
 const MAX_HISTORY_MESSAGES = parseInt(process.env.LLM_MAX_HISTORY_MESSAGES ?? '10', 10);
@@ -72,8 +74,9 @@ class ConversationService {
     private messageDispatcherService: MessageDispatcherService,
     private syndicService: SyndicService,
     private apartmentRepository: IApartmentRepository,
-    private redis: Redis,
-    private whatsAppQueue: Queue<WhatsAppJobData>,
+    private whatsAppQueue: Queue<WhatsAppJobData> | null,
+    private markerStore: IMarkerStore,
+    private stateStore: IConversationStateStore,
   ) {}
 
   async escalateFailedJob(job: WhatsAppJobData): Promise<void> {
@@ -101,7 +104,8 @@ class ConversationService {
       await this.metaSenderService.sendTextOrFallback(
         job.from,
         'Tivemos um problema ao processar sua mensagem. Um atendente irá ajudá-lo em breve.',
-        this.redis,
+        this.stateStore,
+        tenantId,
       );
     } catch (err: unknown) {
       logger.error(
@@ -114,14 +118,17 @@ class ConversationService {
   async processMessage(job: WhatsAppJobData): Promise<void> {
     const lockKey = `lock:phone:${job.from}`;
     const lockTTL = 120;
+    const tenantId = process.env.TENANT_ID ?? '';
 
-    const acquired = await this.redis.set(lockKey, job.wamid, 'EX', lockTTL, 'NX');
+    // Per-phone mutex now lives in Postgres (Marker) instead of Redis: setIfAbsent
+    // is the atomic INSERT ... ON CONFLICT acquire (true = acquired, false = held).
+    // Fail-open posture (DB error → acquired) matches the rest of the pipeline.
+    const acquired = await this.markerStore.setIfAbsent(tenantId, lockKey, lockTTL);
 
     if (!acquired) {
       // Bound the requeue loop (GR-7.4): a wedged lock must not requeue forever.
       const requeueKey = `requeue:${job.wamid}`;
-      const requeueAttempts = await this.redis.incr(requeueKey);
-      await this.redis.expire(requeueKey, 300);
+      const requeueAttempts = await this.markerStore.incrWithTtl(tenantId, requeueKey, 300);
 
       if (requeueAttempts > MAX_REQUEUE_ATTEMPTS) {
         logger.warn(
@@ -129,31 +136,37 @@ class ConversationService {
           '[ConversationService] Lock-contention requeue limit reached — escalating',
         );
 
-        await this.redis.del(requeueKey);
+        await this.markerStore.delete(tenantId, requeueKey);
         await this.escalateFailedJob(job);
 
         return;
       }
 
-      await this.whatsAppQueue.add(`msg:${job.wamid}`, job, { delay: 1000 });
+      // GCR-19 — bullmq requeues via a delayed job; pubsub has no queue to re-add
+      // to, so signal the push route to redeliver (429 → Pub/Sub/Cloud Tasks retry).
+      // The requeueAttempts counter above bounds the loop under either transport.
+      if (this.whatsAppQueue) {
+        await this.whatsAppQueue.add(`msg:${job.wamid}`, job, { delay: 1000 });
+      } else {
+        throw new LockContentionError(job.wamid);
+      }
 
       return;
     }
 
     // Lock acquired — clear any requeue counter accrued while waiting.
-    await this.redis.del(`requeue:${job.wamid}`);
+    await this.markerStore.delete(tenantId, `requeue:${job.wamid}`);
 
     // Idempotency guard (GR-6): a `replied:${wamid}` marker is set immediately
     // after the user-facing dispatch succeeds. With attempts:2, a pre-send infra
     // failure retries safely; a post-send failure short-circuits here so the
     // resident never receives a duplicate message.
-    const repliedKey = `replied:${job.wamid}`;
-    const alreadyReplied = await this.redis.exists(repliedKey);
+    const alreadyReplied = await this.markerStore.exists(tenantId, `replied:${job.wamid}`);
 
     if (alreadyReplied) {
       logger.info({ wamid: job.wamid }, '[ConversationService] Job already replied — skipping');
 
-      await this.redis.del(lockKey);
+      await this.markerStore.delete(tenantId, lockKey);
 
       return;
     }
@@ -161,7 +174,7 @@ class ConversationService {
     try {
       await this.processMessageWithLock(job);
     } finally {
-      await this.redis.del(lockKey);
+      await this.markerStore.delete(tenantId, lockKey);
     }
   }
 
@@ -259,7 +272,7 @@ class ConversationService {
       );
 
       await this.sessionService.updateStatus(session.id, tenantId, 'CLOSED');
-      await this.redis.del(`review:attempts:${session.id}`);
+      await this.stateStore.delete(tenantId, `review:attempts:${session.id}`);
 
       session = await this.sessionService.create({
         tenantId,
@@ -283,12 +296,15 @@ class ConversationService {
       const ctrlKey = `collection:control:${session.id}`;
       const tagKey = `collection:tag:${session.id}`;
       const [ctrlState, tagState] = await Promise.all([
-        this.redis.get(ctrlKey),
-        this.redis.get(tagKey),
+        this.stateStore.get(tenantId, ctrlKey),
+        this.stateStore.get(tenantId, tagKey),
       ]);
 
       if (ctrlState || tagState) {
-        await Promise.all([this.redis.del(ctrlKey), this.redis.del(tagKey)]);
+        await Promise.all([
+          this.stateStore.delete(tenantId, ctrlKey),
+          this.stateStore.delete(tenantId, tagKey),
+        ]);
         await this.metaSenderService.sendText(
           job.from,
           'Tudo bem! Solicitação cancelada. Posso ajudar em mais alguma coisa?',
@@ -330,7 +346,12 @@ class ConversationService {
     }
 
     // Update 24h window for Meta messaging
-    await this.redis.set(`session:${job.from}:last_message`, Date.now().toString(), 'EX', 86400);
+    await this.stateStore.set(
+      tenantId,
+      `session:${job.from}:last_message`,
+      Date.now().toString(),
+      86400,
+    );
 
     // 5. Load conversation history ordered chronologically
     const history = await this.messageService.findBySessionId(session.id);
@@ -417,10 +438,10 @@ class ConversationService {
     const pendingControlKey = `collection:control:${session.id}`;
     const pendingTagKey = `collection:tag:${session.id}`;
     const [hasPendingControl, hasPendingTag, hasDoneControl, hasDoneTag] = await Promise.all([
-      this.redis.exists(pendingControlKey),
-      this.redis.exists(pendingTagKey),
-      this.redis.exists(`${pendingControlKey}:done`),
-      this.redis.exists(`${pendingTagKey}:done`),
+      this.stateStore.exists(tenantId, pendingControlKey),
+      this.stateStore.exists(tenantId, pendingTagKey),
+      this.stateStore.exists(tenantId, `${pendingControlKey}:done`),
+      this.stateStore.exists(tenantId, `${pendingTagKey}:done`),
     ]);
 
     if (hasPendingControl || hasPendingTag) {
@@ -570,7 +591,7 @@ class ConversationService {
       });
 
       // Mark replied immediately after the user-facing dispatch (bypass path).
-      await this.redis.set(`replied:${job.wamid}`, '1', 'EX', 86400);
+      await this.markerStore.setIfAbsent(tenantId, `replied:${job.wamid}`, 86400);
 
       return;
     }
@@ -655,11 +676,12 @@ class ConversationService {
       wamid: job.wamid,
       sequence,
       personality,
-      redis: this.redis,
+      stateStore: this.stateStore,
+      tenantId,
     });
 
     // Mark replied immediately after the user-facing dispatch (normal path).
-    await this.redis.set(`replied:${job.wamid}`, '1', 'EX', 86400);
+    await this.markerStore.setIfAbsent(tenantId, `replied:${job.wamid}`, 86400);
   }
 
   private buildControlTemplate(unit: string, name: string): string {
@@ -745,9 +767,10 @@ class ConversationService {
 
     if (isNaN(rating) || rating < 1 || rating > 5) {
       const attemptsKey = `review:attempts:${session.id}`;
-      const attempts = await this.redis.incr(attemptsKey);
+      const prev = parseInt((await this.stateStore.get(tenantId, attemptsKey)) ?? '0', 10);
+      const attempts = (isNaN(prev) ? 0 : prev) + 1;
 
-      await this.redis.expire(attemptsKey, 86400);
+      await this.stateStore.set(tenantId, attemptsKey, String(attempts), 86400);
 
       if (attempts >= 2) {
         await this.metaSenderService.sendText(
@@ -755,7 +778,7 @@ class ConversationService {
           'Tudo bem! Encerrando o atendimento. Obrigado!',
         );
         await this.sessionService.updateStatus(session.id, tenantId, 'CLOSED');
-        await this.redis.del(attemptsKey);
+        await this.stateStore.delete(tenantId, attemptsKey);
 
         return;
       }
@@ -785,7 +808,7 @@ class ConversationService {
 
     await this.sessionService.updateStatus(session.id, tenantId, 'CLOSED');
 
-    await this.redis.del(`review:attempts:${session.id}`);
+    await this.stateStore.delete(tenantId, `review:attempts:${session.id}`);
   }
 }
 

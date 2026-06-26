@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "Review" DROP COLUMN "escalationId",
+DROP COLUMN "rating",
+ADD COLUMN     "collectedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ADD COLUMN     "score" INTEGER NOT NULL;

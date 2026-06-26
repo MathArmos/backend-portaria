@@ -1,5 +1,5 @@
 /**
- * Pipeline Smoke Test — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06
+ * Pipeline Smoke Test — PROD-SMOKE-01..05 + PROD-EDGE-05 + PROD-EDGE-06
  *
  * Exercises the full path:
  *   HTTP POST /webhook → MetaWebhookService → queue stub →
@@ -53,6 +53,7 @@ import { seedTwoTenants } from './helpers/seedTwoTenants';
 
 import MetaWebhookController from '../modules/whatsapp/controllers/MetaWebhookController';
 import MetaWebhookService from '../modules/whatsapp/services/MetaWebhookService';
+import { BullMqPublisher } from '../lib/transport/BullMqPublisher';
 import ConversationService from '../modules/agent/conversation/services/ConversationService';
 import SystemPromptBuilder from '../modules/agent/prompt/services/SystemPromptBuilder';
 import ToolExecutorService from '../modules/agent/tools/services/ToolExecutorService';
@@ -173,6 +174,12 @@ interface ServiceTree {
   metaSenderStub: { sendText: jest.Mock; sendTemplate: jest.Mock };
   messageDispatcherStub: { dispatch: jest.Mock };
   queueStub: { add: jest.Mock };
+  markerStore: {
+    setIfAbsent: jest.Mock;
+    incrWithTtl: jest.Mock;
+    exists: jest.Mock;
+    delete: jest.Mock;
+  };
   repos: {
     residentRepo: InMemoryResidentRepository;
     condominiumRepo: InMemoryCondominiumRepository;
@@ -238,6 +245,15 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     findActiveByPhone: jest.fn().mockResolvedValue([]),
   } as any;
 
+  // T22: conversation state (collection flows, 24h window, review attempts) is
+  // Postgres-backed via IConversationStateStore. Stub it permissively for the smoke.
+  const conversationStateStore = {
+    get: jest.fn().mockResolvedValue(null),
+    set: jest.fn().mockResolvedValue(undefined),
+    delete: jest.fn().mockResolvedValue(undefined),
+    exists: jest.fn().mockResolvedValue(false),
+  } as any;
+
   // Real tool executor with situator mock
   const situatorMockRepo = new SituatorMockRepository();
   const toolExecutorService = new ToolExecutorService(
@@ -246,7 +262,7 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     situatorMockRepo,
     { findByResidentId: jest.fn().mockResolvedValue([]) } as any, // deviceService
     { create: jest.fn().mockResolvedValue({ id: 'occ-1' }) } as any, // occurrenceService
-    redis,
+    conversationStateStore,
   );
 
   // queue stub: calls conversationService.processMessage directly for non-delayed adds
@@ -254,6 +270,22 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
   const queueStub = { add: jest.fn() } as any;
 
   const systemPromptBuilder = new SystemPromptBuilder();
+
+  // T18/T20/T23: dedup/idempotency markers, the per-phone lock, and rate limiting
+  // are Postgres-backed via IMarkerStore / IRateLimitStore. Stub the stores
+  // permissively so the smoke flow runs: setIfAbsent→true (new wamid / lock
+  // acquired), incrWithTtl→1 (requeue under cap), exists→false. PROD-EDGE-06
+  // overrides setIfAbsent→false to simulate a held lock.
+  const markerStore = {
+    setIfAbsent: jest.fn().mockResolvedValue(true),
+    incrWithTtl: jest.fn().mockResolvedValue(1),
+    exists: jest.fn().mockResolvedValue(false),
+    delete: jest.fn().mockResolvedValue(undefined),
+  } as any;
+  const rateLimitStore = {
+    isAllowed: jest.fn().mockResolvedValue(true),
+    increment: jest.fn().mockResolvedValue(1),
+  } as any;
 
   const conversationService = new ConversationService(
     residentService,
@@ -269,8 +301,9 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     messageDispatcherStub,
     syndicServiceStub,
     apartmentRepo,
-    redis,
     queueStub,
+    markerStore,
+    conversationStateStore,
   );
 
   // Wire queue stub to processor AFTER conversationService is constructed
@@ -280,7 +313,15 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     }
   });
 
-  const metaWebhookService = new MetaWebhookService(redis, metaSenderStub, queueStub);
+  // T14: MetaWebhookService publishes via IJobPublisher. Wrap the smoke queueStub
+  // in the real BullMqPublisher so `queueStub.add('msg:<wamid>', job)` still fires
+  // the wired mockImplementation that drives processMessage end-to-end.
+  const metaWebhookService = new MetaWebhookService(
+    markerStore,
+    rateLimitStore,
+    metaSenderStub,
+    new BullMqPublisher(queueStub, queueStub),
+  );
   const controller = new MetaWebhookController(metaWebhookService);
 
   return {
@@ -288,6 +329,7 @@ function buildServiceTree(llmService: FakeLLMService): ServiceTree {
     metaWebhookService,
     controller,
     redis,
+    markerStore,
     metaSenderStub,
     messageDispatcherStub,
     queueStub,
@@ -322,7 +364,7 @@ afterEach(() => {
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
-describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', () => {
+describe('Pipeline Smoke — PROD-SMOKE-01..05 + PROD-EDGE-05 + PROD-EDGE-06', () => {
   // ── PROD-SMOKE-01 ───────────────────────────────────────────────────────────
 
   it('[PROD-SMOKE-01] HTTP POST valid webhook → 200 + job enqueued + LLM called + dispatch invoked', async () => {
@@ -446,6 +488,43 @@ describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', (
     fetchSpy.mockRestore();
   });
 
+  // ── PROD-SMOKE-05 (GCR-19 C-DUP) ────────────────────────────────────────────
+
+  it('[PROD-SMOKE-05] duplicate wamid via webhook → exactly one enqueue and one dispatch', async () => {
+    const llm = new FakeLLMService(textThenStructured('Resposta única'));
+    const tree = buildServiceTree(llm);
+    const seed = await seedTwoTenants(tree.repos);
+    process.env.TENANT_ID = seed.tenantA.id;
+
+    // Stateful wamid dedup — mirrors Postgres setIfAbsent (true once per key).
+    const seen = new Set<string>();
+    tree.markerStore.setIfAbsent.mockImplementation(async (_tenantId: string, key: string) => {
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+    const fixedWamid = 'wamid-gcr19-dedup-fixed';
+    const { body, sig } = makeWebhookPayload(seed.residentA.phone, fixedWamid);
+    const app = buildTestApp({ controller: tree.controller });
+
+    const post = () =>
+      request(app)
+        .post('/webhook')
+        .set('Content-Type', 'application/json')
+        .set('x-hub-signature-256', sig)
+        .send(JSON.stringify(body));
+
+    await post();
+    await new Promise((r) => setTimeout(r, 80));
+    await post();
+    await new Promise((r) => setTimeout(r, 80));
+
+    expect(tree.queueStub.add).toHaveBeenCalledTimes(1);
+    expect(llm.callCount).toBe(2);
+    expect(tree.messageDispatcherStub.dispatch).toHaveBeenCalledTimes(1);
+  });
+
   // ── PROD-EDGE-05 ────────────────────────────────────────────────────────────
 
   it('[PROD-EDGE-05] resident deleted between enqueue and process → worker aborts gracefully without crash', async () => {
@@ -486,25 +565,14 @@ describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', (
   // ── PROD-EDGE-06 ────────────────────────────────────────────────────────────
 
   it('[PROD-EDGE-06] mutex lock already held → second job re-queued with delay, not double-processed', async () => {
-    const llm = new FakeLLMService(textThenStructured('Resposta sob lock'));
-    const { conversationService, repos, queueStub } = buildServiceTree(llm);
-
-    const seed = await seedTwoTenants(repos);
-    process.env.TENANT_ID = seed.tenantA.id;
-
-    // Simulate: lock is already held (e.g., first job is processing)
-    const lockKey = `lock:phone:${seed.residentA.phone}`;
-    const redis = new IORedisMock() as any;
-    await redis.set(lockKey, 'existing-wamid-job1', 'EX', 30);
-
-    // Override the redis on conversationService — rebuild with pre-locked redis
     const llm2 = new FakeLLMService(textThenStructured('Resposta sob lock'));
     const treeWithLock = buildServiceTree(llm2);
-    await seedTwoTenants(treeWithLock.repos);
+    const seed = await seedTwoTenants(treeWithLock.repos);
     process.env.TENANT_ID = seed.tenantA.id;
 
-    // Manually lock the key in the new tree's redis
-    await treeWithLock.redis.set(lockKey, 'held-by-job1', 'EX', 30);
+    // T23: the per-phone mutex is now the Postgres marker store. Simulate the lock
+    // being held by another worker → setIfAbsent reports the key already present.
+    treeWithLock.markerStore.setIfAbsent.mockResolvedValue(false);
 
     const jobData: WhatsAppJobData = {
       tenantId: seed.tenantA.id,

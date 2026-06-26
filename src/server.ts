@@ -14,6 +14,13 @@ registerProcessGuards();
 
 const app = express();
 
+// Cloud Run terminates TLS at a single Google front-end proxy that injects
+// X-Forwarded-For. express-rate-limit v8 throws (ERR_ERL_UNEXPECTED_X_FORWARDED_FOR)
+// unless Express is told to trust exactly that one hop, so the rate limiter can
+// derive the real client IP instead of crashing the request. One hop only (not
+// `true`) so clients can't spoof X-Forwarded-For to evade per-IP limits.
+app.set('trust proxy', 1);
+
 const allowedOrigins = process.env.CORS_ALLOWED_ORIGINS?.split(',').map((o) => o.trim()) ?? [];
 
 app.use(helmet());
