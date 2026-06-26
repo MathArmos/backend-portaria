@@ -1,5 +1,5 @@
 /**
- * Pipeline Smoke Test — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06
+ * Pipeline Smoke Test — PROD-SMOKE-01..05 + PROD-EDGE-05 + PROD-EDGE-06
  *
  * Exercises the full path:
  *   HTTP POST /webhook → MetaWebhookService → queue stub →
@@ -364,7 +364,7 @@ afterEach(() => {
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
-describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', () => {
+describe('Pipeline Smoke — PROD-SMOKE-01..05 + PROD-EDGE-05 + PROD-EDGE-06', () => {
   // ── PROD-SMOKE-01 ───────────────────────────────────────────────────────────
 
   it('[PROD-SMOKE-01] HTTP POST valid webhook → 200 + job enqueued + LLM called + dispatch invoked', async () => {
@@ -486,6 +486,43 @@ describe('Pipeline Smoke — PROD-SMOKE-01..04 + PROD-EDGE-05 + PROD-EDGE-06', (
     expect(geminiInstance.models.generateContent).not.toHaveBeenCalled();
 
     fetchSpy.mockRestore();
+  });
+
+  // ── PROD-SMOKE-05 (GCR-19 C-DUP) ────────────────────────────────────────────
+
+  it('[PROD-SMOKE-05] duplicate wamid via webhook → exactly one enqueue and one dispatch', async () => {
+    const llm = new FakeLLMService(textThenStructured('Resposta única'));
+    const tree = buildServiceTree(llm);
+    const seed = await seedTwoTenants(tree.repos);
+    process.env.TENANT_ID = seed.tenantA.id;
+
+    // Stateful wamid dedup — mirrors Postgres setIfAbsent (true once per key).
+    const seen = new Set<string>();
+    tree.markerStore.setIfAbsent.mockImplementation(async (_tenantId: string, key: string) => {
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+    const fixedWamid = 'wamid-gcr19-dedup-fixed';
+    const { body, sig } = makeWebhookPayload(seed.residentA.phone, fixedWamid);
+    const app = buildTestApp({ controller: tree.controller });
+
+    const post = () =>
+      request(app)
+        .post('/webhook')
+        .set('Content-Type', 'application/json')
+        .set('x-hub-signature-256', sig)
+        .send(JSON.stringify(body));
+
+    await post();
+    await new Promise((r) => setTimeout(r, 80));
+    await post();
+    await new Promise((r) => setTimeout(r, 80));
+
+    expect(tree.queueStub.add).toHaveBeenCalledTimes(1);
+    expect(llm.callCount).toBe(2);
+    expect(tree.messageDispatcherStub.dispatch).toHaveBeenCalledTimes(1);
   });
 
   // ── PROD-EDGE-05 ────────────────────────────────────────────────────────────
