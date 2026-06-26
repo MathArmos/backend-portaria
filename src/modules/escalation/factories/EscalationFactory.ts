@@ -25,7 +25,8 @@ const reviewSchedulerAdapter: IReviewScheduler = isPubSubTransport()
     })
   : {
       async schedule(job, delayMs) {
-        await reviewQueue.add(`review:${job.escalationId}`, job, { delay: delayMs });
+        // bullmq branch — reviewQueue is non-null here (GCR-19 only nulls it under pubsub).
+        await reviewQueue!.add(`review:${job.escalationId}`, job, { delay: delayMs });
       },
     };
 

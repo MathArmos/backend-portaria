@@ -1,6 +1,7 @@
 import { Router, Request, Response, RequestHandler, json } from 'express';
 import logger from '../lib/logger';
 import { oidcPushAuth } from '../middlewares/oidcPushAuth';
+import { LockContentionError } from '../lib/errors/LockContentionError';
 import type { WhatsAppJobData } from '../lib/queues/WhatsAppQueue';
 import type { SituatorEventsJobData } from '../lib/queues/SituatorEventsQueue';
 import type { ReviewJobData } from '../lib/queues/ReviewQueue';
@@ -62,6 +63,15 @@ export const createPushRouter = (
       await handlers.processWhatsApp(job);
       res.status(204).send();
     } catch (err) {
+      // GCR-19 — lock contention is an expected, transient condition (concurrent
+      // messages from the same phone). Map it to a soft retry (429 → redelivered)
+      // with a warn, not the error-level 500 reserved for real handler failures.
+      if (err instanceof LockContentionError) {
+        logger.warn({ wamid: job.wamid }, '[Push] /push/whatsapp lock contention — redeliver');
+        res.status(429).json({ error: 'lock contention, retry' });
+        return;
+      }
+
       logger.error(
         { err: (err as Error).message, wamid: job.wamid },
         '[Push] /push/whatsapp failed',

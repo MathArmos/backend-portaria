@@ -2,6 +2,7 @@ import express, { RequestHandler } from 'express';
 import request from 'supertest';
 import { createPushRouter, PushHandlers, decodePubSubEnvelope } from '../push';
 import { createOidcPushAuth } from '../../middlewares/oidcPushAuth';
+import { LockContentionError } from '../../lib/errors/LockContentionError';
 import type { WhatsAppJobData } from '../../lib/queues/WhatsAppQueue';
 import type { SituatorEventsJobData } from '../../lib/queues/SituatorEventsQueue';
 import type { ReviewJobData } from '../../lib/queues/ReviewQueue';
@@ -125,6 +126,17 @@ describe('worker push routes (GCR-07/12)', () => {
       .send(pubsubEnvelope(whatsAppJob));
 
     expect(res.status).toBe(500);
+  });
+
+  it('returns 429 (not 500) on LockContentionError → soft retry/redelivery (GCR-19)', async () => {
+    const handlers = makeHandlers({
+      processWhatsApp: jest.fn().mockRejectedValue(new LockContentionError(whatsAppJob.wamid)),
+    });
+    const res = await request(buildApp(handlers))
+      .post('/push/whatsapp')
+      .send(pubsubEnvelope(whatsAppJob));
+
+    expect(res.status).toBe(429);
   });
 
   // Idempotency: the route forwards each delivery unchanged. Exactly-once reply is

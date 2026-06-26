@@ -37,8 +37,8 @@ describe('MessageRetentionQueue cron gating (GCR-10 / T15)', () => {
     }
   });
 
-  const loadQueue = (): { add: jest.Mock } => {
-    let queue!: { add: jest.Mock };
+  const loadQueue = (): { add: jest.Mock } | null => {
+    let queue: { add: jest.Mock } | null = null;
 
     jest.isolateModules(() => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -53,22 +53,26 @@ describe('MessageRetentionQueue cron gating (GCR-10 / T15)', () => {
 
     const queue = loadQueue();
 
-    expect(queue.add).toHaveBeenCalledTimes(1);
-    expect(queue.add).toHaveBeenCalledWith('purge', {}, { repeat: { pattern: '0 3 * * *' } });
+    expect(queue).not.toBeNull();
+    expect(queue!.add).toHaveBeenCalledTimes(1);
+    expect(queue!.add).toHaveBeenCalledWith('purge', {}, { repeat: { pattern: '0 3 * * *' } });
   });
 
   it('defaults to scheduling the repeat purge when QUEUE_TRANSPORT is unset', () => {
     const queue = loadQueue();
 
-    expect(queue.add).toHaveBeenCalledWith('purge', {}, { repeat: { pattern: '0 3 * * *' } });
+    expect(queue).not.toBeNull();
+    expect(queue!.add).toHaveBeenCalledWith('purge', {}, { repeat: { pattern: '0 3 * * *' } });
   });
 
-  it('does NOT schedule the repeat purge under QUEUE_TRANSPORT=pubsub (Scheduler drives it)', () => {
+  it('does NOT create the queue under QUEUE_TRANSPORT=pubsub (Scheduler drives the purge, no Redis connection)', () => {
+    // GCR-19 — under pubsub the queue isn't instantiated at all (was: created but
+    // not scheduled), so no idle Redis connection is opened at import.
     process.env.QUEUE_TRANSPORT = 'pubsub';
     Object.assign(process.env, PUBSUB_VARS);
 
     const queue = loadQueue();
 
-    expect(queue.add).not.toHaveBeenCalled();
+    expect(queue).toBeNull();
   });
 });

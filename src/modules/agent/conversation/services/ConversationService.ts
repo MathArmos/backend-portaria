@@ -1,5 +1,6 @@
 import { Queue } from 'bullmq';
 import { WhatsAppJobData } from '../../../../lib/queues/WhatsAppQueue';
+import { LockContentionError } from '../../../../lib/errors/LockContentionError';
 import ResidentService from '../../../resident/services/ResidentService';
 import CondominiumService from '../../../condominium/services/CondomiumService';
 import CondominiumRulesService from '../../../condominium/services/CondominiumRulesService';
@@ -73,7 +74,7 @@ class ConversationService {
     private messageDispatcherService: MessageDispatcherService,
     private syndicService: SyndicService,
     private apartmentRepository: IApartmentRepository,
-    private whatsAppQueue: Queue<WhatsAppJobData>,
+    private whatsAppQueue: Queue<WhatsAppJobData> | null,
     private markerStore: IMarkerStore,
     private stateStore: IConversationStateStore,
   ) {}
@@ -141,7 +142,14 @@ class ConversationService {
         return;
       }
 
-      await this.whatsAppQueue.add(`msg:${job.wamid}`, job, { delay: 1000 });
+      // GCR-19 — bullmq requeues via a delayed job; pubsub has no queue to re-add
+      // to, so signal the push route to redeliver (429 → Pub/Sub/Cloud Tasks retry).
+      // The requeueAttempts counter above bounds the loop under either transport.
+      if (this.whatsAppQueue) {
+        await this.whatsAppQueue.add(`msg:${job.wamid}`, job, { delay: 1000 });
+      } else {
+        throw new LockContentionError(job.wamid);
+      }
 
       return;
     }

@@ -3,6 +3,7 @@ import { MessageSequence } from '../../models/AgentDTOs';
 import { DEFAULT_PROCEDURES } from '../../../condominium/services/CondominiumRulesService';
 import logger from '../../../../lib/logger';
 import reviewQueue from '../../../../lib/queues/ReviewQueue';
+import { LockContentionError } from '../../../../lib/errors/LockContentionError';
 
 jest.mock('../../../../lib/logger', () => ({
   __esModule: true,
@@ -294,13 +295,14 @@ describe('ConversationService — Guards', () => {
   it('[GUARD-03] keyword escalation — "quero falar com atendente" → escalationService.create chamado, sem review enqueue', async () => {
     const keywordJob = { ...baseJob, text: 'quero falar com atendente' };
     const { service, mocks } = makeService();
-    (reviewQueue.add as jest.Mock).mockClear();
+    // reviewQueue is non-null under bullmq (test default); GCR-19 made the type nullable.
+    (reviewQueue!.add as jest.Mock).mockClear();
 
     await service.processMessage(keywordJob as any);
 
     expect(mocks.escalationService.create).toHaveBeenCalledTimes(1);
     expect(mocks.llmService.chat).not.toHaveBeenCalled();
-    expect(reviewQueue.add).not.toHaveBeenCalled();
+    expect(reviewQueue!.add).not.toHaveBeenCalled();
   });
 
   it('[GUARD-04] markerStore.setIfAbsent chamado com lockKey e TTL antes do processamento', async () => {
@@ -347,6 +349,24 @@ describe('ConversationService — Guards', () => {
     expect(mocks.whatsAppQueue.add).toHaveBeenCalledWith('msg:wamid-1', expect.anything(), {
       delay: 1000,
     });
+  });
+
+  it('[GUARD-LOCK-CONTENTION-PUBSUB] lock disputado sem queue (pubsub) → lança LockContentionError para reentrega via push (GCR-19)', async () => {
+    const { service, mocks } = makeService({
+      whatsAppQueue: null, // pubsub: no BullMQ queue to re-add to
+      markerStore: {
+        setIfAbsent: jest.fn().mockResolvedValue(false), // another worker holds the lock
+        incrWithTtl: jest.fn().mockResolvedValue(1),
+        exists: jest.fn().mockResolvedValue(false),
+        delete: jest.fn().mockResolvedValue(undefined),
+      },
+    });
+
+    await expect(service.processMessage(baseJob as any)).rejects.toBeInstanceOf(LockContentionError);
+
+    // Not processed; the push route maps the throw to a 429 redelivery.
+    expect(mocks.llmService.chat).not.toHaveBeenCalled();
+    expect(mocks.messageDispatcherService.dispatch).not.toHaveBeenCalled();
   });
 });
 
