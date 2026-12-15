@@ -124,7 +124,7 @@ export async function seedRealCondominiums(prisma: PrismaClient, tenantId: strin
 
 /**
  * Operadores QUALITY do CLIENTE (Portaria Exemplo) — staff que opera o
- * painel web. Distinto dos sócios (ver scripts/create-partner-operators.ts).
+ * painel web. Distinto dos sócios, que tinham um script de criação próprio.
  * Roda sempre (prod e dev); cada operador é pulado se a senha (env) não existir,
  * então o seed prod normal não quebra quando as envs não estão presentes.
  * Idempotente: upsert por (tenantId, phone). Login no painel é por email.

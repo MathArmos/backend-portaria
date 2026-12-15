@@ -29,3 +29,9 @@ logs/
 Thumbs.db
 
 
+
+# Ferramentas internas e documentos de trabalho (ficam fora do repositório)
+.claude/
+.agents/
+.specs/
+.planning/
