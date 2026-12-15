@@ -126,7 +126,7 @@ npm run test:integration
 
 Resultado do `npm test` em 15/12/2026: 102 suítes e 985 testes, com 984 passando e 1 pulado (ele precisa de um Redis real).
 
-O GitHub Actions roda em push e em pull request: build, `npm audit --audit-level=high` e testes. A auditoria de dependências não bloqueia o pipeline (`continue-on-error`): ela só avisa. Os commits seguem Conventional Commits (commitlint e husky), e as versões saem pelo release-please.
+O GitHub Actions roda em push e em pull request: build, `npm audit --audit-level=high` e testes. A auditoria de dependências não bloqueia o pipeline (`continue-on-error`): ela só avisa. Os commits seguem Conventional Commits (commitlint e husky).
 
 ## Estrutura
 
