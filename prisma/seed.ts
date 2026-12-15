@@ -23,7 +23,7 @@ function createPrismaClient(): PrismaClient {
   return new PrismaClient({ adapter });
 }
 
-export async function seedRealCondominiums(prisma: PrismaClient, tenantId: string): Promise<void> {
+export async function seedBaseCondominiums(prisma: PrismaClient, tenantId: string): Promise<void> {
   const condExemplo = await prisma.condominium.upsert({
     where: { id: 'cond-exemplo-001' },
     update: {},
@@ -717,9 +717,9 @@ export async function main(prismaOverride?: PrismaClient): Promise<void> {
     console.log(`✅ Operator: ${operator.name}`);
 
     // -------------------------------------------------------
-    // REAL CONDOMINIUMS — always seeded (essential for operation)
+    // BASE CONDOMINIUMS — always seeded (fictitious sample data)
     // -------------------------------------------------------
-    await seedRealCondominiums(prisma, tenant.id);
+    await seedBaseCondominiums(prisma, tenant.id);
 
     // -------------------------------------------------------
     // CLIENT QUALITY OPERATORS — always (skips per-operator if env absent)

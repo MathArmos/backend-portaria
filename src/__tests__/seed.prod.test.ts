@@ -4,9 +4,7 @@ import { main } from '../../prisma/seed';
 function makeMockPrisma() {
   return {
     tenant: {
-      upsert: jest
-        .fn()
-        .mockResolvedValue({ id: 'tenant-test-id', name: 'Portaria Exemplo' }),
+      upsert: jest.fn().mockResolvedValue({ id: 'tenant-test-id', name: 'Portaria Exemplo' }),
     },
     operator: {
       upsert: jest.fn().mockResolvedValue({ name: 'Carlos Operador' }),
@@ -75,7 +73,7 @@ describe('seed prod gate (SEED_ENV=prod)', () => {
     expect(prisma.occurrence.upsert).not.toHaveBeenCalled();
   });
 
-  it('seeds tenant, operator, and real condominiums in prod mode', async () => {
+  it('seeds tenant, operator, and base condominiums in prod mode', async () => {
     process.env.SEED_ENV = 'prod';
     process.env.SEED_OPERATOR_PASSWORD = 'ProdPwd@Safe123!';
     const prisma = makeMockPrisma();
