@@ -2,7 +2,7 @@
 
 Guia **para quem escreve código** no projeto. O objetivo é simples: não reintroduzir as falhas que a auditoria já fechou. Não é uma política de divulgação de vulnerabilidade — é o conjunto de regras que todo PR deve respeitar.
 
-> **Referência profunda:** os threat models e auditorias OWASP por módulo vivem em [.claude/docs/context/security_audit/](.claude/docs/context/security_audit/). O índice mestre (estado, tiers, achados transversais) é o [security_audit_order.md](.claude/docs/context/security_audit/security_audit_order.md). Este guia é o resumo acionável; aquele é a evidência.
+> **Referência profunda:** o modelo de ameaças do agente está em [docs/agent-threat-model.md](docs/agent-threat-model.md). As auditorias OWASP dos outros módulos ficaram no repositório privado em que o projeto foi desenvolvido. Este guia é o resumo acionável.
 
 ---
 
@@ -42,13 +42,12 @@ O agente do WhatsApp é uma fronteira de confiança: a entrada é texto livre de
 
 ## 4. Backlog multi-tenant diferido (ler antes do 2º tenant)
 
-Alguns pontos são corretos **só porque existe um único tenant hoje** (`tenantId` vem do env `TENANT_ID`). Eles viram vulnerabilidade cross-tenant no instante em que um segundo tenant entrar. Estão registrados, com gatilho de ativação, em [deferred_multi_tenant_backlog.md](.claude/docs/context/security_audit/deferred_multi_tenant_backlog.md) (DMT-01…04). **Antes de ligar multi-tenant real, todos precisam ser fechados.**
+Alguns pontos são corretos **só porque existe um único tenant hoje** (`tenantId` vem do env `TENANT_ID`). Eles viram vulnerabilidade cross-tenant no instante em que um segundo tenant entrar. Estão registrados, com gatilho de ativação, no backlog multi-tenant (DMT-01…04), que ficou no repositório privado. **Antes de ligar multi-tenant real, todos precisam ser fechados.**
 
 ---
 
-## 5. Ferramentas e cadência
+## 5. Como as auditorias foram feitas
 
-- **Auditar um módulo:** skill `/guardian-security` (sweep OWASP S1–S15) ou `/security-threat-model` (entry points / async / LLM / trust boundaries).
-- **Remediar:** cada achado vira tarefa via `/tlc-spec-driven`. Fixes são out-of-scope da auditoria em si.
-- **Cadência:** auditoria trimestral. Próxima janela: **2026-08-30** (alinhar com a auditoria de acoplamento, 2026-08-20).
-- **Estado atual e gaps abertos:** [security_audit_order.md](.claude/docs/context/security_audit/security_audit_order.md) — inclui o único módulo nunca modelado (`apartment`) e os achados transversais.
+- Os módulos passaram, um a um, por varredura OWASP e modelagem de ameaças (pontos de entrada, fluxos assíncronos, LLM e fronteiras de confiança). Só o `apartment` ficou sem modelagem.
+- Cada achado virou uma tarefa com spec antes da correção.
+- O projeto foi encerrado, e não há auditoria agendada.

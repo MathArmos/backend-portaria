@@ -1,164 +1,151 @@
-# Guardian Agent — Backend
+# Guardian Agent — API e worker
 
-Porteiro virtual inteligente via WhatsApp para a **Portaria Exemplo**. Um único número central atende múltiplos condomínios, com meta de **85% de resolução automática**. O agente conversa via WhatsApp, consulta dados do condomínio e executa ações (liberar acesso, abrir chamados, etc.), escalando para um operador humano quando necessário.
+Agente de IA para WhatsApp feito para uma empresa de portaria remota de condomínios. O morador manda uma mensagem; o agente entende o pedido, consulta os dados do condomínio, executa ações por function calling e passa a conversa para um operador quando não consegue resolver.
 
-### Painel Web
+Este repositório tem a API e o worker. O painel dos operadores está em [frontend-portaria](https://github.com/MathArmos/frontend-portaria).
 
-Complementando o agente, um **painel Web** (operadores e qualidade) consome esta API. Hoje cobre **ocorrências** e **dispositivos**, e em breve terá também **estoque** e **dashboard** de acompanhamento.
+> **Status:** projeto encerrado. Publiquei a API e o worker no Google Cloud Run, num ambiente com o número de teste da Meta. O agente nunca teve usuários reais, e a infraestrutura foi removida em 08/2026. Detalhes em [Status](#status).
 
-> **Novo no projeto?** Comece por aqui. Para padrões de arquitetura e estado detalhado das fases, veja [.claude/CLAUDE.md](.claude/CLAUDE.md).
+## Contexto
 
----
+Trabalhei no suporte de uma empresa de portaria remota que atende cerca de 60 condomínios. Os moradores falam com a portaria pelo WhatsApp, e pedidos como pré-cadastrar um visitante, pedir um controle do portão ou saber de uma ocorrência são tratados por operadores.
 
-## 1. Stack
+Levantei os requisitos com a empresa e especifiquei cada funcionalidade antes de codar (spec-driven development). O agente atende esses pedidos e passa a conversa para um operador quando falha, quando o pedido sai do que ele sabe fazer ou quando o morador pede.
 
-| Camada | Tecnologia |
-|--------|-----------|
-| Runtime | Node.js 22 + TypeScript + Express 5 |
-| Banco | PostgreSQL + Prisma ORM (validação com Yup) |
-| LLM | Google Gemini 2.5 Flash via Vertex AI (`@google/genai`, keyless/ADC, região `southamerica-east1`) |
-| Fila | Redis + BullMQ (processamento assíncrono e deduplicação) |
-| WhatsApp | Meta Cloud API |
-| Storage | Google Cloud Storage (keyless/ADC) |
-| Deploy | Google Cloud (Cloud Run + Cloud SQL + Memorystore) |
+## O que o agente faz
 
----
+O modelo (Gemini 2.5 Flash no Vertex AI) tem 8 tools:
 
-## 2. Arquitetura em 1 minuto
+| Tool | O que faz |
+|---|---|
+| `preregisterVisitor` | Pré-cadastra visitante, prestador de serviço ou corretor. Não libera entrada: a portaria libera quando a pessoa chega. |
+| `queryResidentDevice` | Consulta o status da tag e do controle do morador. |
+| `initiateControlRequest` | Começa o pedido de controle veicular e manda ao morador os campos a preencher. |
+| `openControlRequest` | Envia os campos coletados e abre uma ocorrência para os operadores. |
+| `initiatePedestrianTagRequest` | Começa o pedido de tag de pedestre. |
+| `openPedestrianTagRequest` | Envia os campos coletados e abre uma ocorrência. |
+| `queryPendingRequests` | Lista as ocorrências abertas do morador. |
+| `queryFrequentVisitors` | Lista os visitantes frequentes do morador. |
 
-O sistema roda como **dois processos separados**, ambos compilados do mesmo código-fonte:
+A resposta sai em várias mensagens curtas, com confirmação de leitura e uma pausa proporcional ao tamanho de cada texto. Cada condomínio pode ter um perfil de personalidade (nome do agente, tom, uso de emoji). Depois que um operador resolve um atendimento, o worker manda ao morador uma pesquisa de avaliação.
 
-- **API** ([src/server.ts](src/server.ts)) — recebe webhooks (WhatsApp/Situator), serve as rotas REST e enfileira o trabalho pesado.
-- **Worker** ([src/worker.ts](src/worker.ts)) — consome a fila do Redis (BullMQ) e roda o pipeline do LLM, envio de mensagens, review e retenção LGPD.
+## Arquitetura
 
-Para o fluxo completo do WhatsApp funcionar em dev, **os dois processos precisam estar rodando**.
+A API e o worker são dois processos do mesmo código. A API recebe os webhooks e as rotas REST e publica jobs; o worker processa as conversas.
 
-Os módulos de domínio (em [src/modules/](src/modules/)) seguem o padrão **CSMR — Controller → Service → Model → Repository**. Regra de ouro: lógica de negócio nunca mora no repositório, e toda query inclui `tenantId`.
+```mermaid
+flowchart LR
+    M[Morador no WhatsApp] --> META[WhatsApp Cloud API]
+    META -->|webhook com assinatura HMAC| API[API Express]
+    API -->|publica job| Q[[Fila: BullMQ ou Pub/Sub]]
+    Q --> W[Worker]
+    W <-->|function calling| G[Gemini 2.5 Flash no Vertex AI]
+    W --> DB[(PostgreSQL)]
+    W -.->|implementada, não conectada| SIT[Situator]
+    W -->|respostas| META
+    P[Painel dos operadores] -->|REST com JWT| API
+    API --> DB
+```
 
----
+### Fluxo de uma mensagem
 
-## 3. Pré-requisitos
+```mermaid
+flowchart TD
+    A[Mensagem do morador] --> B[Resolve morador, condomínio e sessão pelo telefone]
+    B --> C{Pediu atendimento humano?}
+    C -- sim --> X[Escalona para um operador]
+    C -- não --> D[Chamada ao Gemini com as 8 tools]
+    D --> E{O modelo pediu tools?}
+    E -- sim --> F{Passou de 5 rodadas?}
+    F -- sim --> Y[Mensagem de fallback e escalonamento]
+    F -- não --> H[Executa as tools com o contexto do servidor]
+    H --> D
+    E -- não --> I[Chamada final sem tools, com JSON Schema]
+    I --> J{JSON válido e não vazio?}
+    J -- não --> Y
+    J -- sim --> K[Envia a sequência de mensagens]
+```
 
-- **Node.js 22** (o CI usa 20; o Docker de produção usa 22 — use 22 localmente)
-- **Docker + Docker Compose** (sobe Postgres e Redis locais)
-- **Google Cloud SDK (`gcloud`)** — necessário para o LLM (Gemini/Vertex AI) e GCS, que são keyless via ADC
-- Acesso ao repositório GitHub e a um projeto GCP (de dev ou compartilhado)
+Os motivos de escalonamento ficam registrados: `loop_limit` (passou de 5 rodadas), `llm_error` (erro na chamada ao modelo), `tool_error` (uma tool falhou; o morador recebe a resposta e a conversa vai para um operador) e `parse_error` (JSON inválido ou vazio).
 
----
+## Decisões técnicas
 
-## 4. Setup local (passo a passo)
+| Decisão | Motivo |
+|---|---|
+| Interface `ILLMService` entre o pipeline e o provedor do modelo | O projeto começou com a OpenAI (04/2026) e passou para o Gemini 2.5 Flash no Vertex AI (06/2026). A troca ficou no adaptador (`GeminiService`); o resto do pipeline depende só da interface. <!-- PENDENTE: motivo da troca da OpenAI pelo Gemini --> No Vertex AI, a API autentica pela conta de serviço, sem chave no `.env`. |
+| Loop de function calling limitado a 5 rodadas (`MAX_TOOL_ROUNDS`) | Um modelo que insiste em chamar tools não prende a conversa: passou do limite, o morador recebe uma mensagem de fallback e a conversa vai para um operador. |
+| Resposta final numa chamada sem tools, com structured output (`responseMimeType: application/json` e `responseSchema`) | Sem tools, a última chamada não consegue disparar outra ação. O schema garante o formato da sequência de mensagens; JSON inválido ou vazio vira fallback e escalonamento. |
+| Timeout de 15 s e circuit breaker nas chamadas ao Gemini; circuit breaker também na Meta e no Situator | O SDK do Gemini não tem timeout padrão, e uma chamada travada prenderia o worker. Com o circuito aberto, as chamadas falham rápido e a conversa escala. |
+| Identidade e escopo vêm do servidor, nunca dos argumentos do modelo | O morador é identificado pelo telefone. As tools usam o `tenantId`, o `condominiumId` e o `residentId` do contexto, então o modelo não consegue consultar dados de outro apartamento. |
+| Bloqueio de morador fora do alcance do modelo | A modelagem de ameaças (OWASP) mostrou que, com prompt injection, o modelo podia acionar o bloqueio de um morador pelo chat (TM-002). Tirei essa ação das tools: ela só existe por ocorrência e por um endpoint autenticado do operador. |
+| Texto do morador entre delimitadores `<user_message>`, e FAQ e procedimentos entre `<faq>` e `<procedures>` | Mitigação de prompt injection: o system prompt manda tratar o conteúdo delimitado como dado, não como instrução. |
+| Dados pessoais fora dos resultados das tools | `sanitizeToolResult` tira CPF, e-mail, telefone, documento e nomes do que volta para o modelo. |
+| Filas atrás da interface `IJobPublisher`, com BullMQ e Pub/Sub (`QUEUE_TRANSPORT`) | <!-- PENDENTE: confirmar esta frase --> Push em vez de pull: o Pub/Sub e o Cloud Tasks chamam o worker por HTTP quando há trabalho, em vez de um worker ligado consumindo a fila. As rotas de push exigem token OIDC. Em dev, o BullMQ com Redis continua funcionando. |
+| Locks, deduplicação, rate limit e estado da conversa no Postgres | Começaram no Redis. Passaram para tabelas próprias (`Marker`, `RateLimitHit`, `ConversationState`), e com o transporte Pub/Sub o sistema roda sem Redis. |
+| Webhook da Meta com assinatura HMAC e rate limit por telefone | Só a Meta consegue enfileirar mensagens, e um número que manda mensagens demais é barrado antes de chegar ao modelo. |
+| Multi-tenant com `tenantId` em toda query | Isolamento entre empresas de portaria. Hoje há um tenant, definido por `TENANT_ID`; o [SECURITY.md](SECURITY.md) lista o que precisa mudar antes de um segundo. |
+| Retenção de mensagens pela LGPD | As mensagens são apagadas depois de um prazo configurável (`LGPD_RETENTION_DAYS_MESSAGES`, de 30 a 3.650 dias) por uma tarefa agendada. |
+| Camadas Controller → Service → Model → Repository, com repositórios em memória | A regra de negócio fica no service, e os testes rodam sem banco. |
+
+## Stack
+
+Node.js 22, TypeScript, Express 5, PostgreSQL, Prisma, Yup, Gemini 2.5 Flash (`@google/genai`, Vertex AI), WhatsApp Cloud API, BullMQ e Redis, Pub/Sub e Cloud Tasks, Jest e Supertest, GitHub Actions, Docker.
+
+## Como rodar localmente
+
+Pré-requisitos: Node.js 22 e Docker. Para o agente responder de verdade, também é preciso um projeto no Google Cloud com a Vertex AI ativada e um app da Meta com número de teste. Os testes não precisam de nada disso.
 
 ```bash
-# 1. Instalar dependências
 npm install
-
-# 2. Subir Postgres (porta 5433) e Redis (porta 6379)
-docker compose up -d
-
-# 3. Criar o .env a partir do template e preencher os valores
-cp .env.example .env
-#    -> Veja a seção 5 abaixo para o mínimo necessário em dev
-
-# 4. Autenticar no Google Cloud (necessário para o LLM e o GCS)
-gcloud auth application-default login
-
-# 5. Aplicar as migrations e gerar o Prisma Client
+docker compose up -d       # Postgres na porta 5433 e Redis na 6379
+cp .env.example .env       # veja as observações abaixo
 npx prisma migrate dev
-
-# 6. Popular o banco com dados de teste (tenant, operadores, 3 condomínios)
-npm run seed
+npm run seed               # tenant, operadores e 3 condomínios fictícios; imprime o TENANT_ID
+npm run dev                # API na porta 3000
+npm run dev:worker         # worker, em outro terminal
 ```
 
-### Rodando a aplicação
+Observações sobre o `.env`:
 
-Abra **dois terminais**:
+- `DATABASE_URL`: use `postgresql://guardian:guardian@localhost:5433/guardian_db?schema=public`, que é o banco do `docker-compose.yml`.
+- `TENANT_ID`: copie o valor que o `npm run seed` imprime.
+- A API valida as variáveis no boot. `JWT_SECRET` (32 caracteres ou mais), `ADMIN_SECRET`, `META_*`, `SITUATOR_*`, `GCP_PROJECT_ID`, `GCS_BUCKET` e `GEMINI_MODEL` precisam ter valor. Sem Meta e sem Situator reais, use valores quaisquer e `SITUATOR_USE_MOCK="true"`.
+- O Gemini e o Cloud Storage autenticam por ADC: rode `gcloud auth application-default login`.
 
-```bash
-# Terminal 1 — API (porta 3000)
-npm run dev
+O seed cria o operador `carlos@portaria.example` com a senha `Operador@123`, que serve para entrar no painel em dev.
 
-# Terminal 2 — Worker (fila/LLM)
-npm run dev:worker
-```
-
----
-
-## 5. Variáveis de ambiente (mínimo para dev)
-
-O arquivo [.env.example](.env.example) documenta todas as variáveis. Pontos de atenção para subir rápido em dev:
-
-- `DATABASE_URL` — aponta para a porta **5433** (a do docker-compose), não a 5432 padrão.
-- `SITUATOR_USE_MOCK="true"` — usa o `SituatorMockRepository` e dispensa credenciais reais do Situator.
-- `GCP_PROJECT_ID` — obrigatório para o pipeline do LLM. Gemini/Vertex e GCS são **keyless** (autenticam via ADC, sem chave no `.env`).
-- `JWT_SECRET` — qualquer string forte para dev.
-- Credenciais da **Meta Cloud API** (`META_*`) só são necessárias para testar o fluxo real de WhatsApp ponta a ponta.
-
-> ⚠️ **Segredos nunca vão para o git.** O `.env` real é compartilhado por um canal seguro entre os desenvolvedores. Não suba tokens da Meta, JWT ou Situator no repositório.
-
----
-
-## 6. Testes
+## Testes
 
 ```bash
-npm test            # suíte completa (sem dependências externas; usa ioredis-mock)
-npm run test:unit       # unitários + validação + CircuitBreaker
-npm run test:agent      # SystemPromptBuilder, ConversationService, ToolExecutorService
-npm run test:security   # tenant isolation, HMAC, rate limit
+npm test                   # suíte completa, sem banco, Redis nem serviços externos
+npm run test:unit
+npm run test:agent         # SystemPromptBuilder, ConversationService, ToolExecutorService
+npm run test:security      # isolamento de tenant, HMAC, rate limit
 npm run test:integration
 ```
 
-O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda em push para `developer`/`main` e em PRs para `main`: `build` + `npm audit --audit-level=high` (bloqueia em vulnerabilidade HIGH+) + `npm test`.
+Resultado do `npm test` em 15/12/2026: 102 suítes e 985 testes, com 984 passando e 1 pulado (ele precisa de um Redis real).
 
----
+O GitHub Actions roda em push e em pull request: build, `npm audit --audit-level=high` e testes. A auditoria de dependências não bloqueia o pipeline (`continue-on-error`): ela só avisa. Os commits seguem Conventional Commits (commitlint e husky), e as versões saem pelo release-please.
 
-## 7. Mapa do repositório (além de `src`)
+## Estrutura
 
-| Caminho | O que é |
-|---------|---------|
-| [prisma/schema.prisma](prisma/schema.prisma) | Fonte da verdade do domínio (~20 modelos) |
-| [prisma/migrations/](prisma/migrations/) | Migrations versionadas — `npx prisma migrate dev` aplica |
-| [prisma/seed.ts](prisma/seed.ts) | Dados de teste (`npm run seed`) |
-| [scripts/](scripts/) | Utilitários operacionais e de diagnóstico (webhook do Situator, reset de sessão, inspeção de dados) |
-| [deploy/gcp/](deploy/gcp/) | Runbooks de deploy no Google Cloud (execução manual) |
-| [Dockerfile](Dockerfile) | Imagem multi-stage de produção |
-| [.github/workflows/ci.yml](.github/workflows/ci.yml) | Pipeline de CI |
-| [.claude/CLAUDE.md](.claude/CLAUDE.md) | Padrões de arquitetura + estado das fases (escrito para agentes de IA) |
-| [.claude/docs/context/security_audit/](.claude/docs/context/security_audit/) | Threat models e auditorias OWASP por módulo |
-| [.specs/features/](.specs/features/) | Specs por feature (contexto, plano, design, tasks) — o "porquê" de cada decisão |
+| Caminho | O que tem |
+|---|---|
+| `src/modules/agent/` | O agente: `conversation` (pipeline e envio), `llm` (interface e Gemini), `prompt`, `tools` e `review` |
+| `src/modules/` | Os demais domínios: WhatsApp, Situator, escalonamento, ocorrências, dispositivos, moradores, operadores e outros |
+| `src/lib/` | Circuit breaker, transporte de filas, health checks (`/healthz` e `/readyz`), rate limit e configuração |
+| `src/routes/push.ts` | Rotas que o Pub/Sub, o Cloud Tasks e o Cloud Scheduler chamam, protegidas por OIDC |
+| `prisma/` | Schema (22 modelos), 43 migrations e seed |
+| `docs/` | Duas specs e o modelo de ameaças do agente |
+| `SECURITY.md` | Regras de código seguro do projeto |
 
-> O painel web é um **repositório separado** (`frontend-portaria`) e consome os módulos Occurrence/Device.
+## Status
 
----
-
-## 8. Scripts úteis
-
-| Comando | Para quê |
-|---------|----------|
-| `npm run dev` | API com hot-reload |
-| `npm run dev:worker` | Worker (fila/LLM) com hot-reload |
-| `npm run seed` | Popular banco de dev |
-| `npm run seed:partners` | Criar operadores parceiros (QUALITY) |
-| `npm run dev:reset-session` | Resetar uma sessão de conversa em dev |
-| `npm run setup:webhook` | Registrar o webhook do Situator |
-| `npm run build` | Compilar TypeScript → `dist/` |
-
----
-
-## 9. Segurança
-
-Antes de abrir o primeiro PR, leia o [SECURITY.md](SECURITY.md) — o guia de práticas de código seguro do projeto (checklist de PR, modelo de isolamento tenant/condomínio, trust boundary do LLM). Em resumo:
-
-- **`tenantId` em toda query** — é uma parede dura, não um detalhe.
-- **Nunca confie em ids vindos do LLM** — `tenant`/`condomínio`/`morador` vêm sempre do contexto do servidor.
-- **Valide referências pela hierarquia** via `TenantReferenceValidator` (o filho deve pertencer ao condomínio passado).
-
-Os threat models e auditorias OWASP por módulo estão em [.claude/docs/context/security_audit/](.claude/docs/context/security_audit/).
-
-## 10. Convenções de trabalho
-
-- **Commits** sempre em **inglês**.
-- **Branches:** `main` (estável; só recebe PR de `developer`) e `developer` (desenvolvimento ativo).
-- **Padrão CSMR:** Services recebem repositórios via construtor; lógica de negócio nunca no repositório.
-- **Fluxo de desenvolvimento:** começar com `InMemoryRepository` → fechar o CRUD → testar → só então o `PrismaRepository`.
-- **Multi-tenant:** toda query carrega `tenantId`.
-- **Documentação:** atualizar os docs em `.claude/docs/context/` após decisões relevantes.
+- Projeto independente, de 02/2026 a 06/2026.
+- Publiquei a API e o worker no Cloud Run, com Cloud SQL e Secret Manager. O ambiente usava o número de teste da Meta, e o agente nunca teve usuários reais.
+- A infraestrutura no Google Cloud foi removida em 08/2026. Nada está no ar.
+- Situator (sistema de controle de acesso da portaria): integração implementada, não conectada. O código tem o cliente HTTP, o webhook de eventos e o rate limiter, mas o ambiente nunca apontou para um Situator real. Em dev, `SITUATOR_USE_MOCK` usa um repositório simulado.
+- A empresa, os condomínios, as pessoas e os telefones deste repositório são fictícios.
+- Este repositório é uma cópia do repositório de trabalho, com o histórico filtrado: saíram os documentos internos e os dados do cliente.
+- Usei o Claude Code no desenvolvimento; os commits feitos com ele têm o trailer `Co-Authored-By: Claude`.
