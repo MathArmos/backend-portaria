@@ -20,7 +20,7 @@ O sistema é **multi-tenant**: um `tenant` é uma empresa de portaria (hoje, a P
 
 Antes de abrir um PR, confira:
 
-1. **`tenantId` em toda query.** Nenhum `findById`/`update`/`delete`/`deleteMany` resolve por `id` sozinho. O escopo de tenant é parte do contrato do repositório, não um detalhe.
+1. **`tenantId` em toda query.** Nenhum `findById`/`update`/`delete`/`deleteMany` resolve só pelo `id`. O escopo de tenant é parte do contrato do repositório, não um detalhe.
 2. **Nunca confie em ids vindos do LLM.** `tenantId`, `condominiumId`, `residentId`, `apartmentId` vêm **sempre** do contexto do servidor (`ToolExecutionContext`), nunca dos argumentos que o modelo gera. Veja [ToolExecutorService.ts](src/modules/agent/tools/services/ToolExecutorService.ts) como referência.
 3. **Valide referências pela hierarquia, não só pelo tenant.** Ao criar algo que referencia condomínio + morador/apartamento, use o [TenantReferenceValidator](src/shared/validation/TenantReferenceValidator.ts). Ele garante que o filho pertence ao condomínio passado (não basta os dois existirem no tenant). Cross-tenant → `404`; combinação inválida dentro do tenant → `422`.
 4. **Schemas Yup com `.strict()` + `.noUnknown()`** e ids como `.uuid()`. Use o [OccurrenceSchema](src/modules/occurrence/controllers/schemas/OccurrenceSchema.ts) como baseline.
